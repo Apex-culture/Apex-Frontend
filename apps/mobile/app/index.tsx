@@ -16,10 +16,11 @@ import {
   SERIF_FONT,
 } from '@/components/ui/HeritageDecorations';
 import { PrimaryButton } from '@/components/ui/Primitives';
+import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
 
-const ONBOARDING_POTTERY = require('../assets/heritage/ai-onboarding-pottery.jpg');
-const GATE_IMG = require('../assets/heritage/village-gate.jpg');
-const LANDSCAPE_IMG = require('../assets/heritage/decor-landscape.png');
+const ONBOARDING_POTTERY = HERITAGE_ASSETS.onboardingPottery;
+const GATE_IMG = HERITAGE_ASSETS.vietnamMap;
+const LANDSCAPE_IMG = HERITAGE_ASSETS.bottomWave;
 
 const SLIDES = [
   {

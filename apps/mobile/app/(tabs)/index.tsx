@@ -26,9 +26,10 @@ import {
 } from '@/components/ui/HeritageDecorations';
 import { GoldPillButton, StateContainer } from '@/components/ui/Primitives';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
 
-const LANDSCAPE_IMG = require('../../assets/heritage/decor-landscape.png');
-const CRAFT_ASSETS_IMG = require('../../assets/heritage/craft-illustrations.jpg');
+const LANDSCAPE_IMG = HERITAGE_ASSETS.bottomWave;
+const CRAFT_ASSETS_IMG = HERITAGE_ASSETS.onboardingPottery;
 
 const CATEGORIES: Array<{ key: 'Gốm' | 'Mộc' | 'Dệt' | 'Tranh'; label: string }> = [
   { key: 'Gốm', label: 'Gốm' },
