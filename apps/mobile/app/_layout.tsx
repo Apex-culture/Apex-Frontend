@@ -1,0 +1,51 @@
+import React, { useEffect } from 'react';
+import { Platform } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { colors } from '@apex/shared';
+import { MobileStoreProvider } from '@/services/MobileStoreContext';
+import { AuthRequiredModal } from '@/components/ui/AuthRequiredModal';
+
+export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const fontId = 'apex-vietnamese-google-fonts';
+    if (!document.getElementById(fontId)) {
+      const link = document.createElement('link');
+      link.id = fontId;
+      link.rel = 'stylesheet';
+      link.href =
+        'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:ital,wght@0,600;0,700;1,600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap';
+      document.head.appendChild(link);
+    }
+    const styleId = 'apex-web-base-style';
+    if (!document.getElementById(styleId)) {
+      const style = document.createElement('style');
+      style.id = styleId;
+      style.textContent = `
+        html, body, #root {
+          background-color: #EDE6D3 !important;
+          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+          -webkit-font-smoothing: antialiased;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+  }, []);
+
+  return (
+    <SafeAreaProvider>
+      <MobileStoreProvider>
+        <StatusBar style="dark" backgroundColor={colors.surface.cream} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.surface.cream },
+          }}
+        />
+        <AuthRequiredModal />
+      </MobileStoreProvider>
+    </SafeAreaProvider>
+  );
+}

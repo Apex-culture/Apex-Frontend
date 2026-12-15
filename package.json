@@ -1,0 +1,25 @@
+{
+  "name": "apex-craft-villages",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Apex — Trải nghiệm văn hóa Việt (Monorepo: React Native Mobile App + Next.js Web Admin CMS + Shared Package)",
+  "workspaces": [
+    "packages/shared",
+    "apps/mobile",
+    "apps/web-admin"
+  ],
+  "overrides": {
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "scripts": {
+    "dev:web": "npm --workspace=@apex/web-admin run dev",
+    "build:web": "npm --workspace=@apex/web-admin run build",
+    "dev:mobile": "npm --workspace=@apex/mobile run start",
+    "dev:mobile:web": "npm --workspace=@apex/mobile run web",
+    "typecheck:shared": "npm --workspace=@apex/shared run typecheck",
+    "typecheck:web": "npm --workspace=@apex/web-admin run typecheck",
+    "typecheck:mobile": "npm --workspace=@apex/mobile run typecheck",
+    "typecheck": "npm run typecheck:shared && npm run typecheck:web && npm run typecheck:mobile"
+  }
+}
