@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -13,8 +13,8 @@ import {
   FilterChip,
   HeritageScreen,
   SearchBar,
-} from '../../src/components/ui';
-import { useMobileStore } from '../../src/services/MobileStoreContext';
+} from '@/components/ui';
+import { useMobileStore } from '@/services/MobileStoreContext';
 
 const CATEGORIES: Array<'Tất cả' | CraftCategory> = [
   'Tất cả',

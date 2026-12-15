@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, radii } from '@apex/shared';
@@ -9,8 +9,8 @@ import {
   HeritageScreen,
   HexagonFrame,
   SOFT_SHADOW,
-} from '../../src/components/ui';
-import { useMobileStore } from '../../src/services/MobileStoreContext';
+} from '@/components/ui';
+import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function AchievementsScreen() {
   const router = useRouter();

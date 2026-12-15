@@ -8,15 +8,15 @@ import {
   HeritageScreen,
   PrimaryButton,
   VillageListItem,
-} from '../../src/components/ui';
-import { useMobileStore } from '../../src/services/MobileStoreContext';
+} from '@/components/ui';
+import { useMobileStore } from '@/services/MobileStoreContext';
 
-export default function SavedCollectionScreen() {
+export default function ExplorationHistoryScreen() {
   const router = useRouter();
   const { villages, user, uiState, setUiState } = useMobileStore();
 
-  const savedVillages = villages.filter((v) =>
-    user.saved_village_ids.includes(v.id)
+  const visitedVillages = villages.filter((v) =>
+    user.visited_village_ids.includes(v.id)
   );
 
   return (
@@ -25,35 +25,36 @@ export default function SavedCollectionScreen() {
       uiState={uiState}
       onRetry={() => setUiState('loaded')}
     >
-      <ApexHeader title="Bộ sưu tập yêu thích" onBack={() => router.back()} />
+      <ApexHeader title="Lịch sử khám phá" onBack={() => router.back()} />
 
       <HeritagePillBadge
-        label={`${savedVillages.length} làng nghề đã lưu`}
-        variant="gold"
+        label={`Đã khám phá ${visitedVillages.length} làng nghề`}
+        variant="jade"
+        showStar={false}
         style={{ marginBottom: 14 }}
       />
 
-      {savedVillages.length === 0 ? (
+      {visitedVillages.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>Chưa có làng nghề nào được lưu</Text>
+          <Text style={styles.emptyTitle}>Bạn chưa ghé thăm làng nghề nào</Text>
           <Text style={styles.emptyDesc}>
-            Hãy nhấn biểu tượng trái tim ở trang làng nghề để lưu lại vào hành
-            trình khám phá của bạn.
+            Mở Bản đồ Di sản hoặc Danh mục làng nghề để bắt đầu hành trình tìm
+            hiểu văn hóa thủ công Việt Nam.
           </Text>
           <PrimaryButton
-            label="Khám phá làng nghề"
+            label="Mở bản đồ làng nghề"
             iconRight="arrow-forward"
-            onPress={() => router.push('/villages')}
+            onPress={() => router.push('/(tabs)/map')}
             style={{ marginTop: 14 }}
           />
         </View>
       ) : (
         <View style={styles.list}>
-          {savedVillages.map((v) => (
+          {visitedVillages.map((v) => (
             <VillageListItem
               key={v.id}
               title={v.name}
-              subtitle={`${v.district}, ${v.province} • ${v.heritage_age}`}
+              subtitle={`${v.district}, ${v.province} • ${v.region}`}
               imageUrl={v.hero_image}
               onPress={() => router.push(`/villages/${v.slug}`)}
             />

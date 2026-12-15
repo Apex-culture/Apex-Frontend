@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, radii } from '@apex/shared';
@@ -10,7 +10,7 @@ import {
   PrimaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
-} from '../src/components/ui';
+} from '@/components/ui';
 
 const FAQS = [
   {

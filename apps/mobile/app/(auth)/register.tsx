@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -15,8 +15,8 @@ import {
   PrimaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
-} from '../../src/components/ui';
-import { useMobileStore } from '../../src/services/MobileStoreContext';
+} from '@/components/ui';
+import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function RegisterScreen() {
   const router = useRouter();

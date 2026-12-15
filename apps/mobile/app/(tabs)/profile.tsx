@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   Pressable,
   SafeAreaView,
@@ -40,7 +40,7 @@ export default function ProfileScreen() {
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.topRow}>
             <Text style={styles.screenTitle}>Thành tích của bạn</Text>
-            <Pressable onPress={() => router.push('/settings')}>
+            <Pressable onPress={() => router.push('/account/settings')}>
               <Ionicons
                 name="settings-outline"
                 size={22}
@@ -185,7 +185,7 @@ export default function ProfileScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => router.push('/settings')}
+              onPress={() => router.push('/account/settings')}
               style={styles.menuRow}
             >
               <Ionicons
