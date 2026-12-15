@@ -10,7 +10,8 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
-import { PrimaryButton } from '@/components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '@/components/ui/Primitives';
+import { SERIF_FONT } from '@/components/ui/HeritageDecorations';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
@@ -42,6 +43,18 @@ export default function ContributionsListScreen() {
           onPress={() => router.push('/contribute/new')}
         />
 
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <SecondaryButton
+            label="Quyền ghi công & Đạo đức"
+            onPress={() => router.push('/contribute/guidelines')}
+            style={{ flex: 1 }}
+          />
+          <SecondaryButton
+            label="Đổi vai trò"
+            onPress={() => router.push('/role-select')}
+          />
+        </View>
+
         <View style={{ gap: 12 }}>
           {contributions.map((item) => {
             const badge = STATUS_LABELS[item.status] ?? STATUS_LABELS.PENDING;
@@ -70,6 +83,11 @@ export default function ContributionsListScreen() {
                     Phản hồi Admin: {item.reviewer_note}
                   </Text>
                 )}
+                <SecondaryButton
+                  label="Xem trước hiển thị (Preview)"
+                  onPress={() => router.push(`/contribute/preview/${item.id}`)}
+                  style={{ marginTop: 6, paddingVertical: 8 }}
+                />
               </View>
             );
           })}
@@ -97,7 +115,7 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '700',
     color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
   },
   card: {
     backgroundColor: colors.surface.white,

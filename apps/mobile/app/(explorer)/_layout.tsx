@@ -10,7 +10,7 @@ import { RoleGuard } from '@/guards/RoleGuard';
 export default function ExplorerLayout() {
   return (
     <RoleGuard
-      allowedRoles={['explorer', 'contributor', 'admin']}
+      allowedRoles={['explorer', 'teacher', 'contributor', 'admin']}
       title="Không gian di sản cá nhân"
       description="Đăng nhập để đồng bộ bộ sưu tập làng nghề yêu thích, lịch sử khám phá và Huy hiệu Di sản của bạn."
     >

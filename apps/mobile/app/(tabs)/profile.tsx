@@ -146,6 +146,91 @@ export default function ProfileScreen() {
           {/* Menu List */}
           <View style={styles.menuCard}>
             <Pressable
+              onPress={() => router.push('/role-select')}
+              style={styles.menuRow}
+            >
+              <Ionicons
+                name="people-outline"
+                size={20}
+                color={colors.brand.jadeGreen}
+              />
+              <Text style={styles.menuLabel}>Đổi vai trò (Khám phá / Giáo viên / Nghệ nhân)</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.text.secondary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/teacher')}
+              style={styles.menuRow}
+            >
+              <Ionicons
+                name="school-outline"
+                size={20}
+                color={colors.brand.jadeGreen}
+              />
+              <Text style={styles.menuLabel}>Không gian Giáo viên (Bài giảng 45 phút)</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.text.secondary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/profile/saved')}
+              style={styles.menuRow}
+            >
+              <Ionicons
+                name="heart-outline"
+                size={20}
+                color={colors.brand.jadeGreen}
+              />
+              <Text style={styles.menuLabel}>Bộ sưu tập yêu thích</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.text.secondary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/profile/history')}
+              style={styles.menuRow}
+            >
+              <Ionicons
+                name="time-outline"
+                size={20}
+                color={colors.brand.jadeGreen}
+              />
+              <Text style={styles.menuLabel}>Lịch sử khám phá</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.text.secondary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/profile/achievements')}
+              style={styles.menuRow}
+            >
+              <Ionicons
+                name="trophy-outline"
+                size={20}
+                color={colors.brand.gold}
+              />
+              <Text style={styles.menuLabel}>Thành tích & Huy hiệu Di sản</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.text.secondary}
+              />
+            </Pressable>
+
+            <Pressable
               onPress={() =>
                 requireAuth(
                   'Đăng nhập để gửi tư liệu và theo dõi trạng thái duyệt đóng góp cộng đồng.',
@@ -168,15 +253,15 @@ export default function ProfileScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => router.push('/spotlight')}
+              onPress={() => router.push('/account/support')}
               style={styles.menuRow}
             >
               <Ionicons
-                name="sparkles-outline"
+                name="help-circle-outline"
                 size={20}
                 color={colors.brand.jadeGreen}
               />
-              <Text style={styles.menuLabel}>Khám phá thêm (Spotlight)</Text>
+              <Text style={styles.menuLabel}>Trợ giúp & Phản hồi</Text>
               <Ionicons
                 name="chevron-forward"
                 size={18}

@@ -19,6 +19,7 @@ import {
   type QuizQuestion,
   type UiDemoState,
   type UserProfile,
+  type UserRole,
   type Village,
 } from '@apex/shared';
 
@@ -38,6 +39,8 @@ interface MobileStoreValue {
   contributions: ContributionSubmission[];
   isAuthenticated: boolean;
   user: UserProfile;
+  activeRole: UserRole;
+  selectRole: (role: UserRole) => void;
   uiState: UiDemoState;
   setUiState: (s: UiDemoState) => void;
   authPrompt: AuthPromptState;
@@ -63,6 +66,7 @@ export function MobileStoreProvider({
 }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<UserProfile>(DEMO_USER_PROFILE);
+  const [activeRole, setActiveRole] = useState<UserRole>('explorer');
   const [uiState, setUiState] = useState<UiDemoState>('loaded');
   const [contributions, setContributions] =
     useState<ContributionSubmission[]>(CONTRIBUTIONS_MOCK);
@@ -84,13 +88,24 @@ export function MobileStoreProvider({
     onAuthed();
   };
 
+  const selectRole = (role: UserRole) => {
+    setActiveRole(role);
+    setUser((prev) => ({
+      ...prev,
+      role,
+    }));
+    if (role === 'contributor' || role === 'teacher') {
+      setIsAuthenticated(true);
+    }
+  };
+
   const signInDemo = (name?: string, email?: string) => {
     setIsAuthenticated(true);
     setUser((prev) => ({
       ...prev,
       name: name?.trim() || prev.name,
       email: email?.trim() || prev.email,
-      role: 'explorer',
+      role: prev.role === 'guest' ? 'explorer' : prev.role,
     }));
     dismissAuthPrompt();
   };
@@ -174,6 +189,8 @@ export function MobileStoreProvider({
         contributions,
         isAuthenticated,
         user,
+        activeRole,
+        selectRole,
         uiState,
         setUiState,
         authPrompt,

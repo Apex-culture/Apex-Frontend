@@ -49,7 +49,7 @@ export default function OnboardingScreen() {
     if (index < SLIDES.length - 1) {
       setIndex((i) => i + 1);
     } else {
-      router.replace('/(tabs)');
+      router.replace('/role-select');
     }
   };
 

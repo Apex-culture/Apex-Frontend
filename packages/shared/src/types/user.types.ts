@@ -1,6 +1,6 @@
 export type UiDemoState = 'loaded' | 'loading' | 'empty' | 'error';
 
-export type UserRole = 'guest' | 'explorer' | 'contributor' | 'admin';
+export type UserRole = 'guest' | 'explorer' | 'teacher' | 'contributor' | 'admin';
 
 export interface UserProfile {
   id: string;
