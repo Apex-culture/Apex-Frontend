@@ -15,8 +15,8 @@ import {
   HexagonFrame,
   SERIF_FONT,
   SOFT_SHADOW,
-} from '@/components/ui/HeritageDecorations';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Primitives';
+} from '@/components/ui';
+import { PrimaryButton, SecondaryButton } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const UI_STATES: UiDemoState[] = ['loaded', 'loading', 'empty', 'error'];

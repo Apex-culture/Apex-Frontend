@@ -23,8 +23,8 @@ import {
   HeritageMobileCanvas,
   SERIF_FONT,
   SOFT_SHADOW,
-} from '@/components/ui/HeritageDecorations';
-import { GoldPillButton, StateContainer } from '@/components/ui/Primitives';
+} from '@/components/ui';
+import { GoldPillButton, StateContainer } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
 

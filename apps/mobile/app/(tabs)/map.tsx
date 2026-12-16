@@ -15,12 +15,12 @@ import {
   HeritageMobileCanvas,
   SERIF_FONT,
   SOFT_SHADOW,
-} from '@/components/ui/HeritageDecorations';
+} from '@/components/ui';
 import {
   FilterChip,
   PrimaryButton,
   StateContainer,
-} from '@/components/ui/Primitives';
+} from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const VIETNAM_MAP_IMG = require('../../assets/heritage/ai-vietnam-map.jpg');

@@ -22,6 +22,7 @@ web-build/
 
 # Build outputs & TypeScript
 build/
+storybook-static/
 *.tsbuildinfo
 
 # Environment & Secrets

@@ -14,8 +14,8 @@ import { colors, radii, type LibraryMediaType } from '@apex/shared';
 import {
   HeritageMobileCanvas,
   SERIF_FONT,
-} from '@/components/ui/HeritageDecorations';
-import { FilterChip, StateContainer } from '@/components/ui/Primitives';
+} from '@/components/ui';
+import { FilterChip, StateContainer } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const TABS: Array<'Tất cả' | LibraryMediaType | 'Thuật ngữ'> = [

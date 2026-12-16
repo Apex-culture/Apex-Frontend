@@ -12,7 +12,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, type ContributionType } from '@apex/shared';
-import { FilterChip, PrimaryButton } from '@/components/ui/Primitives';
+import { FilterChip, PrimaryButton } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const TYPES: Array<{ key: ContributionType; label: string }> = [

@@ -14,8 +14,8 @@ import { ApexBrandHeader } from '@/components/ui/ApexLogo';
 import {
   HeritageMobileCanvas,
   SERIF_FONT,
-} from '@/components/ui/HeritageDecorations';
-import { PrimaryButton } from '@/components/ui/Primitives';
+} from '@/components/ui';
+import { PrimaryButton } from '@/components/ui';
 import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
 
 const ONBOARDING_POTTERY = HERITAGE_ASSETS.onboardingPottery;

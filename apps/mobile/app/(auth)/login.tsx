@@ -11,7 +11,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import { ApexBrandHeader } from '@/components/ui/ApexLogo';
-import { PrimaryButton } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function LoginScreen() {

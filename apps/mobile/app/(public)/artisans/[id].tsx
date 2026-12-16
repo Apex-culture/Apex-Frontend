@@ -15,8 +15,8 @@ import {
   HeritageMobileCanvas,
   SERIF_FONT,
   SOFT_SHADOW,
-} from '@/components/ui/HeritageDecorations';
-import { GoldTagBadge } from '@/components/ui/Primitives';
+} from '@/components/ui';
+import { GoldTagBadge } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function ArtisanProfileScreen() {

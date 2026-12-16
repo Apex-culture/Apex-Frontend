@@ -10,7 +10,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
-import { PrimaryButton } from '@/components/ui/Primitives';
+import { PrimaryButton } from '@/components/ui';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();

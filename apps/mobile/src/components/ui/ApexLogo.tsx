@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { BRAND_INFO, colors } from '@apex/shared';
-import { SERIF_FONT } from './HeritageDecorations';
+import { SERIF_FONT } from './theme';
 
 export function ApexLotusMark({ size = 36 }: { size?: number }) {
   return (

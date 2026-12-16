@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
 import { colors, radii } from '@apex/shared';
-import { SOFT_SHADOW } from './HeritageDecorations';
+import { SOFT_SHADOW } from './theme';
 
 export type ApexIconName =
   | 'home'
