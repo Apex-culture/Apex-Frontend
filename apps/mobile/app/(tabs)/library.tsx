@@ -183,7 +183,11 @@ const styles = StyleSheet.create({
   thumbWrap: { height: 155, position: 'relative' },
   thumb: { width: '100%', height: '100%' },
   playOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backgroundColor: 'rgba(24, 63, 50, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
