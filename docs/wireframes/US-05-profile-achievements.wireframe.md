@@ -1,32 +1,32 @@
-# US-05: Hồ sơ, Đã lưu, Lịch sử & Thành tích
+# US-05: Profile, Saved, History & Achievements
 
-## 1. Hồ sơ cá nhân (`apps/mobile/app/(tabs)/profile.tsx`)
+## 1. Profile (`apps/mobile/app/(tabs)/profile.tsx`)
 ```text
 +---------------------------------------+
-|  [ApexHeader: Hồ sơ cá nhân]          |
+|  [ApexHeader: Profile]                |
 |  +---------------------------------+  |
-|  | [Avatar] Nguyễn Mạnh            |  |
-|  |          Người khám phá         |  |
+|  | [Avatar] Nguyen Manh            |  |
+|  |          Explorer               |  |
 |  +---------------------------------+  |
 |                                       |
 |  Menu                                 |
-|  [ ♥  Làng nghề đã lưu           > ]  |
-|  [ 🕒 Lịch sử khám phá           > ]  |
-|  [ 🏆 Thành tích & Huy hiệu      > ]  |
-|  [ ⚙  Cài đặt tài khoản          > ]  |
-|  [ ❓ Hỗ trợ & Giới thiệu        > ]  |
+|  [ ♥  Saved Villages             > ]  |
+|  [ 🕒 Exploration History        > ]  |
+|  [ 🏆 Achievements & Badges      > ]  |
+|  [ ⚙  Account Settings           > ]  |
+|  [ ❓ Support & About            > ]  |
 |                                       |
-|  [SecondaryButton: Đăng xuất]         |
+|  [SecondaryButton: Sign Out]          |
 +---------------------------------------+
 ```
 
-## 2. Làng nghề đã lưu (`(explorer)/profile/saved.tsx`) & Lịch sử (`history.tsx`)
-- Dùng `StateContainer` (hỗ trợ `loading`, `empty`, `error`, `loaded`) + danh sách `VillageListItem`.
+## 2. Saved Villages (`(explorer)/profile/saved.tsx`) & History (`history.tsx`)
+- Uses `StateContainer` (supporting `loading`, `empty`, `error`, `loaded`) + `VillageListItem` list.
 
-## 3. Thành tích & Huy hiệu (`(explorer)/profile/achievements.tsx`)
+## 3. Achievements & Badges (`(explorer)/profile/achievements.tsx`)
 ```text
 +---------------------------------------+
-|  [ApexHeader: <  Thành tích        ]  |
+|  [ApexHeader: <  Achievements      ]  |
 |  [HeritageProgressBar: 60%         ]  |
 |                                       |
 |  +---------+  +---------+ +---------+ |
@@ -37,5 +37,5 @@
 +---------------------------------------+
 ```
 
-## 4. Cài đặt (`account/settings.tsx`) & Hỗ trợ (`account/support.tsx`)
-- Chỉnh sửa tùy chọn hiển thị, thông tin phiên bản và chính sách phi thương mại `consent_verified`.
+## 4. Settings (`account/settings.tsx`) & Support (`account/support.tsx`)
+- Display preferences, app version info, and non-commercial `consent_verified` policy.

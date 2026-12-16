@@ -1,25 +1,25 @@
-# US-08: Web Admin CMS — Quản trị nội dung
+# US-08: Web Admin CMS — Content Management
 
-## 1. Đăng nhập Admin (`apps/web-admin/src/app/login/page.tsx`)
-- Form đăng nhập quản trị viên với tông màu Parchment Cream & Imperial Jade.
+## 1. Admin Login (`apps/web-admin/src/app/login/page.tsx`)
+- Administrator sign-in form styled with Parchment Cream & Imperial Jade tokens.
 
-## 2. Tổng quan Dashboard (`apps/web-admin/src/app/page.tsx`)
+## 2. Overview Dashboard (`apps/web-admin/src/app/page.tsx`)
 ```text
 +-------------------------------------------------------------------+
-| [Sidebar]        | [Topbar: Tổng quan hệ thống]                  |
-| - Tổng quan      | +-----------+ +-----------+ +---------------+  |
-| - Làng nghề      | | 6 Làng    | | Nghệ nhân | | Chờ kiểm duyệt|  |
-| - Nghệ nhân      | +-----------+ +-----------+ +---------------+  |
-| - Kiểm duyệt     |                                                |
-| - Bộ Quiz        | [Bảng hoạt động kiểm duyệt gần đây]            |
+| [Sidebar]        | [Topbar: System Overview]                      |
+| - Overview       | +-----------+ +-----------+ +---------------+  |
+| - Villages       | | 6 Villages| | Artisans  | | Pending Review|  |
+| - Artisans       | +-----------+ +-----------+ +---------------+  |
+| - Moderation     |                                                |
+| - Quizzes        | [Recent Moderation Activity Table]             |
 +------------------+------------------------------------------------+
 ```
 
-## 3. Quản lý Làng nghề (`villages/page.tsx`) & Nghệ nhân (`artisans/page.tsx`)
-- Bảng dữ liệu CRUD, lọc theo vùng miền / loại hình nghề, kiểm tra trạng thái `consent_verified`.
+## 3. Villages (`villages/page.tsx`) & Artisans (`artisans/page.tsx`)
+- CRUD data tables, region/category filtering, and `consent_verified` status checks.
 
-## 4. Kiểm duyệt đóng góp (`moderation/page.tsx`)
-- Duyệt / Từ chối bài đóng góp từ Cộng tác viên dựa trên `publishGuard` (`consent_verified`).
+## 4. Content Moderation (`moderation/page.tsx`)
+- Approve or reject contributor submissions enforced by `publishGuard` (`consent_verified`).
 
-## 5. Quản lý Quiz (`quizzes/page.tsx`)
-- Tạo và chỉnh sửa ngân hàng câu hỏi trắc nghiệm gắn với từng làng nghề.
+## 5. Quiz Management (`quizzes/page.tsx`)
+- Create and edit multiple-choice question banks linked to each craft village.

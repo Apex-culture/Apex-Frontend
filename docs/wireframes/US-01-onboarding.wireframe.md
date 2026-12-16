@@ -1,50 +1,50 @@
-# US-01: Onboarding & Chọn vai trò
+# US-01: Onboarding & Role Selection
 
-## 1. Màn hình Chào mừng (`apps/mobile/app/index.tsx`)
-- **Mục tiêu**: Giới thiệu thương hiệu *Apex — Trải nghiệm văn hóa Việt* và cho phép vào nhanh ở chế độ Khách hoặc chọn vai trò.
+## 1. Welcome Screen (`apps/mobile/app/index.tsx`)
+- **Goal**: Introduce *Apex — Vietnamese Craft Villages* and let users enter immediately as a Guest or choose a role.
 
 ```text
 +---------------------------------------+
 |  [TopCloudsOverlay]                   |
 |                                       |
 |             [ApexLogo]                |
-|        "Trải nghiệm văn hóa Việt"     |
+|     "Vietnamese Craft Villages"       |
 |                                       |
 |   +-------------------------------+   |
-|   |   Ảnh minh họa Gốm / Di sản   |   |
+|   |   Heritage / Pottery Artwork  |   |
 |   |   (ai-onboarding-pottery.jpg) |   |
 |   +-------------------------------+   |
 |                                       |
-|   "Kết nối quá khứ, lan tỏa giá trị   |
-|    truyền thống"                      |
+|   "Connecting the past, spreading     |
+|    traditional craft values"          |
 |                                       |
-|   [ PrimaryButton: Khám phá ngay  > ] |
-|   [ Link: Chọn vai trò / Đăng nhập ]  |
+|   [ PrimaryButton: Explore Now    > ] |
+|   [ Link: Select Role / Sign In ]     |
 |                                       |
 |  [BottomHeritageWaves]                |
 +---------------------------------------+
 ```
 
-## 2. Màn hình Chọn vai trò (`apps/mobile/app/role-select.tsx`)
-- **Mục tiêu**: Người dùng chọn vai trò trải nghiệm (Người khám phá / Khách, Giáo viên, Nghệ nhân - CTV).
+## 2. Role Selection Screen (`apps/mobile/app/role-select.tsx`)
+- **Goal**: Allow users to select their experience role (Explorer / Guest, Teacher, Artisan / Contributor).
 
 ```text
 +---------------------------------------+
-|  [ApexHeader: <  Chọn vai trò      ]  |
+|  [ApexHeader: <  Select Role       ]  |
 |                                       |
 |  +---------------------------------+  |
-|  | [Icon] Người khám phá (Khách)   |  |
-|  | Khám phá làng nghề, bản đồ, quiz|  |
-|  +---------------------------------+  |
-|                                       |
-|  +---------------------------------+  |
-|  | [Icon] Giáo viên                |  |
-|  | Học liệu giảng dạy & trích dẫn  |  |
+|  | [Icon] Explorer (Guest)         |  |
+|  | Explore villages, map & quizzes |  |
 |  +---------------------------------+  |
 |                                       |
 |  +---------------------------------+  |
-|  | [Icon] Nghệ nhân / Cộng tác viên|  |
-|  | Đóng góp câu chuyện & tư liệu   |  |
+|  | [Icon] Teacher                  |  |
+|  | Classroom materials & citations |  |
+|  +---------------------------------+  |
+|                                       |
+|  +---------------------------------+  |
+|  | [Icon] Artisan / Contributor    |  |
+|  | Submit stories & heritage media |  |
 |  +---------------------------------+  |
 |                                       |
 |  [BottomHeritageWaves]                |

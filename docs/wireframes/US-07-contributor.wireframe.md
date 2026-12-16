@@ -1,22 +1,22 @@
-# US-07: Cộng tác viên / Nghệ nhân — Đóng góp tư liệu
+# US-07: Contributor / Artisan — Submit Story
 
-## 1. Danh sách đóng góp (`apps/mobile/app/(contributor)/contribute/index.tsx`)
+## 1. Contributions List (`apps/mobile/app/(contributor)/contribute/index.tsx`)
 ```text
 +---------------------------------------+
-|  [ApexHeader: <  Đóng góp tư liệu  ]  |
-|  [PrimaryButton: + Tạo bài viết mới]  |
-|  [SecondaryButton: Hướng dẫn gửi]     |
+|  [ApexHeader: <  Contributions     ]  |
+|  [PrimaryButton: + New Story]         |
+|  [SecondaryButton: Guidelines]        |
 |                                       |
-|  Bài viết của tôi                     |
+|  My Submissions                       |
 |  +---------------------------------+  |
-|  | Ký ức lò bầu Bát Tràng          |  |
-|  | Trạng thái: Chờ duyệt           |  |
+|  | Memories of Bat Trang Kilns     |  |
+|  | Status: Pending Review          |  |
 |  +---------------------------------+  |
 +---------------------------------------+
 ```
 
-## 2. Tạo bài viết mới (`apps/mobile/app/(contributor)/contribute/new.tsx`)
-- Chọn danh mục (`FilterChip`), nhập tiêu đề, nội dung câu chuyện, đính kèm xác nhận `consent_verified` trước khi gửi duyệt.
+## 2. New Submission (`apps/mobile/app/(contributor)/contribute/new.tsx`)
+- Select craft category (`FilterChip`), enter title & story body, and confirm `consent_verified` before submitting for review.
 
-## 3. Hướng dẫn (`guidelines.tsx`) & Xem trước (`preview/[id].tsx`)
-- Quy tắc đạo đức, bản quyền hình ảnh nghệ nhân và xem trước bố cục bài viết trước khi xuất bản.
+## 3. Guidelines (`guidelines.tsx`) & Preview (`preview/[id].tsx`)
+- Cultural ethics, artisan media consent rules, and layout preview before publishing.

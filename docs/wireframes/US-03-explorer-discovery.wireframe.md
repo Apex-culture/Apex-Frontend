@@ -1,62 +1,62 @@
-# US-03: Khám phá Trang chủ, Bản đồ & Thư viện
+# US-03: Explorer — Home, Map & Library
 
-## 1. Trang chủ (`apps/mobile/app/(tabs)/index.tsx`)
+## 1. Home (`apps/mobile/app/(tabs)/index.tsx`)
 ```text
 +---------------------------------------+
 |  [TopCloudsOverlay]                   |
-|  Chào bạn!         [NotificationBell] |
-|  [SearchBar: Tìm làng nghề, nghệ nhân]|
+|  Welcome!          [NotificationBell] |
+|  [SearchBar: Search villages, crafts] |
 |                                       |
-|  Danh mục nghề                        |
-|  [Gốm]   [Mộc]   [Dệt]   [Tranh]      |
+|  Craft Categories                     |
+|  [Pottery] [Wood] [Weaving] [Painting]|
 |  (CraftCategorySvg)                   |
 |                                       |
-|  Nổi bật hôm nay     [Xem tất cả >]   |
+|  Today's Spotlight       [See all >]  |
 |  +---------------------------------+  |
-|  | Hero Banner: Bát Tràng          |  |
-|  | [GoldPillButton: Khám phá ngay] |  |
+|  | Hero Banner: Bat Trang          |  |
+|  | [GoldPillButton: Explore Now]   |  |
 |  +---------------------------------+  |
 |                                       |
-|  Làng nghề gợi ý                      |
+|  Recommended Villages                 |
 |  +---------------+  +--------------+  |
 |  | CraftVillage  |  | CraftVillage |  |
 |  | Card (♥)      |  | Card (♥)     |  |
 |  +---------------+  +--------------+  |
 +---------------------------------------+
-|  [Trang chủ] [Bản đồ] [Thư viện] [Tôi]|
+|  [Home]    [Map]  [Library] [Profile] |
 +---------------------------------------+
 ```
 
-## 2. Bản đồ di sản (`apps/mobile/app/(tabs)/map.tsx`)
+## 2. Heritage Map (`apps/mobile/app/(tabs)/map.tsx`)
 ```text
 +---------------------------------------+
-|  [SearchBar: Tìm trên bản đồ...]      |
-|  [FilterChip: Tất cả] [Bắc] [Trung]... |
+|  [SearchBar: Search on map...]        |
+|  [FilterChip: All] [North] [Central]  |
 |                                       |
 |  +---------------------------------+  |
-|  |   Bản đồ Việt Nam               |  |
+|  |   Vietnam Craft Map             |  |
 |  |   (ai-vietnam-map.jpg)          |  |
-|  |     📍 Bát Tràng                |  |
-|  |          📍 Hội An              |  |
-|  |               📍 Bàu Trúc       |  |
+|  |     📍 Bat Trang                |  |
+|  |          📍 Hoi An              |  |
+|  |               📍 Bau Truc       |  |
 |  +---------------------------------+  |
 |                                       |
-|  [VillageListItem: Bát Tràng — HN >]  |
+|  [VillageListItem: Bat Trang — HN >]  |
 +---------------------------------------+
 ```
 
-## 3. Thư viện tư liệu (`apps/mobile/app/(tabs)/library.tsx`)
+## 3. Heritage Library (`apps/mobile/app/(tabs)/library.tsx`)
 ```text
 +---------------------------------------+
-|  [ApexHeader: Thư viện di sản]        |
-|  [SearchBar: Tìm bài viết, tư liệu]   |
-|  [FilterChip: Tất cả] [Gốm] [Dệt]...  |
+|  [ApexHeader: Heritage Library]       |
+|  [SearchBar: Search articles, docs]   |
+|  [FilterChip: All] [Pottery] [Weave]  |
 |                                       |
-|  [VillageListItem: Làng nghề 1 >]     |
-|  [VillageListItem: Làng nghề 2 >]     |
-|  [VillageListItem: Làng nghề 3 >]     |
+|  [VillageListItem: Village 1 >]       |
+|  [VillageListItem: Village 2 >]       |
+|  [VillageListItem: Village 3 >]       |
 +---------------------------------------+
 ```
 
-## 4. Điểm nhấn văn hóa (`apps/mobile/app/(public)/spotlight.tsx`)
-- Hiển thị danh sách làng nghề & nghệ nhân nổi bật theo chủ đề tuần.
+## 4. Cultural Spotlight (`apps/mobile/app/(public)/spotlight.tsx`)
+- Displays featured craft villages and artisans for the weekly cultural highlight.

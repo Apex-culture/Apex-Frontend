@@ -9,8 +9,8 @@
     "apps/web-admin"
   ],
   "overrides": {
-    "react": "19.0.0",
-    "react-dom": "19.0.0"
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   },
   "scripts": {
     "dev:web": "npm --workspace=@apex/web-admin run dev",
@@ -36,5 +36,9 @@
     "prettier": "^3.10.3",
     "tailwindcss": "^3.4.19",
     "typescript-eslint": "^8.76.0"
+  },
+  "dependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
   }
 }

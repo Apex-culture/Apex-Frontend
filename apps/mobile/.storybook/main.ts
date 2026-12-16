@@ -29,7 +29,16 @@ const config: StorybookConfig = {
     viteConfig.resolve = viteConfig.resolve || {};
     viteConfig.resolve.alias = {
       ...(viteConfig.resolve.alias || {}),
-      'react-native': 'react-native-web',
+      'react-native': path.resolve(__dirname, './react-native-shim.ts'),
+      'expo-font': path.resolve(__dirname, './expo-font-shim.ts'),
+      'expo-modules-core': path.resolve(
+        __dirname,
+        './expo-modules-core-shim.ts'
+      ),
+      '@react-native/assets-registry/registry': path.resolve(
+        __dirname,
+        './assets-registry-shim.ts'
+      ),
       '@': path.resolve(__dirname, '../src'),
       '@apex/shared': path.resolve(__dirname, '../../../packages/shared/src'),
     };
@@ -52,6 +61,15 @@ const config: StorybookConfig = {
     viteConfig.optimizeDeps = viteConfig.optimizeDeps || {};
     viteConfig.optimizeDeps.esbuildOptions = {
       ...(viteConfig.optimizeDeps.esbuildOptions || {}),
+      resolveExtensions: [
+        '.web.tsx',
+        '.web.ts',
+        '.web.js',
+        '.tsx',
+        '.ts',
+        '.jsx',
+        '.js',
+      ],
       loader: {
         '.js': 'jsx',
       },

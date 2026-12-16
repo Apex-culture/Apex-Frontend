@@ -1,21 +1,21 @@
-# US-06: Giáo viên — Học liệu & Trích dẫn
+# US-06: Teacher — Classroom Materials & Citations
 
-## 1. Bảng điều khiển Giáo viên (`apps/mobile/app/(teacher)/teacher/index.tsx`)
+## 1. Teacher Dashboard (`apps/mobile/app/(teacher)/teacher/index.tsx`)
 ```text
 +---------------------------------------+
-|  [ApexHeader: <  Góc Giáo viên     ]  |
-|  [HeritagePillBadge: Học liệu chuẩn]  |
+|  [ApexHeader: <  Teacher Corner    ]  |
+|  [HeritagePillBadge: Verified Docs]   |
 |                                       |
-|  Chủ đề giảng dạy                     |
-|  [VillageListItem: Gốm Bát Tràng > ]  |
-|  [VillageListItem: Lụa Vạn Phúc  > ]  |
+|  Teaching Topics                      |
+|  [VillageListItem: Bat Trang     > ]  |
+|  [VillageListItem: Van Phuc Silk > ]  |
 |                                       |
-|  [SecondaryButton: Nguồn trích dẫn ]  |
+|  [SecondaryButton: Source Citations]  |
 +---------------------------------------+
 ```
 
-## 2. Lớp học / Giáo án (`apps/mobile/app/(teacher)/teacher/classroom/[slug].tsx`)
-- Hiển thị mục tiêu bài học, câu hỏi thảo luận trên lớp và bộ quiz kiểm tra kiến thức học sinh.
+## 2. Classroom Lesson (`apps/mobile/app/(teacher)/teacher/classroom/[slug].tsx`)
+- Displays lesson objectives, classroom discussion prompts, and student quiz sets.
 
-## 3. Nguồn trích dẫn học thuật (`apps/mobile/app/(teacher)/teacher/citations.tsx`)
-- Liệt kê tài liệu tham khảo, nguồn tư liệu gốc đã xác minh (`consent_verified`) phục vụ giảng dạy.
+## 3. Academic Citations (`apps/mobile/app/(teacher)/teacher/citations.tsx`)
+- Lists verified reference sources (`consent_verified`) for classroom instruction.

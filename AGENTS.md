@@ -1,22 +1,23 @@
 # AGENTS.md
 
-Hướng dẫn nhanh cho AI / Coding Agents làm việc trong monorepo `Apex-Frontend`.
-Xem [README.md](./README.md) để biết lệnh cài đặt/chạy dự án và [DESIGN.md](./DESIGN.md) để nắm đầy đủ quy chuẩn giao diện.
+Quick guide for AI / Coding Agents working in the `Apex-Frontend` monorepo.
+See [README.md](./README.md) for setup/run commands and [DESIGN.md](./DESIGN.md) for full UI guidelines.
 
-## 1. Chọn đúng app & công nghệ
-- `apps/mobile` (`@apex/mobile`): Dùng **Expo + React Native** với `StyleSheet` (không dùng Tailwind/NativeWind). Các component UI dùng chung nằm tại `apps/mobile/src/components/ui/` (import qua `@/components/ui`).
-- `apps/web-admin` (`@apex/web-admin`): Dùng **Next.js App Router + Tailwind CSS v4** (`@theme inline` trong `apps/web-admin/src/app/globals.css`).
+## 1. Choose the Right App & Stack
+- `apps/mobile` (`@apex/mobile`): Uses **Expo + React Native** with `StyleSheet` and **NativeWind** (`tailwind.config.js`). Shared UI components live in `apps/mobile/src/components/ui/` (imported via `@/components/ui`).
+- `apps/web-admin` (`@apex/web-admin`): Uses **Next.js App Router + Tailwind CSS v4** (`@theme inline` in `apps/web-admin/src/app/globals.css`).
 
-## 2. Quy chuẩn UI & Design System
-- Khi chỉnh sửa giao diện, đọc [DESIGN.md](./DESIGN.md) trước.
-- Ưu tiên tái sử dụng component sẵn có và design tokens từ `@apex/shared` (`colors`, `typography`, `spacing`, `radii`, `shadows`, `layout`).
-- Với Mobile, màn hình `/ui-kit` là nơi kiểm tra trực quan các component dùng chung.
+## 2. UI Guidelines & Design System
+- Read [DESIGN.md](./DESIGN.md) before modifying any UI.
+- Prefer existing shared components and design tokens from `@apex/shared` (`colors`, `typography`, `spacing`, `radii`, `shadows`, `layout`).
+- For Mobile, `/ui-kit` is the in-app screen for inspecting shared components, and `npm run storybook` launches Storybook (`http://127.0.0.1:6006`) to review core UI components.
 
-## 3. Giữ `packages/shared` độc lập với framework
-- `packages/shared` (`@apex/shared`) chỉ chứa TypeScript thuần: domain types, theme tokens, mock data và pure utils/guards.
-- Tuyệt đối không import `react`, `react-native`, `expo` hay `next` vào `packages/shared` để cả hai app dùng chung an toàn.
+## 3. Keep `packages/shared` Framework-Agnostic
+- `packages/shared` (`@apex/shared`) must contain pure TypeScript only: domain types, theme tokens, mock data, and pure utilities/guards.
+- Never import `react`, `react-native`, `expo`, or `next` inside `packages/shared` so both apps can share it safely.
 
-## 4. Kiểm tra theo phạm vi thay đổi
-- Sửa trong `apps/mobile`: chạy `npm run typecheck:mobile`
-- Sửa trong `apps/web-admin`: chạy `npm run typecheck:web`
-- Sửa trong `packages/shared` (hoặc nhiều workspace): chạy `npm run typecheck`
+## 4. Scoped Verification
+- Changes in `apps/mobile`: run `npm run typecheck:mobile`
+- Changes in `apps/web-admin`: run `npm run typecheck:web`
+- Changes in `packages/shared` (or across multiple workspaces): run `npm run typecheck`
+- Code quality & formatting: run `npm run lint` and `npm run format:check`

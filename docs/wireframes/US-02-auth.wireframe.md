@@ -1,66 +1,66 @@
-# US-02: Đăng nhập, Đăng ký & Quên mật khẩu
+# US-02: Login, Register & Forgot Password
 
-## 1. Đăng nhập (`apps/mobile/app/(auth)/login.tsx`)
+## 1. Login (`apps/mobile/app/(auth)/login.tsx`)
 ```text
 +---------------------------------------+
-|  [ApexHeader: <  Đăng nhập         ]  |
+|  [ApexHeader: <  Sign In           ]  |
 |                                       |
 |  [ApexLogo]                           |
 |                                       |
 |  Email                                |
 |  [ Input: email@example.com        ]  |
 |                                       |
-|  Mật khẩu                             |
+|  Password                             |
 |  [ Input: ••••••••                 ]  |
-|                        Quên mật khẩu? |
+|                      Forgot password? |
 |                                       |
-|  [ PrimaryButton: Đăng nhập        ]  |
-|  [ Link: Chưa có tài khoản? Đăng ký ] |
+|  [ PrimaryButton: Sign In          ]  |
+|  [ Link: No account? Register      ]  |
 +---------------------------------------+
 ```
 
-## 2. Đăng ký (`apps/mobile/app/(auth)/register.tsx`)
+## 2. Register (`apps/mobile/app/(auth)/register.tsx`)
 ```text
 +---------------------------------------+
-|  [ApexHeader: <  Tạo tài khoản     ]  |
+|  [ApexHeader: <  Create Account    ]  |
 |                                       |
-|  Họ và tên                            |
-|  [ Input: Nguyễn Văn A             ]  |
+|  Full Name                            |
+|  [ Input: Nguyen Van A             ]  |
 |  Email                                |
 |  [ Input: email@example.com        ]  |
-|  Mật khẩu                             |
+|  Password                             |
 |  [ Input: ••••••••                 ]  |
 |                                       |
-|  [ PrimaryButton: Đăng ký          ]  |
+|  [ PrimaryButton: Register         ]  |
 +---------------------------------------+
 ```
 
-## 3. Quên mật khẩu (`apps/mobile/app/(auth)/forgot-password.tsx`)
+## 3. Forgot Password (`apps/mobile/app/(auth)/forgot-password.tsx`)
 ```text
 +---------------------------------------+
-|  [ApexHeader: <  Quên mật khẩu     ]  |
+|  [ApexHeader: <  Forgot Password   ]  |
 |                                       |
-|  Nhập email để nhận liên kết đặt lại  |
+|  Enter email to receive reset link    |
 |  [ Input: email@example.com        ]  |
 |                                       |
-|  [ PrimaryButton: Gửi yêu cầu      ]  |
+|  [ PrimaryButton: Send Request     ]  |
 +---------------------------------------+
 ```
 
-## 4. Popup Yêu cầu Đăng nhập (`AuthRequiredModal.tsx`)
-- Hiển thị khi Khách bấm Lưu làng nghề hoặc Đóng góp tư liệu.
+## 4. Auth Required Modal (`AuthRequiredModal.tsx`)
+- Shown when a Guest taps Save Village or Contribute Story.
 
 ```text
 +---------------------------------------+
-|           (Backdrop mờ)               |
+|           (Dimmed Backdrop)           |
 |   +-------------------------------+   |
 |   |         [User Icon]           |   |
-|   |    Đăng nhập để tiếp tục      |   |
-|   |  (Lý do yêu cầu đăng nhập)    |   |
+|   |     Sign in to continue       |   |
+|   |   (Action-specific reason)    |   |
 |   |                               |   |
-|   | [PrimaryButton: Đăng nhập]    |   |
-|   | [SecondaryButton: Demo nhanh] |   |
-|   |     Để sau, xem tự do         |   |
+|   | [PrimaryButton: Sign In]      |   |
+|   | [SecondaryButton: Demo Login] |   |
+|   |     Maybe later, browse free  |   |
 |   +-------------------------------+   |
 +---------------------------------------+
 ```

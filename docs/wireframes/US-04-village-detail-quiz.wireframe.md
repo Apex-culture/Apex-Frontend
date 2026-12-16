@@ -1,52 +1,52 @@
-# US-04: Chi tiết Làng nghề, Nghệ nhân & Quiz
+# US-04: Village Detail, Artisans & Quiz
 
-## 1. Danh sách Làng nghề (`apps/mobile/app/(public)/villages/index.tsx`)
-- Hiển thị danh sách làng nghề với tìm kiếm không dấu & bộ lọc theo loại hình nghề.
+## 1. Villages Directory (`apps/mobile/app/(public)/villages/index.tsx`)
+- Lists all craft villages with accent-insensitive Vietnamese search and craft category filters.
 
-## 2. Chi tiết Làng nghề (`apps/mobile/app/(public)/villages/[slug]/index.tsx`)
+## 2. Village Detail (`apps/mobile/app/(public)/villages/[slug]/index.tsx`)
 ```text
 +---------------------------------------+
-|  [ApexHeader: <  Bát Tràng       [♥]] |
+|  [ApexHeader: <  Bat Trang       [♥]] |
 |  +---------------------------------+  |
 |  | Hero Image + LocationChip 📍    |  |
 |  +---------------------------------+  |
-|  [HeritagePillBadge: Nghề truyền thống]|
+|  [HeritagePillBadge: Traditional]     |
 |                                       |
-|  Hành trình làng nghề                 |
+|  Village Journey                      |
 |  [HeritageTimeline]                   |
-|   ● Thế kỷ XIV: Hình thành...         |
-|   ● Thế kỷ XVII: Hưng thịnh...        |
+|   ● 14th Century: Origin...           |
+|   ● 17th Century: Golden Era...       |
 |                                       |
-|  Quy trình chế tác                    |
+|  Crafting Process                     |
 |  [CraftProcessStepper]                |
-|  [Chọn đất] -> [Chuốt] -> [Nung]      |
+|  [Clay Prep] -> [Throwing] -> [Kiln]  |
 |                                       |
-|  [PrimaryButton: Thử thách Quiz >]    |
+|  [PrimaryButton: Take the Quiz >]     |
 +---------------------------------------+
 ```
 
-## 3. Quiz Khám phá (`apps/mobile/app/(public)/villages/[slug]/quiz.tsx`)
-- Đạt `>= 80%` để nhận huy hiệu hoàn thành.
+## 3. Discovery Quiz (`apps/mobile/app/(public)/villages/[slug]/quiz.tsx`)
+- Score `>= 80%` unlocks the completion badge.
 
 ```text
 +---------------------------------------+
-|  [ApexHeader: <  Quiz: Bát Tràng   ]  |
-|  [HeritageProgressBar: Câu 2/5  40%]  |
+|  [ApexHeader: <  Quiz: Bat Trang   ]  |
+|  [HeritageProgressBar: Q2/5     40%]  |
 |                                       |
-|  Câu hỏi: Nguyên liệu chính tạo men   |
-|  ngọc Bát Tràng là gì?                |
+|  Question: What is the main material  |
+|  used for Bat Trang jade glaze?       |
 |                                       |
-|  [QuizOptionCard: A. Đáp án 1     ]   |
-|  [QuizOptionCard: B. Đáp án 2 (✓) ]   |
-|  [QuizOptionCard: C. Đáp án 3     ]   |
-|  [QuizOptionCard: D. Đáp án 4     ]   |
+|  [QuizOptionCard: A. Option 1     ]   |
+|  [QuizOptionCard: B. Option 2 (✓) ]   |
+|  [QuizOptionCard: C. Option 3     ]   |
+|  [QuizOptionCard: D. Option 4     ]   |
 |                                       |
-|  [PrimaryButton: Câu tiếp theo >]     |
+|  [PrimaryButton: Next Question >]     |
 +---------------------------------------+
 ```
 
-## 4. Hồ sơ Nghệ nhân (`apps/mobile/app/(public)/artisans/[id].tsx`)
-- Hiển thị chân dung nghệ nhân, [GoldTagBadge: Nghệ nhân ưu tú], tiểu sử và trích dẫn nghề.
+## 4. Artisan Profile (`apps/mobile/app/(public)/artisans/[id].tsx`)
+- Displays artisan portrait, [GoldTagBadge: Meritorious Artisan], biography, and craft quote.
 
-## 5. Bài học chuyên sâu (`apps/mobile/app/(public)/learning/[slug].tsx`)
-- Nội dung học tập chi tiết kèm `ProgressBar` tiến độ đọc.
+## 5. Deep-Dive Learning (`apps/mobile/app/(public)/learning/[slug].tsx`)
+- Detailed cultural lesson with reading `ProgressBar`.
