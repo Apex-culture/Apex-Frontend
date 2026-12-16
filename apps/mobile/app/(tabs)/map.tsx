@@ -9,18 +9,18 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, type Region } from '@apex/shared';
 import {
+  ApexIcon,
+  FilterChip,
   HeritageMobileCanvas,
+  PrimaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
-} from '@/components/ui/HeritageDecorations';
-import {
-  FilterChip,
-  PrimaryButton,
   StateContainer,
-} from '@/components/ui/Primitives';
+  TactilePressable,
+  useResponsive,
+} from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const VIETNAM_MAP_IMG = require('../../assets/heritage/ai-vietnam-map.jpg');
@@ -38,6 +38,7 @@ export default function HeritageMapScreen() {
     useMobileStore();
   const [region, setRegion] = useState<'Tất cả' | Region>('Tất cả');
   const [selectedId, setSelectedId] = useState<string>(villages[0]?.id ?? '');
+  const { screenPadding, maxContentWidth } = useResponsive();
 
   const visibleVillages = villages.filter(
     (v) => region === 'Tất cả' || v.region === region
@@ -52,12 +53,23 @@ export default function HeritageMapScreen() {
   return (
     <HeritageMobileCanvas showTopClouds={false} showBottomWaves>
       <SafeAreaView style={styles.safe}>
-        <View style={styles.container}>
+        <View
+          style={[
+            styles.container,
+            {
+              paddingHorizontal: screenPadding,
+              maxWidth: maxContentWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
+        >
           <View style={styles.topBar}>
             <Text style={styles.title}>Bản đồ làng nghề</Text>
-            <Ionicons
-              name="navigate-outline"
+            <ApexIcon
+              name="mapPin"
               size={22}
+              variant="filled"
               color={colors.brand.jadeGreen}
             />
           </View>
@@ -98,6 +110,7 @@ export default function HeritageMapScreen() {
                       {
                         left: `${v.map_pos.x}%`,
                         top: `${v.map_pos.y}%`,
+                        zIndex: active ? 20 : 1,
                       },
                     ]}
                   >
@@ -114,9 +127,10 @@ export default function HeritageMapScreen() {
                         },
                       ]}
                     >
-                      <Ionicons
-                        name="location"
+                      <ApexIcon
+                        name="mapPin"
                         size={16}
+                        variant="filled"
                         color={
                           v.pin_variant === 'jade'
                             ? colors.surface.white
@@ -127,7 +141,7 @@ export default function HeritageMapScreen() {
                     {active && (
                       <View style={[styles.pinLabelBox, SOFT_SHADOW]}>
                         <Text style={styles.pinLabel}>
-                          {v.name.replace('Làng ', '')}
+                          {v.name.replace(/^Làng\s+/i, '').replace(/^./, (c) => c.toUpperCase())}
                         </Text>
                       </View>
                     )}
@@ -146,22 +160,25 @@ export default function HeritageMapScreen() {
                 <View style={styles.previewBody}>
                   <View style={styles.previewTopRow}>
                     <Text numberOfLines={1} style={styles.previewTitle}>
-                      {selectedVillage.name.replace('Làng ', '')} -{' '}
+                      {selectedVillage.name.replace(/^Làng\s+/i, '').replace(/^./, (c) => c.toUpperCase())} -{' '}
                       {selectedVillage.district}
                     </Text>
-                    <Pressable
+                    <TactilePressable
                       onPress={() => toggleSaveVillage(selectedVillage.id)}
+                      hitSlop={8}
+                      scaleTo={0.86}
                     >
-                      <Ionicons
-                        name={isSaved ? 'heart' : 'heart-outline'}
+                      <ApexIcon
+                        name="heart"
                         size={20}
+                        variant={isSaved ? 'filled' : 'outline'}
                         color={
                           isSaved
                             ? colors.semantic.error
                             : colors.brand.jadeGreen
                         }
                       />
-                    </Pressable>
+                    </TactilePressable>
                   </View>
                   <Text style={styles.previewSub}>
                     Di sản làng nghề truyền thống · {selectedVillage.heritage_age}
@@ -221,15 +238,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.cream,
   },
   mapImg: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     width: '100%',
     height: '100%',
   },
   pinWrap: {
     position: 'absolute',
+    width: 140,
+    marginLeft: -70,
+    marginTop: -17,
     alignItems: 'center',
-    marginLeft: -18,
-    marginTop: -18,
   },
   pinCircle: {
     width: 34,

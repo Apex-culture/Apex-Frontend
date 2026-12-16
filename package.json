@@ -8,10 +8,6 @@
     "apps/mobile",
     "apps/web-admin"
   ],
-  "overrides": {
-    "react": "19.0.0",
-    "react-dom": "19.0.0"
-  },
   "scripts": {
     "dev:web": "npm --workspace=@apex/web-admin run dev",
     "build:web": "npm --workspace=@apex/web-admin run build",

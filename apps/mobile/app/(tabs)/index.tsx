@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -19,12 +18,22 @@ import {
 } from '@apex/shared';
 import { ApexBrandHeader } from '@/components/ui/ApexLogo';
 import {
+  CraftVillageCard,
+  NotificationBellButton,
+  SearchBar,
+} from '@/components/ui';
+import { useResponsive } from '@/components/ui/useResponsive';
+import {
   CraftCategorySvg,
   HeritageMobileCanvas,
   SERIF_FONT,
   SOFT_SHADOW,
 } from '@/components/ui/HeritageDecorations';
-import { GoldPillButton, StateContainer } from '@/components/ui/Primitives';
+import {
+  GoldPillButton,
+  StateContainer,
+  TactilePressable,
+} from '@/components/ui/Primitives';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
 
@@ -51,6 +60,15 @@ export default function HomeScreen() {
   } = useMobileStore();
   const [query, setQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
+  const {
+    isSmallPhone,
+    isTablet,
+    gridColumns,
+    screenPadding,
+    maxContentWidth,
+  } = useResponsive();
+  const heroHeight = isTablet ? 210 : isSmallPhone ? 150 : 168;
+  const catSize = isSmallPhone ? 52 : 60;
 
   const filteredVillages = villages.filter((v) => {
     const matchCat = !selectedCat || v.category === selectedCat;
@@ -65,29 +83,33 @@ export default function HomeScreen() {
     return matchCat && matchQ;
   });
 
+  const villageRows: Array<typeof filteredVillages> = [];
+  for (let i = 0; i < filteredVillages.length; i += gridColumns) {
+    villageRows.push(filteredVillages.slice(i, i + gridColumns));
+  }
+
   return (
     <HeritageMobileCanvas showTopClouds>
       <SafeAreaView style={styles.safe}>
         <ScrollView
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingHorizontal: screenPadding,
+              maxWidth: maxContentWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           {/* Top Header */}
           <View style={styles.header}>
             <ApexBrandHeader compact />
-            <Pressable
+            <NotificationBellButton
+              count={2}
               onPress={() => router.push('/spotlight')}
-              style={styles.bellBtn}
-            >
-              <Ionicons
-                name="notifications-outline"
-                size={21}
-                color={colors.brand.jadeGreen}
-              />
-              <View style={styles.badgeDot}>
-                <Text style={styles.badgeNum}>2</Text>
-              </View>
-            </Pressable>
+            />
           </View>
 
           {/* Greeting */}
@@ -101,31 +123,18 @@ export default function HomeScreen() {
           </View>
 
           {/* Search Input */}
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={18} color={colors.brand.jadeGreen} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Tìm làng nghề, nghệ nhân..."
-              placeholderTextColor={colors.text.secondary}
-              style={styles.searchInput}
-            />
-            {query.length > 0 && (
-              <Pressable onPress={() => setQuery('')}>
-                <Ionicons
-                  name="close-circle"
-                  size={18}
-                  color={colors.text.secondary}
-                />
-              </Pressable>
-            )}
-          </View>
+          <SearchBar
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Tìm làng nghề, nghệ nhân..."
+          />
 
           <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
             {/* Hero Banner matching 2. Trang chủ */}
-            <Pressable
+            <TactilePressable
               onPress={() => router.push('/spotlight')}
-              style={styles.heroCard}
+              scaleTo={0.98}
+              style={[styles.heroCard, { height: heroHeight }]}
             >
               <Image
                 source={{
@@ -134,6 +143,10 @@ export default function HomeScreen() {
                 style={styles.heroBg}
               />
               <View style={styles.heroOverlay}>
+                <View style={styles.heroBadge}>
+                  <Ionicons name="sparkles" size={11} color={colors.brand.gold} />
+                  <Text style={styles.heroBadgeText}>DI SẢN VIỆT NAM</Text>
+                </View>
                 <Text style={styles.heroTitle}>Tinh hoa{'\n'}nghề Việt</Text>
                 <GoldPillButton
                   label="Khám phá"
@@ -142,7 +155,7 @@ export default function HomeScreen() {
                   style={{ alignSelf: 'flex-start', marginTop: 10 }}
                 />
               </View>
-            </Pressable>
+            </TactilePressable>
 
             {/* Danh mục nổi bật (4 custom craft SVG circles) */}
             <View style={styles.sectionHeader}>
@@ -157,14 +170,21 @@ export default function HomeScreen() {
               {CATEGORIES.map((cat) => {
                 const active = selectedCat === cat.key;
                 return (
-                  <Pressable
+                  <TactilePressable
                     key={cat.key}
                     onPress={() => setSelectedCat(active ? null : cat.key)}
+                    scaleTo={0.92}
                     style={styles.catItem}
                   >
                     <View
                       style={[
                         styles.catCircle,
+                        {
+                          width: catSize,
+                          height: catSize,
+                          borderRadius: catSize / 2,
+                        },
+                        SOFT_SHADOW,
                         active && styles.catCircleActive,
                       ]}
                     >
@@ -177,8 +197,15 @@ export default function HomeScreen() {
                         }
                       />
                     </View>
-                    <Text style={styles.catLabel}>{cat.label}</Text>
-                  </Pressable>
+                    <Text
+                      style={[
+                        styles.catLabel,
+                        active && { color: colors.brand.jadeGreen, fontWeight: '700' },
+                      ]}
+                    >
+                      {cat.label}
+                    </Text>
+                  </TactilePressable>
                 );
               })}
             </View>
@@ -192,39 +219,32 @@ export default function HomeScreen() {
             </View>
 
             {filteredVillages.length === 0 ? (
-              <View style={styles.emptyInline}>
+              <View style={[styles.emptyInline, SOFT_SHADOW]}>
                 <Text style={styles.emptyInlineText}>
                   Không tìm thấy làng nghề khớp với “{query}”.
                 </Text>
               </View>
             ) : (
               <View style={styles.grid}>
-                {filteredVillages.map((village) => (
-                  <Pressable
-                    key={village.id}
-                    onPress={() => router.push(`/villages/${village.slug}`)}
-                    style={styles.villageCard}
-                  >
-                    <Image
-                      source={{ uri: village.hero_image }}
-                      style={styles.villageImg}
-                    />
-                    <View style={styles.villageBody}>
-                      <View style={styles.locRow}>
-                        <Ionicons
-                          name="location"
-                          size={12}
-                          color={colors.brand.jadeGreen}
-                        />
-                        <Text numberOfLines={1} style={styles.villageName}>
-                          {village.name.replace('Làng ', '')}
-                        </Text>
-                      </View>
-                      <Text numberOfLines={1} style={styles.villageLoc}>
-                        {village.district}, {village.province}
-                      </Text>
-                    </View>
-                  </Pressable>
+                {villageRows.map((row, rowIdx) => (
+                  <View key={rowIdx} style={styles.gridRow}>
+                    {row.map((village) => (
+                      <CraftVillageCard
+                        key={village.id}
+                        village={village}
+                        stripPrefix
+                        imageHeight={isTablet ? 128 : 104}
+                        onPress={() => router.push(`/villages/${village.slug}`)}
+                        style={{ flex: 1 }}
+                      />
+                    ))}
+                    {row.length < gridColumns &&
+                      Array.from({ length: gridColumns - row.length }).map(
+                        (_, emptyIdx) => (
+                          <View key={`empty-${emptyIdx}`} style={{ flex: 1 }} />
+                        )
+                      )}
+                  </View>
                 ))}
               </View>
             )}
@@ -237,12 +257,13 @@ export default function HomeScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 12 }}
+              contentContainerStyle={{ gap: 12, paddingVertical: 2 }}
             >
               {learningPacks.map((pack) => (
-                <Pressable
+                <TactilePressable
                   key={pack.id}
                   onPress={() => router.push(`/learning/${pack.village_slug}`)}
+                  scaleTo={0.97}
                   style={styles.packCard}
                 >
                   <Image
@@ -258,18 +279,19 @@ export default function HomeScreen() {
                     </Text>
                     <Text style={styles.packAction}>Học & làm Quiz →</Text>
                   </View>
-                </Pressable>
+                </TactilePressable>
               ))}
             </ScrollView>
 
             {/* Community Contribution Banner with Watercolor Landscape */}
-            <Pressable
+            <TactilePressable
               onPress={() =>
                 requireAuth(
                   'Đăng nhập để gửi tư liệu, video hoặc câu chuyện làng nghề cùng cộng đồng Apex.',
                   () => router.push('/contribute/new')
                 )
               }
+              scaleTo={0.98}
               style={styles.contributeCard}
             >
               <Image source={LANDSCAPE_IMG} style={styles.contribBg} />
@@ -290,7 +312,7 @@ export default function HomeScreen() {
                   />
                 </View>
               </View>
-            </Pressable>
+            </TactilePressable>
           </StateContainer>
         </ScrollView>
       </SafeAreaView>
@@ -311,28 +333,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  bellBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255, 253, 245, 0.92)',
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeDot: {
-    position: 'absolute',
-    top: 3,
-    right: 3,
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    backgroundColor: colors.semantic.error,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeNum: { color: '#fff', fontSize: 9.5, fontWeight: '700' },
   greeting: { gap: 2 },
   greetTitle: {
     fontSize: 25,
@@ -341,29 +341,39 @@ const styles = StyleSheet.create({
     fontFamily: SERIF_FONT,
   },
   greetSub: { fontSize: 13, color: colors.text.secondary },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.surface.white,
-    borderRadius: radii.pill,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    ...SOFT_SHADOW,
-  },
-  searchInput: { flex: 1, fontSize: 13.5, color: colors.text.primary },
   heroCard: {
-    height: 156,
+    height: 168,
     borderRadius: 24,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(214, 184, 90, 0.35)',
     ...SOFT_SHADOW,
   },
   heroBg: { width: '100%', height: '100%', position: 'absolute' },
   heroOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(24, 63, 50, 0.44)',
+    backgroundColor: 'rgba(24, 63, 50, 0.50)',
     padding: 18,
     justifyContent: 'center',
+  },
+  heroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(24, 63, 50, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(214, 184, 90, 0.55)',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    marginBottom: 6,
+  },
+  heroBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    color: colors.brand.gold,
   },
   heroTitle: {
     fontSize: 24,
@@ -392,34 +402,23 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     backgroundColor: colors.brand.goldSoft,
+    borderWidth: 1.5,
+    borderColor: 'rgba(214, 184, 90, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  catCircleActive: { backgroundColor: colors.brand.jadeGreen },
+  catCircleActive: {
+    backgroundColor: colors.brand.jadeGreen,
+    borderColor: colors.brand.gold,
+  },
   catLabel: { fontSize: 12.5, fontWeight: '600', color: colors.brand.deepGreen },
   grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
     gap: 12,
   },
-  villageCard: {
-    width: '48%',
-    backgroundColor: colors.surface.white,
-    borderRadius: 20,
-    overflow: 'hidden',
-    ...SOFT_SHADOW,
+  gridRow: {
+    flexDirection: 'row',
+    gap: 12,
   },
-  villageImg: { width: '100%', height: 102 },
-  villageBody: { padding: 10, gap: 3 },
-  locRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  villageName: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: colors.brand.deepGreen,
-    flex: 1,
-  },
-  villageLoc: { fontSize: 11.5, color: colors.text.secondary, paddingLeft: 16 },
   packCard: {
     width: 264,
     flexDirection: 'row',
@@ -427,6 +426,8 @@ const styles = StyleSheet.create({
     gap: 10,
     backgroundColor: colors.surface.white,
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
     padding: 12,
     ...SOFT_SHADOW,
   },
@@ -457,6 +458,8 @@ const styles = StyleSheet.create({
   contributeCard: {
     height: 92,
     borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
     overflow: 'hidden',
     ...SOFT_SHADOW,
   },

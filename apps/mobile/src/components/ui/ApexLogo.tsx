@@ -57,7 +57,7 @@ export function ApexBrandHeader({ compact = false }: { compact?: boolean }) {
     <View style={styles.centered}>
       <ApexLotusMark size={54} />
       <Text style={styles.largeTitle}>{BRAND_INFO.name}</Text>
-      <Text style={styles.subtitle}>{BRAND_INFO.englishSubtitle}</Text>
+      <Text style={styles.subtitle}>Làng nghề Việt Nam</Text>
     </View>
   );
 }
