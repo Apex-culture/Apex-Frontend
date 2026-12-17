@@ -11,13 +11,21 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
-import { PrimaryButton, ProgressBar } from '@/components/ui';
+import {
+  PrimaryButton,
+  ProgressBar,
+  SERIF_FONT,
+  SOFT_SHADOW,
+  useResponsive,
+} from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function LearningPackScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const { learningPacks, completeLearningPack } = useMobileStore();
+  const { screenPadding, maxContentWidth } = useResponsive();
 
   const pack =
     learningPacks.find((p) => p.village_slug === slug) ?? learningPacks[0];
@@ -37,9 +45,20 @@ export default function LearningPackScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingHorizontal: screenPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()}>
+          <Pressable onPress={() => safeBack(router)}>
             <Ionicons name="close" size={24} color={colors.brand.deepGreen} />
           </Pressable>
           <Text style={styles.topTitle}>Gói bài học văn hóa</Text>
@@ -50,7 +69,7 @@ export default function LearningPackScreen() {
 
         <ProgressBar percent={percent} label={`${percent}%`} />
 
-        <View style={styles.card}>
+        <View style={[styles.card, SOFT_SHADOW]}>
           <Image source={{ uri: card.image_url }} style={styles.img} />
           <View style={styles.cardBody}>
             <Text style={styles.tag}>{card.tag}</Text>
@@ -76,10 +95,8 @@ export default function LearningPackScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface.cream },
   scroll: {
-    maxWidth: 430,
-    width: '100%',
-    alignSelf: 'center',
-    padding: 18,
+    paddingTop: 14,
+    paddingBottom: 32,
     gap: 16,
   },
   topBar: {
@@ -91,7 +108,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
   },
   stepNum: { fontSize: 13, fontWeight: '700', color: colors.brand.jadeGreen },
   card: {
@@ -113,7 +130,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
     lineHeight: 27,
   },
   content: { fontSize: 14.5, color: colors.text.primary, lineHeight: 22 },

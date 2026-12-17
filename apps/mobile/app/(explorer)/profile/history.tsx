@@ -10,6 +10,7 @@ import {
   VillageListItem,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function ExplorationHistoryScreen() {
   const router = useRouter();
@@ -25,7 +26,7 @@ export default function ExplorationHistoryScreen() {
       uiState={uiState}
       onRetry={() => setUiState('loaded')}
     >
-      <ApexHeader title="Lịch sử khám phá" onBack={() => router.back()} />
+      <ApexHeader title="Lịch sử khám phá" onBack={() => safeBack(router, '/(tabs)/profile')} />
 
       <HeritagePillBadge
         label={`Đã khám phá ${visitedVillages.length} làng nghề`}

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import { GoldTagBadge } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function ArtisanProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -36,7 +37,7 @@ export default function ArtisanProfileScreen() {
               source={{ uri: artisan.avatar_url }}
               style={styles.heroImg}
             />
-            <Pressable onPress={() => router.back()} style={styles.backBtn}>
+            <Pressable onPress={() => safeBack(router)} style={styles.backBtn}>
               <Ionicons
                 name="arrow-back"
                 size={20}

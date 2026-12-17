@@ -11,6 +11,7 @@ import {
   SOFT_SHADOW,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function TeacherCitationsScreen() {
   const router = useRouter();
@@ -18,7 +19,7 @@ export default function TeacherCitationsScreen() {
 
   return (
     <HeritageScreen showTopClouds showBottomWave>
-      <ApexHeader title="Thư mục Nguồn trích dẫn" onBack={() => router.back()} />
+      <ApexHeader title="Thư mục Nguồn trích dẫn" onBack={() => safeBack(router, '/teacher')} />
 
       <HeritagePillBadge
         label="Tư liệu đã kiểm chứng học thuật"

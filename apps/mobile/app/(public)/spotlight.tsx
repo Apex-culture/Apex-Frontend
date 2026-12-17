@@ -1,32 +1,45 @@
 import React from 'react';
 import {
   Image,
-  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii } from '@apex/shared';
-import { PrimaryButton } from '@/components/ui';
+import {
+  ApexHeader,
+  PrimaryButton,
+  SERIF_FONT,
+  SOFT_SHADOW,
+  useResponsive,
+} from '@/components/ui';
+import { safeBack } from '@/utils/navigation';
 
 export default function SpotlightScreen() {
   const router = useRouter();
+  const { screenPadding, maxContentWidth } = useResponsive();
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.container}>
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()}>
-            <Ionicons name="chevron-back" size={24} color={colors.brand.deepGreen} />
-          </Pressable>
-          <Text style={styles.topTitle}>Khám phá thêm</Text>
-          <View style={{ width: 24 }} />
-        </View>
+      <View
+        style={[
+          styles.container,
+          {
+            paddingHorizontal: screenPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
+        <ApexHeader
+          title="Khám phá thêm"
+          onBack={() => safeBack(router)}
+        />
 
-        <View style={styles.poster}>
+        <View style={[styles.poster, SOFT_SHADOW]}>
           <Image
             source={{
               uri: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1000&q=80',
@@ -54,22 +67,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface.cream },
   container: {
     flex: 1,
-    maxWidth: 430,
-    width: '100%',
-    alignSelf: 'center',
-    padding: 18,
+    paddingVertical: 10,
     gap: 14,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  topTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
   },
   poster: {
     flex: 1,
@@ -98,7 +97,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     color: colors.surface.white,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
     textAlign: 'center',
   },
   tagline: {

@@ -23,6 +23,7 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function VillageDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -61,7 +62,7 @@ export default function VillageDetailScreen() {
               style={styles.heroImg}
             />
             <View style={styles.heroTopBtns}>
-              <Pressable onPress={() => router.back()} style={styles.roundBtn}>
+              <Pressable onPress={() => safeBack(router)} style={styles.roundBtn}>
                 <Ionicons
                   name="arrow-back"
                   size={20}

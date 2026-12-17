@@ -15,6 +15,7 @@ import {
   SearchBar,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 const CATEGORIES: Array<'Tất cả' | CraftCategory> = [
   'Tất cả',
@@ -80,7 +81,7 @@ export default function VillagesDirectoryScreen() {
         setUiState('loaded');
       }}
     >
-      <ApexHeader title="Danh mục làng nghề" onBack={() => router.back()} />
+      <ApexHeader title="Danh mục làng nghề" onBack={() => safeBack(router)} />
 
       <SearchBar
         value={query}
