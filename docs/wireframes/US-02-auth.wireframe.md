@@ -19,6 +19,15 @@
 +---------------------------------------+
 ```
 
+### Behaviors & Gestures
+- **Header Back (`<`)**: Returns (`router.back()`) to the previous screen (Profile, Role Selection, or public screen that triggered login).
+- **`Forgot password?` Link**: Navigates (`router.push`) to **Forgot Password** (`/(auth)/forgot-password` -> Section 3 below).
+- **`PrimaryButton: Sign In`**: Validates email/password; if valid, signs in user and navigates (`router.replace`) to **Home** (`/(tabs)` -> [US-03](./US-03-explorer-discovery.wireframe.md)) or role home (`Teacher` / `Contributor`). Shows inline error text if invalid.
+- **`Link: No account? Register`**: Navigates (`router.push`) to **Register** (`/(auth)/register` -> Section 2 below).
+- **Hidden / Mobile Gestures**: Swipe right from left edge (iOS) / Android hardware Back goes back; tapping outside inputs dismisses keyboard.
+
+---
+
 ## 2. Register (`apps/mobile/app/(auth)/register.tsx`)
 ```text
 +---------------------------------------+
@@ -35,6 +44,13 @@
 +---------------------------------------+
 ```
 
+### Behaviors & Gestures
+- **Header Back (`<`)**: Returns (`router.back()`) to **Login** (`/(auth)/login`).
+- **`PrimaryButton: Register`**: Validates name, email, and password; creates demo account, signs user in, and redirects to **Home** (`/(tabs)` -> [US-03](./US-03-explorer-discovery.wireframe.md)).
+- **Hidden / Mobile Gestures**: Horizontal swipe-back / Android hardware Back returns to **Login**.
+
+---
+
 ## 3. Forgot Password (`apps/mobile/app/(auth)/forgot-password.tsx`)
 ```text
 +---------------------------------------+
@@ -47,8 +63,15 @@
 +---------------------------------------+
 ```
 
-## 4. Auth Required Modal (`AuthRequiredModal.tsx`)
-- Shown when a Guest taps Save Village or Contribute Story.
+### Behaviors & Gestures
+- **Header Back (`<`)**: Returns (`router.back()`) to **Login**.
+- **`PrimaryButton: Send Request`**: Validates email and displays confirmation feedback (demo reset link sent), with action to return to **Login**.
+- **Hidden / Mobile Gestures**: Horizontal swipe-back / Android hardware Back returns to **Login**.
+
+---
+
+## 4. Auth Required Modal (`apps/mobile/src/components/ui/AuthRequiredModal.tsx`)
+- Triggered automatically when a Guest taps a protected action (Save Village `♥` or Contribute Story).
 
 ```text
 +---------------------------------------+
@@ -64,3 +87,9 @@
 |   +-------------------------------+   |
 +---------------------------------------+
 ```
+
+### Behaviors & Gestures
+- **`PrimaryButton: Sign In`**: Closes modal (`dismissAuthPrompt()`) and navigates (`router.push`) to **Login** (`/(auth)/login` -> Section 1 above).
+- **`SecondaryButton: Demo Login`**: Signs in immediately as Demo Explorer (`signInDemo()`), closes modal, and stays on the current screen with unlocked save/contribute actions.
+- **`Maybe later, browse free` Link**: Closes modal (`dismissAuthPrompt()`) and keeps the user in Guest mode on the current screen.
+- **Hidden / Mobile Gestures**: Android hardware Back (`onRequestClose`) dismisses the modal without navigating away.
