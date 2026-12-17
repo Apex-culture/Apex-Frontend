@@ -12,6 +12,7 @@ import {
   SOFT_SHADOW,
   type ApexIconName,
 } from '@/components/ui';
+import { safeBack } from '@/utils/navigation';
 
 const PRINCIPLES: Array<{ icon: ApexIconName; title: string; desc: string }> = [
   {
@@ -41,7 +42,7 @@ export default function ContributorGuidelinesScreen() {
 
   return (
     <HeritageScreen showTopClouds showBottomWave>
-      <ApexHeader title="Quyền ghi công & Đạo đức" onBack={() => router.back()} />
+      <ApexHeader title="Quyền ghi công & Đạo đức" onBack={() => safeBack(router, '/contribute')} />
 
       <HeritagePillBadge
         label="Chuẩn Đạo đức Số hóa Di sản Apex"

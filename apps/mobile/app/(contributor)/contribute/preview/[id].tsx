@@ -11,6 +11,7 @@ import {
   SOFT_SHADOW,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function ContributionPreviewScreen() {
   const router = useRouter();
@@ -22,7 +23,7 @@ export default function ContributionPreviewScreen() {
   if (!item) {
     return (
       <HeritageScreen showTopClouds>
-        <ApexHeader title="Xem trước tư liệu" onBack={() => router.back()} />
+        <ApexHeader title="Xem trước tư liệu" onBack={() => safeBack(router, '/contribute')} />
         <Text style={styles.emptyText}>Không tìm thấy tư liệu cần xem trước.</Text>
       </HeritageScreen>
     );
@@ -30,7 +31,7 @@ export default function ContributionPreviewScreen() {
 
   return (
     <HeritageScreen showTopClouds showBottomWave>
-      <ApexHeader title="Xem trước trước xuất bản" onBack={() => router.back()} />
+      <ApexHeader title="Xem trước trước xuất bản" onBack={() => safeBack(router, '/contribute')} />
 
       <View style={[styles.noticeBanner, SOFT_SHADOW]}>
         <Text style={styles.noticeTitle}>Chế độ Xem trước (Assisted CMS)</Text>
@@ -89,7 +90,7 @@ export default function ContributionPreviewScreen() {
 
       <SecondaryButton
         label="Quay lại Trung tâm đóng góp"
-        onPress={() => router.back()}
+        onPress={() => safeBack(router, '/contribute')}
         style={{ marginTop: 14 }}
       />
     </HeritageScreen>

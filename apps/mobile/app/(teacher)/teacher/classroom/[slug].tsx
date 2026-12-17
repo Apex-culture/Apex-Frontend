@@ -15,6 +15,7 @@ import {
   SOFT_SHADOW,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function TeacherClassroomScreen() {
   const router = useRouter();
@@ -102,7 +103,7 @@ export default function TeacherClassroomScreen() {
     <HeritageScreen showTopClouds>
       <ApexHeader
         title="Chế độ Trình chiếu"
-        onBack={() => router.back()}
+        onBack={() => safeBack(router, '/teacher')}
       />
 
       <HeritageProgressBar

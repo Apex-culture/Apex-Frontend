@@ -11,26 +11,37 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii } from '@apex/shared';
+import { ApexHeader, SOFT_SHADOW, useResponsive } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function SettingsScreen() {
   const router = useRouter();
   const { user, isAuthenticated, signOutDemo } = useMobileStore();
+  const { screenPadding, maxContentWidth } = useResponsive();
   const [notifications, setNotifications] = useState(true);
   const [darkPreview, setDarkPreview] = useState(false);
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={22} color={colors.brand.deepGreen} />
-          </Pressable>
-          <Text style={styles.title}>Cài đặt</Text>
-          <View style={{ width: 22 }} />
-        </View>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingHorizontal: screenPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <ApexHeader
+          title="Cài đặt"
+          onBack={() => safeBack(router, '/(tabs)/profile')}
+        />
 
-        <View style={styles.accountCard}>
+        <View style={[styles.accountCard, SOFT_SHADOW]}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>
               {isAuthenticated ? user.avatar_initials : 'KH'}
@@ -106,22 +117,9 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface.cream },
   scroll: {
-    maxWidth: 430,
-    width: '100%',
-    alignSelf: 'center',
-    padding: 18,
+    paddingTop: 10,
+    paddingBottom: 32,
     gap: 16,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
   },
   accountCard: {
     flexDirection: 'row',

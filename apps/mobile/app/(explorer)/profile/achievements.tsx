@@ -11,6 +11,7 @@ import {
   SOFT_SHADOW,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function AchievementsScreen() {
   const router = useRouter();
@@ -29,7 +30,7 @@ export default function AchievementsScreen() {
       uiState={uiState}
       onRetry={() => setUiState('loaded')}
     >
-      <ApexHeader title="Thành tích & Huy hiệu" onBack={() => router.back()} />
+      <ApexHeader title="Thành tích & Huy hiệu" onBack={() => safeBack(router, '/(tabs)/profile')} />
 
       <View style={[styles.summaryCard, SOFT_SHADOW]}>
         <View style={styles.summaryTop}>
