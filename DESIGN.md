@@ -1,150 +1,150 @@
 # DESIGN.md — Apex (Vietnamese Craft Villages) Design System & AI Agent Guidelines
 
-> **Thương hiệu:** Apex – Làng nghề Việt Nam (*Trải nghiệm văn hóa Việt*)  
-> **Khẩu hiệu:** *Kết nối quá khứ, lan tỏa giá trị truyền thống*  
-> **Concept thẩm mỹ:** **Imperial Jade & Gold** kết hợp **Editorial Cultural Storytelling** (giấy dó, màu nước sơn thủy, mộc mạc nhưng hiện đại và gần gũi với thế hệ trẻ 18–30 tuổi).
+> **Brand:** Apex – Vietnamese Craft Villages (*Trải nghiệm văn hóa Việt*)  
+> **Tagline:** *Connecting the past, sharing traditional values*  
+> **Visual Concept:** **Imperial Jade & Gold** combined with **Editorial Cultural Storytelling** (Dó paper, watercolor landscape, rustic yet modern and welcoming for young adults aged 18–30).
 
-Tài liệu này là **nguồn sự thật duy nhất (Single Source of Truth)** về giao diện cho mọi kỹ sư và AI Agent khi thiết kế màn hình mới, chỉnh sửa UI hoặc mở rộng tính năng trên `Apex-Frontend` (`apps/mobile` và `apps/web-admin`).
-
----
-
-## 0. Định vị phi thương mại & Đạo đức số hóa (BẮT BUỘC)
-
-- Nghệ nhân là **Người nắm giữ và truyền tải di sản văn hóa**, KHÔNG phải người bán hàng.
-- **CẤM tuyệt đối** trên toàn bộ giao diện MVP: giỏ hàng (`cart`), nút *"Mua ngay"*, bảng giá bán lẻ, mã giảm giá, cổng thanh toán.
-- Mọi trang hồ sơ nghệ nhân và câu chuyện quy trình **bắt buộc** hiển thị rõ nhãn ghi công `attribution_name`, làng nghề gốc và huy hiệu xác thực đồng thuận (`consent_verified = true`).
-- Người trẻ (18–30) phải khám phá được Trang chủ, Bản đồ, Chi tiết làng nghề, Chân dung nghệ nhân, Thư viện/Từ điển và làm thử Quiz **mà không bắt buộc đăng nhập**.
+This document is the **Single Source of Truth** for UI design when engineers or AI Agents create new screens, edit UI, or add features in `Apex-Frontend` (`apps/mobile` and `apps/web-admin`).
 
 ---
 
-## 1. Color System & Quy tắc phối màu (60 – 30 – 10 Rule)
+## 0. Non-Commercial Positioning & Digital Ethics (REQUIRED)
 
-Tất cả mã màu phải được import từ `@apex/shared` (`packages/shared/src/theme/colors.ts`), **không hardcode màu tùy tiện**.
+- Artisans are **Keepers and Storytellers of Cultural Heritage**, NOT sellers.
+- **Strictly forbidden** across the entire MVP UI: shopping cart (`cart`), *"Buy Now"* buttons, retail price tables, promo codes, and payment gateways.
+- Every artisan profile and craft process story **must** clearly show `attribution_name`, the origin village, and the consent badge (`consent_verified = true`).
+- Young explorers (18–30) must be able to browse Home, Map, Village Detail, Artisan Profile, Library/Glossary, and try Quizzes **without mandatory login**.
 
-### 1.1. Tỷ lệ phân bổ màu chuẩn trên mỗi màn hình
-- **60% — Nền ấm giấy dó (Canvas & Surface):** tạo cảm giác di sản dịu mắt, tránh chói gắt.
-- **30% — Xanh ngọc bích & Xanh rừng (Brand & Typography):** dẫn hướng mắt nhìn, CTA chính, chữ có độ tương phản cao.
-- **10% — Vàng đồng & Đất nung (Heritage Accents):** huy hiệu, viền mây/núi, tag danh hiệu, điểm nhấn thủ công.
+---
 
-### 1.2. Bảng màu chi tiết & Quy tắc sử dụng nghiêm ngặt
+## 1. Color System & Color Ratio (60 – 30 – 10 Rule)
 
-| Token (`colors.*`) | Mã HEX | Vai trò chuẩn | Cấm / Lưu ý |
+All colors must be imported from `@apex/shared` (`packages/shared/src/theme/colors.ts`). **Do not hardcode colors.**
+
+### 1.1. Standard Screen Color Ratio
+- **60% — Warm Dó Paper Background (Canvas & Surface):** soft, heritage feel that avoids harsh glare.
+- **30% — Imperial Jade & Forest Green (Brand & Typography):** guides visual focus, primary CTAs, and high-contrast text.
+- **10% — Antique Gold & Terracotta (Heritage Accents):** badges, cloud/mountain outlines, title tags, and craft highlights.
+
+### 1.2. Detailed Color Palette & Usage Rules
+
+| Token (`colors.*`) | HEX | Standard Role | Forbidden / Notes |
 | :--- | :--- | :--- | :--- |
-| `brand.jadeGreen` | `#17634B` | Primary CTA button, tab active, map pin chính, icon nhấn, progress bar, đáp án Quiz đúng | Không dùng làm nền phủ toàn màn hình dài |
-| `brand.deepGreen` | `#183F32` | Tiêu đề Serif (`Playfair Display`), chữ nhấn đậm, trạng thái pressed/hover, logo wordmark | Đảm bảo độ tương phản WCAG >= 4.5:1 trên nền kem |
-| `surface.cream` | `#FAF6E9` | **Màu nền tổng thể (canvas)** của toàn bộ ứng dụng | **CẤM** dùng trắng tinh `#FFFFFF` thay cho canvas |
-| `surface.white` | `#FFFDF5` | Card nổi, ô tìm kiếm, đáp án Quiz, Bottom Tab Bar, nút phụ | Luôn đi kèm viền `border.subtle` `#E6DEC5` hoặc đổ bóng mềm |
-| `surface.parchment` | `#F3EBD3` | Khối trích dẫn (quote), khung giải thích Quiz, skeleton loading | Dùng để phân lớp mềm không cần đường kẻ đậm |
-| `brand.gold` | `#D6B85A` | Viền mây/núi, huy hiệu, cúp Quiz, icon sao/pin nhấn, CTA vàng trên nền ảnh tối | Không đặt chữ trắng lên nền vàng này (dùng chữ `#183F32`) |
-| `brand.goldSoft` | `#F6EBC9` | Nền pill tag (*"Nghệ nhân ưu tú"*, *"Nghề truyền thống"*, *"Chỉ đường"*, *"40+ năm kinh nghiệm"*) | Luôn đi cùng chữ `#183F32` |
-| `brand.brown` | `#A96F4C` | Điểm nhấn ấm (gốm/mộc/đất nung), tag phụ, cảnh báo nhẹ | Chỉ dùng tiết chế (< 5% diện tích màn hình) |
-| `text.primary` | `#1F2937` | Văn bản đọc dài (tiểu sử, lịch sử làng nghề, định nghĩa từ điển) | Tương phản cao cho giáo viên trình chiếu lớp học |
-| `text.secondary` | `#5C6660` | Phụ đề, địa danh, caption, placeholder tìm kiếm | Không dùng cho nội dung chính dài |
-| `border.subtle` | `#E6DEC5` | Viền thẻ mảnh `1px` trên nền `#FAF6E9` | Không dùng viền xám lạnh `#CCCCCC` |
-| `semantic.error` | `#C0392B` | Chấm đỏ đếm thông báo (`🔔 2`), thông báo lỗi, đáp án sai | Chỉ dùng cho trạng thái lỗi / cảnh báo quan trọng |
+| `brand.jadeGreen` | `#17634B` | Primary CTA button, active tab, main map pin, accent icon, progress bar, correct Quiz answer | Do not use as a full-screen background for long pages |
+| `brand.deepGreen` | `#183F32` | Serif headings (`Playfair Display`), bold accent text, pressed/hover states, logo wordmark | Ensure WCAG contrast >= 4.5:1 on cream background |
+| `surface.cream` | `#FAF6E9` | **Main canvas background** of the entire app | **FORBIDDEN** to use pure white `#FFFFFF` as canvas |
+| `surface.white` | `#FFFDF5` | Elevated cards, search input, Quiz options, Bottom Tab Bar, secondary buttons | Always pair with `border.subtle` `#E6DEC5` or soft shadow |
+| `surface.parchment` | `#F3EBD3` | Quote blocks, Quiz explanation box, skeleton loading | Used for soft layering without heavy borders |
+| `brand.gold` | `#D6B85A` | Cloud/mountain outlines, badges, Quiz trophy, star/pin icons, gold CTA on dark photos | Do not place white text on this gold background (use `#183F32`) |
+| `brand.goldSoft` | `#F6EBC9` | Pill tag background (*"Nghệ nhân ưu tú"*, *"Nghề truyền thống"*, *"Chỉ đường"*, *"40+ năm kinh nghiệm"*) | Always pair with `#183F32` text |
+| `brand.brown` | `#A96F4C` | Warm craft accent (pottery/wood/terracotta), secondary tags, mild warnings | Use sparingly (< 5% of screen area) |
+| `text.primary` | `#1F2937` | Long-form body text (bios, village history, glossary definitions) | High contrast for teachers presenting in class |
+| `text.secondary` | `#5C6660` | Subtitles, locations, captions, search placeholders | Do not use for long primary content |
+| `border.subtle` | `#E6DEC5` | Thin `1px` card border on `#FAF6E9` background | Do not use cold gray borders like `#CCCCCC` |
+| `semantic.error` | `#C0392B` | Notification badge (`🔔 2`), error alerts, wrong Quiz answer | Use only for errors or critical alerts |
 
 ---
 
-## 2. Typography & Hierarchy (Chuẩn dấu tiếng Việt)
+## 2. Typography & Hierarchy (Vietnamese Diacritic Safe)
 
-> **Quy tắc sống còn cho tiếng Việt:** Font Serif bắt buộc khai báo `"Playfair Display", "Noto Serif", "Times New Roman", serif` — **TUYỆT ĐỐI KHÔNG** fallback sang `Georgia` để tránh lỗi tách dấu tiếng Việt (ví dụ: `"gôˊm"`).
+> **Critical rule for Vietnamese:** Serif font must declare `"Playfair Display", "Noto Serif", "Times New Roman", serif` — **NEVER** fall back to `Georgia`, to avoid broken Vietnamese diacritics (e.g., `"gôˊm"`).
 
-| Cấp độ | Token (`typography.sizes.*`) | Font Family | Size / LineHeight | Weight | Ứng dụng |
+| Level | Token (`typography.sizes.*`) | Font Family | Size / LineHeight | Weight | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Display** | `display` | `Playfair Display` | `28px / 36px` | `700 Bold` | Tiêu đề Onboarding (*"Khám phá làng nghề Việt Nam"*) |
-| **H1** | `h1` | `Playfair Display` | `24px / 32px` | `700 Bold` | Tên Làng nghề, Tên Nghệ nhân, *"Xin chào!"* |
-| **H2** | `h2` | `Playfair Display` | `20px / 28px` | `600 SemiBold` | Tiêu đề section (*"Danh mục nổi bật"*, *"Hành trình làng nghề"*) |
-| **H3** | `h3` | `Inter` | `17px / 24px` | `600 SemiBold` | Tên card làng nghề, câu hỏi Quiz, tên người dùng |
-| **Body** | `body` | `Inter` | `15px / 22px` | `400 Regular` | Văn bản mô tả làng nghề, tiểu sử nghệ nhân, giải thích Quiz |
-| **Button** | `button` | `Inter` | `15px / 20px` | `600 SemiBold` | Toàn bộ nút Pill chính/phụ |
-| **Label** | `label` | `Inter` | `13px / 18px` | `500 Medium` | Chip lọc, tag danh hiệu, nhãn bước quy trình |
-| **Caption** | `caption` | `Inter` | `12px / 16px` | `400 Regular` | Địa danh phụ, nguồn trích dẫn, nhãn tab bar |
+| **Display** | `display` | `Playfair Display` | `28px / 36px` | `700 Bold` | Onboarding title (*"Khám phá làng nghề Việt Nam"*) |
+| **H1** | `h1` | `Playfair Display` | `24px / 32px` | `700 Bold` | Village Name, Artisan Name, *"Xin chào!"* |
+| **H2** | `h2` | `Playfair Display` | `20px / 28px` | `600 SemiBold` | Section titles (*"Danh mục nổi bật"*, *"Hành trình làng nghề"*) |
+| **H3** | `h3` | `Inter` | `17px / 24px` | `600 SemiBold` | Village card title, Quiz question, user name |
+| **Body** | `body` | `Inter` | `15px / 22px` | `400 Regular` | Village description, artisan bio, Quiz explanation |
+| **Button** | `button` | `Inter` | `15px / 20px` | `600 SemiBold` | All primary and secondary pill buttons |
+| **Label** | `label` | `Inter` | `13px / 18px` | `500 Medium` | Filter chips, title tags, process step labels |
+| **Caption** | `caption` | `Inter` | `12px / 16px` | `400 Regular` | Secondary locations, citation sources, tab bar labels |
 
 ---
 
-## 3. Quy tắc sử dụng & phối hợp Decor Assets (`apps/mobile/assets/heritage/`)
+## 3. Decor Assets Usage & Layering (`apps/mobile/assets/heritage/`)
 
-Tất cả asset được quản lý tập trung tại `apps/mobile/src/constants/heritageAssets.ts`.
+All assets are managed in `apps/mobile/src/constants/heritageAssets.ts`.
 
-### 3.1. Phân công từng Asset
-| Asset Key | File trong `assets/heritage/` | Màn hình sử dụng | Cách đặt & tỷ lệ |
+### 3.1. Asset Assignment
+| Asset Key | File in `assets/heritage/` | Used On Screens | Placement & Sizing |
 | :--- | :--- | :--- | :--- |
-| `topClouds` | `ai-top-clouds.jpg` | Onboarding, Home, Profile, Auth, Quiz, Danh sách | Mép trên cùng (`top: 0`), cao `88–110px`, hòa nền bằng `multiply` (Web) / `opacity: 0.85` (Native) |
-| `bottomWave` | `ai-bottom-wave.jpg` | Onboarding, Quiz, Chi tiết nghệ nhân, Auth, Support | Mép dưới cùng (`bottom: 0`), cao `88–110px`, mây vàng bên trái + sóng núi ngọc bích bên phải |
-| `onboardingPottery` | `ai-onboarding-pottery.jpg` | Onboarding (`app/index.tsx`) | Ảnh chính giữa màn hình, bo góc mềm hoặc fade mép vào `#FAF6E9` |
-| `vietnamMap` | `ai-vietnam-map.jpg` | Bản đồ làng nghề (`app/(tabs)/map.tsx`) | Phủ khung bản đồ tương tác, đặt các ghim tọa độ theo `village.map_pos` (`x%`, `y%`) |
+| `topClouds` | `ai-top-clouds.jpg` | Onboarding, Home, Profile, Auth, Quiz, Lists | Top edge (`top: 0`), height `88–110px`, blend with `multiply` (Web) / `opacity: 0.85` (Native) |
+| `bottomWave` | `ai-bottom-wave.jpg` | Onboarding, Quiz, Artisan Detail, Auth, Support | Bottom edge (`bottom: 0`), height `88–110px`, gold clouds on left + jade mountain waves on right |
+| `onboardingPottery` | `ai-onboarding-pottery.jpg` | Onboarding (`app/index.tsx`) | Center hero image, soft rounded corners or faded edge into `#FAF6E9` |
+| `vietnamMap` | `ai-vietnam-map.jpg` | Craft Map (`app/(tabs)/map.tsx`) | Interactive map canvas with pins placed by `village.map_pos` (`x%`, `y%`) |
 
-*(Khi bổ sung thêm các asset decor như `decor-jade-hills-gold`, `decor-ai-misty-mountains`, `decor-cloud-cluster`, `decor-village-gate`, chỉ cần đặt vào `assets/heritage/` và khai báo key mới trong `heritageAssets.ts`.)*
+*(When adding new decor assets like `decor-jade-hills-gold`, `decor-ai-misty-mountains`, `decor-cloud-cluster`, or `decor-village-gate`, place them in `assets/heritage/` and register a new key in `heritageAssets.ts`.)*
 
-### 3.2. Nguyên tắc chống rối mắt (Anti-Clutter Layering Rules)
-1. **Phân tầng `zIndex` chuẩn (`layout.zIndex`):**
-   - `canvas (0)`: Nền kem `#FAF6E9`.
-   - `decor (1)`: Lớp mây/núi trang trí — **luôn đặt `pointerEvents="none"`** để không chặn thao tác chạm.
-   - `content (10)`: Nội dung cuộn chính (Card, Text, Form).
-   - `floating (20)`: Header nổi, Map Preview Card, Bottom Tab Bar.
-   - `modal (30)`: Modal đăng nhập, hộp thoại xác nhận.
-2. **Giới hạn mật độ decor:** Mỗi màn hình chỉ dùng tối đa **1 decor trên + 1 decor dưới**. Không bao giờ đặt họa tiết nền phía sau đoạn văn bản dài.
-3. **Vùng an toàn (Safe Area):** Giữ khoảng cách tối thiểu `16px–20px` từ mép màn hình (`layout.screenPadding = 16`). Với màn hình có `BottomHeritageWaves`, tăng `paddingBottom` vùng cuộn lên tối thiểu `104px` để nút CTA cuối trang không bị sóng núi che khuất.
-4. **Xử lý ảnh chụp thật (Làng nghề & Nghệ nhân):**
-   - Bo góc mềm `16px` (card) hoặc `20px` (hero banner).
-   - Đổ bóng ấm màu xanh rừng `rgba(24, 63, 50, 0.07)` (`shadows.soft`), không dùng bóng đen thuần `#000000`.
-   - Khi đặt chữ trắng hoặc nút vàng lên ảnh banner (như Hero *"Tinh hoa nghề Việt"*): bắt buộc có lớp scrim tối `rgba(24, 63, 50, 0.52)` để chữ đạt tương phản >= 4.5:1.
+### 3.2. Anti-Clutter Layering Rules
+1. **Standard `zIndex` layers (`layout.zIndex`):**
+   - `canvas (0)`: Cream background `#FAF6E9`.
+   - `decor (1)`: Cloud/mountain decor — **always set `pointerEvents="none"`** so it never blocks touch events.
+   - `content (10)`: Main scrollable content (Cards, Text, Forms).
+   - `floating (20)`: Floating headers, Map Preview Card, Bottom Tab Bar.
+   - `modal (30)`: Sign-in modal, confirmation dialogs.
+2. **Decor density limit:** Each screen may use at most **1 top decor + 1 bottom decor**. Never place background illustrations behind long paragraphs.
+3. **Safe Area:** Keep at least `16px–20px` padding from screen edges (`layout.screenPadding = 16`). On screens with `BottomHeritageWaves`, set scroll `paddingBottom` to at least `104px` so bottom CTA buttons are never covered.
+4. **Real Photos (Villages & Artisans):**
+   - Rounded corners `16px` (cards) or `20px` (hero banners).
+   - Warm forest shadow `rgba(24, 63, 50, 0.07)` (`shadows.soft`); never use pure black `#000000` shadows.
+   - When placing white text or gold buttons over banner photos (e.g. Hero *"Tinh hoa nghề Việt"*): always add a dark scrim `rgba(24, 63, 50, 0.52)` for >= 4.5:1 text contrast.
 
 ---
 
-## 4. Iconography — Bộ Icon chuẩn Apex (`ApexIcon` — Outline & Filled)
+## 4. Iconography — Standard Apex Icons (`ApexIcon` — Outline & Filled)
 
-Tất cả icon hệ thống dùng component `ApexIcon` (`apps/mobile/src/components/ui/ApexIcon.tsx`) với nét vẽ đồng nhất `strokeWidth = 1.9`, đầu nét bo tròn (`strokeLinecap="round"`), hỗ trợ `variant: 'outline' | 'filled'` và `tile?: boolean` (đặt trong ô vuông bo góc `#FFFDF5` đổ bóng mềm như UI Kit).
+All system icons use `ApexIcon` (`apps/mobile/src/components/ui/ApexIcon.tsx`) with uniform `strokeWidth = 1.9`, `strokeLinecap="round"`, `variant: 'outline' | 'filled'`, and `tile?: boolean` (inside a `#FFFDF5` rounded square with soft shadow).
 
-- **15 Icon hệ thống cốt lõi:**
-  - Hàng 1: `home`, `mapPin`, `search`, `bell`, `heart`
-  - Hàng 2: `bookOpen`, `trophy` *(mặc định `#D6B85A`)*, `playBadge`, `camera`, `user`
-  - Hàng 3: `settings`, `calendar`, `helpCircle`, `share` *(hỗ trợ cả `filled` & `outline`)*, `star` *(mặc định `#D6B85A`)*
-- **5 Icon danh mục nghề thủ công (`CraftCategorySvg`):** `Gốm`, `Mộc`, `Dệt`, `Tranh`, `Đá`.
+- **15 Core System Icons:**
+  - Row 1: `home`, `mapPin`, `search`, `bell`, `heart`
+  - Row 2: `bookOpen`, `trophy` *(default `#D6B85A`)*, `playBadge`, `camera`, `user`
+  - Row 3: `settings`, `calendar`, `helpCircle`, `share` *(supports both `filled` & `outline`)*, `star` *(default `#D6B85A`)*
+- **5 Craft Category Icons (`CraftCategorySvg`):** `Gốm`, `Mộc`, `Dệt`, `Tranh`, `Đá`.
 
 ---
 
 ## 5. Core Components & UI Patterns
 
-Tất cả component chuẩn đặt tại `apps/mobile/src/components/ui/`:
+All standard components live in `apps/mobile/src/components/ui/`:
 
-1. **Buttons (`ApexButton` / `PrimaryButton` / `SecondaryButton` / `GoldPillButton`):**
-   - **Button Chính:** Nền `#17634B`, chữ `#FFFDF5`, bo tròn `9999` (Pill), cao `48px`, đổ bóng mềm xanh ngọc.
-   - **Button Phụ:** Nền `#FFFDF5`, viền `1.25px #D6B85A` (hoặc `#E6DEC5`), chữ `#183F32`, bo tròn `9999`.
-   - **Gold Pill Button:** Nền `#D6B85A`, chữ `#183F32` SemiBold (dùng cho *"Khám phá ->"* trên banner tối hoặc *"Chỉ đường"*).
-2. **Search Bar (`SearchBar`):** Cao `46px`, nền `#FFFDF5`, viền `1px #E6DEC5`, bo tròn `9999`, icon `search` bên trái, nút xóa nhanh khi có text.
-3. **Location Chip (`LocationChip` — *"Thẻ 📍"*):** Pill nền `#FFFDF5`, viền `1px #D6B85A`, chữ `#183F32`, icon `mapPin` vàng `#D6B85A`.
-4. **Category Icon Chips (`CategoryIconChip`):** Vòng tròn `54px` nền `#F6EBC9` / `#FFFDF5` viền mảnh + icon nét mảnh `#17634B` + nhãn bên dưới.
+1. **Buttons (`PrimaryButton` / `SecondaryButton` / `GoldPillButton`):**
+   - **Primary Button:** `#17634B` background, `#FFFDF5` text, `9999` pill radius, `48px` height, soft jade shadow.
+   - **Secondary Button:** `#FFFDF5` background, `1.25px #D6B85A` (or `#E6DEC5`) border, `#183F32` text, `9999` pill radius.
+   - **Gold Pill Button:** `#D6B85A` background, `#183F32` SemiBold text (used for *"Khám phá ->"* on dark banners or *"Chỉ đường"*).
+2. **Search Bar (`SearchBar`):** `46px` height, `#FFFDF5` background, `1px #E6DEC5` border, `9999` pill radius, left `search` icon, quick-clear button when non-empty.
+3. **Location Chip (`LocationChip`):** `#FFFDF5` pill, `1px #D6B85A` border, `#183F32` text, gold `mapPin` `#D6B85A`.
+4. **Category Icon Chips (`CategoryIconChip`):** `54px` circle (`#F6EBC9` / `#FFFDF5`) with thin border + `#17634B` outline icon + label below.
 5. **Village Cards (`CraftVillageCard` & `VillageListItem`):**
-   - **Grid Card (Trang chủ):** Nền `#FFFDF5`, viền `#E6DEC5`, bo `16px`, ảnh trên cao `112px`, tên đậm + địa danh kèm pin.
-   - **Horizontal List Card (*"Hội An — Quảng Nam >"*):** Nền `#FFFDF5`, viền `#E6DEC5`, bo `16px`, thumbnail trái `72×56px` bo `12px`, tiêu đề `#183F32`, phụ đề `#5C6660`, mũi tên `>` `#17634B` bên phải.
-6. **Heritage Pill Badge (`HeritagePillBadge` — *"⭐ Nghề truyền thống"*):** Pill nền `#F6EBC9`, icon sao `#D6B85A`, chữ `#183F32` SemiBold.
-7. **Timeline (`HeritageTimeline` — *"Hành trình làng nghề"*):** Trục dọc `2px #17634B`, chấm tròn `#17634B` (mốc hiện tại nhấn `#D6B85A`), tiêu đề mốc in đậm + mô tả ngắn.
-8. **Process Stepper (`CraftProcessStepper` — *"Quy trình chế tác"*):** Hàng ngang các thẻ ảnh vuông bo `12px` nối nhau bằng mũi tên `→` màu `#17634B`, nhãn bước căn giữa bên dưới.
-9. **Quiz Option Card (`QuizOptionCard`) & Progress Bar (`HeritageProgressBar` — *"70%"*):**
-   - Đáp án: Nền `#FFFDF5`, viền `#E6DEC5`, bo `14px`; khi chọn chuyển nền `#17634B`, chữ trắng `#FFFDF5`, icon check tròn trắng bên phải.
-   - Progress Bar: Khung pill `#FFFDF5` viền mảnh, thanh chạy `#17634B`, nhãn `%` hoặc `Câu X/Y` màu `#17634B` đậm.
-10. **Notification Bell Button (`NotificationBellButton` — *"🔔 2"*):** Nút tròn `42px` nền `#FFFDF5` đổ bóng mềm, icon `bell` `#183F32`, chấm đỏ `#C0392B` hiển thị số chưa đọc góc trên phải.
-11. **Bottom Tab Bar:** 4 tab (`Trang chủ`, `Bản đồ`, `Khám phá`, `Cá nhân`), nền `#FFFDF5`, viền trên `#E6DEC5`, active `#17634B`, inactive `#5C6660`.
-12. **4 Trạng thái UI bắt buộc (`StateOverlay`):** Mọi màn hình phải hỗ trợ đủ `Loaded`, `Loading` (skeleton màu `#F3EBD3`), `Empty` (icon + thông báo thân thiện + CTA quay lại/xóa lọc), `Error` (thông báo rõ + nút *"Thử lại"*).
+   - **Grid Card (Home):** `#FFFDF5` background, `#E6DEC5` border, `16px` radius, `112px` top image, bold title + location with pin.
+   - **Horizontal List Card (*"Hội An — Quảng Nam >"*):** `#FFFDF5` background, `#E6DEC5` border, `16px` radius, left thumbnail `72×56px` (`12px` radius), `#183F32` title, `#5C6660` subtitle, right `>` arrow `#17634B`.
+6. **Heritage Pill Badge (`HeritagePillBadge`):** `#F6EBC9` pill, `#D6B85A` star icon, `#183F32` SemiBold text.
+7. **Timeline (`HeritageTimeline`):** `2px #17634B` vertical line, `#17634B` dots (current milestone highlighted `#D6B85A`), bold milestone title + short description.
+8. **Process Stepper (`CraftProcessStepper`):** Horizontal row of `12px`-rounded square photo cards connected by `#17634B` `→` arrows, centered step label below.
+9. **Quiz Option Card (`QuizOptionCard`) & Progress Bar (`HeritageProgressBar`):**
+   - Option: `#FFFDF5` background, `#E6DEC5` border, `14px` radius; when selected, turns `#17634B` with `#FFFDF5` text and white check icon on the right.
+   - Progress Bar: `#FFFDF5` pill container with thin border, `#17634B` fill bar, bold `#17634B` `%` or `Câu X/Y` label.
+10. **Notification Bell Button (`NotificationBellButton`):** `42px` round `#FFFDF5` button with soft shadow, `#183F32` `bell` icon, `#C0392B` unread dot badge at top-right.
+11. **Bottom Tab Bar:** 4 tabs (`Trang chủ`, `Bản đồ`, `Khám phá`, `Cá nhân`), `#FFFDF5` background, `#E6DEC5` top border, `#17634B` active, `#5C6660` inactive.
+12. **4 Required UI States (`StateContainer`):** Every screen must support `Loaded`, `Loading` (`#F3EBD3` skeleton), `Empty` (friendly icon + message + back/clear filter CTA), and `Error` (clear message + *"Thử lại"* button).
 
 ---
 
-## 6. Checklist Tạo Màn Hình Mới & Xử Lý Lỗi Thiết Kế
+## 6. New Screen Checklist & UI Troubleshooting
 
-### 6.1. Checklist 6 bước khi tạo màn hình mới
-- [ ] Bọc màn hình trong `HeritageScreen` (tự động set nền `#FAF6E9`, safe area và 4 trạng thái UI).
-- [ ] Dùng `ApexHeader` đúng biến thể (`brand` cho Home, `page` cho màn con có nút Back + tiêu đề Playfair, `overlay` cho màn Hero tràn viền).
-- [ ] Gắn tối đa 1 `TopCloudsOverlay` và/hoặc 1 `BottomHeritageWaves` (không chồng decor lên vùng đọc chữ).
-- [ ] 100% màu sắc, cỡ chữ, bo góc, bóng đổ import từ `@apex/shared`.
-- [ ] Dùng `ApexIcon` nhất quán (không pha trộn nhiều bộ icon lệch độ dày nét).
-- [ ] Rà soát `craft-heritage-guardrails`: không có thành phần thương mại điện tử, có nguồn trích dẫn / ghi công rõ ràng.
+### 6.1. 6-Step New Screen Checklist
+- [ ] Wrap screen in `HeritageScreen` (handles `#FAF6E9` background, safe area, and 4 UI states).
+- [ ] Use `ApexHeader` with the right variant (brand for Home, page with Back + Playfair title for sub-pages, overlay for edge-to-edge Hero).
+- [ ] Attach at most 1 `TopCloudsOverlay` and/or 1 `BottomHeritageWaves` (never overlap reading text).
+- [ ] Import 100% of colors, font sizes, radii, and shadows from `@apex/shared`.
+- [ ] Use `ApexIcon` consistently (do not mix icon sets with mismatched stroke weights).
+- [ ] Check non-commercial rules: no e-commerce elements, and clear attribution / citations.
 
-### 6.2. Bảng xử lý lỗi UI thường gặp (Troubleshooting)
-| Triệu chứng lỗi | Nguyên nhân phổ biến | Cách sửa chuẩn Apex |
+### 6.2. Common UI Troubleshooting
+| Symptom | Common Cause | Standard Apex Fix |
 | :--- | :--- | :--- |
-| Giao diện bị "lạnh" hoặc lệch tone | Dùng `#FFFFFF` làm nền màn hình hoặc `#000000` làm bóng đổ | Đổi nền sang `colors.surface.cream` (`#FAF6E9`), card sang `colors.surface.white` (`#FFFDF5`), bóng sang `shadows.soft` |
-| Chữ khó đọc trên họa tiết mây/núi | Đặt chữ trực tiếp lên decor hoặc thiếu padding đáy | Giữ decor ở `zIndex: 1`, thêm `paddingBottom >= 104` hoặc bọc nội dung trong card `#FFFDF5` có viền `#E6DEC5` |
-| Lỗi tách dấu tiếng Việt (`gôˊm`) | Dùng font fallback `Georgia` trên Web/iOS | Dùng `SERIF_FONT` (`Playfair Display` + `Noto Serif`) |
-| Màn hình rối mắt, thiếu khoảng thở | Chèn quá nhiều ảnh/decor sát nhau | Giữ `paddingHorizontal: 16`, khoảng cách giữa các section `20px–24px`, tối đa 2 decor/màn hình |
-| Nút CTA trên ảnh banner bị chìm | Thiếu lớp scrim tối phủ dưới chữ/nút | Thêm overlay `colors.overlay.bannerScrim` trước khi render text & `GoldPillButton` |
+| UI looks "cold" or off-tone | Using `#FFFFFF` as screen background or `#000000` shadows | Switch background to `colors.surface.cream` (`#FAF6E9`), cards to `colors.surface.white` (`#FFFDF5`), shadows to `shadows.soft` |
+| Text hard to read over clouds/waves | Text placed directly on decor or missing bottom padding | Keep decor at `zIndex: 1`, add `paddingBottom >= 104`, or wrap content in a `#FFFDF5` card with `#E6DEC5` border |
+| Broken Vietnamese diacritics (`gôˊm`) | Falling back to `Georgia` on Web/iOS | Use `SERIF_FONT` (`Playfair Display` + `Noto Serif`) |
+| Screen looks cluttered | Too many images/decors placed too close | Keep `paddingHorizontal: 16`, section gap `20px–24px`, max 2 decors per screen |
+| CTA button lost on banner photo | Missing dark scrim behind text/button | Add `colors.overlay.bannerScrim` overlay before rendering text & `GoldPillButton` |

@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import { useMobileStore } from '@/services/MobileStoreContext';
-import { PrimaryButton, SecondaryButton } from './Primitives';
+import { PrimaryButton, SecondaryButton } from './Buttons';
 
 /**
  * Popup nhắc đăng nhập khi Khách bấm Lưu bài viết / Lưu địa điểm / Đóng góp câu chuyện

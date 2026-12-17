@@ -8,6 +8,10 @@
     "apps/mobile",
     "apps/web-admin"
   ],
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
   "scripts": {
     "dev:web": "npm --workspace=@apex/web-admin run dev",
     "build:web": "npm --workspace=@apex/web-admin run build",
@@ -16,6 +20,21 @@
     "typecheck:shared": "npm --workspace=@apex/shared run typecheck",
     "typecheck:web": "npm --workspace=@apex/web-admin run typecheck",
     "typecheck:mobile": "npm --workspace=@apex/mobile run typecheck",
-    "typecheck": "npm run typecheck:shared && npm run typecheck:web && npm run typecheck:mobile"
+    "typecheck": "npm run typecheck:shared && npm run typecheck:web && npm run typecheck:mobile",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
+    "storybook": "npm --workspace=@apex/mobile run storybook",
+    "build-storybook": "npm --workspace=@apex/mobile run build-storybook"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^3.4.19",
+    "typescript-eslint": "^8.76.0"
   }
 }

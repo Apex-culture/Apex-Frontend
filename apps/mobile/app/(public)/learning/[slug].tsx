@@ -11,7 +11,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
-import { PrimaryButton, ProgressBar } from '@/components/ui/Primitives';
+import { PrimaryButton, ProgressBar } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function LearningPackScreen() {

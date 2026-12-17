@@ -14,12 +14,12 @@ import {
   HeritageMobileCanvas,
   SERIF_FONT,
   SOFT_SHADOW,
-} from '@/components/ui/HeritageDecorations';
+} from '@/components/ui';
 import {
   PrimaryButton,
   ProgressBar,
   SecondaryButton,
-} from '@/components/ui/Primitives';
+} from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function VillageQuizScreen() {

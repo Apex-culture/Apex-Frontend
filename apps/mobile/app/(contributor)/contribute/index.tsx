@@ -10,8 +10,8 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Primitives';
-import { SERIF_FONT } from '@/components/ui/HeritageDecorations';
+import { PrimaryButton, SecondaryButton } from '@/components/ui';
+import { SERIF_FONT } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
