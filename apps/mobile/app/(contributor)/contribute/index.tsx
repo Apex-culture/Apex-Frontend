@@ -10,8 +10,13 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
-import { PrimaryButton, SecondaryButton } from '@/components/ui';
-import { SERIF_FONT } from '@/components/ui';
+import {
+  ApexHeader,
+  PrimaryButton,
+  SERIF_FONT,
+  SecondaryButton,
+  useResponsive,
+} from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
@@ -25,17 +30,31 @@ const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }
 export default function ContributionsListScreen() {
   const router = useRouter();
   const { contributions } = useMobileStore();
+  const { screenPadding, maxContentWidth } = useResponsive();
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)');
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={22} color={colors.brand.deepGreen} />
-          </Pressable>
-          <Text style={styles.title}>Đóng góp của cộng đồng</Text>
-          <View style={{ width: 22 }} />
-        </View>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingHorizontal: screenPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <ApexHeader title="Đóng góp của cộng đồng" onBack={handleBack} />
 
         <PrimaryButton
           label="Gửi tư liệu / Câu chuyện mới"
