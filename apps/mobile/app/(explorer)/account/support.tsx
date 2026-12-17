@@ -11,6 +11,7 @@ import {
   SERIF_FONT,
   SOFT_SHADOW,
 } from '@/components/ui';
+import { safeBack } from '@/utils/navigation';
 
 const FAQS = [
   {
@@ -34,7 +35,7 @@ export default function SupportScreen() {
 
   return (
     <HeritageScreen showTopClouds showBottomWave>
-      <ApexHeader title="Trợ giúp & Phản hồi" onBack={() => router.back()} />
+      <ApexHeader title="Trợ giúp & Phản hồi" onBack={() => safeBack(router, '/(tabs)/profile')} />
 
       <HeritagePillBadge
         label="Hỗ trợ cộng đồng Di sản Apex"

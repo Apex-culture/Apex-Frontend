@@ -17,6 +17,7 @@ import {
   SOFT_SHADOW,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -47,7 +48,7 @@ export default function RegisterScreen() {
 
   return (
     <HeritageScreen showTopClouds showBottomWave>
-      <ApexHeader title="Đăng ký" onBack={() => router.back()} />
+      <ApexHeader title="Đăng ký" onBack={() => safeBack(router, '/(auth)/login')} />
 
       <View style={styles.logoWrap}>
         <ApexLotusMark size={52} />

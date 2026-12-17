@@ -25,6 +25,7 @@ import {
   type ApexIconName,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 const ALL_ICONS: Array<{ name: ApexIconName; variant: 'outline' | 'filled' }> = [
   { name: 'home', variant: 'filled' },
@@ -53,7 +54,7 @@ export default function UiKitShowcaseScreen() {
 
   return (
     <HeritageScreen showTopClouds showBottomWave>
-      <ApexHeader title="Apex UI Kit & Core Components" onBack={() => router.back()} />
+      <ApexHeader title="Apex UI Kit & Core Components" onBack={() => safeBack(router)} />
 
       {/* 1. Icon Set (15 icons) */}
       <Text style={styles.sectionTitle}>1. Icon Set (Outline & Filled)</Text>

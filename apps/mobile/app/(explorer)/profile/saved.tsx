@@ -10,6 +10,7 @@ import {
   VillageListItem,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function SavedCollectionScreen() {
   const router = useRouter();
@@ -25,7 +26,7 @@ export default function SavedCollectionScreen() {
       uiState={uiState}
       onRetry={() => setUiState('loaded')}
     >
-      <ApexHeader title="Bộ sưu tập yêu thích" onBack={() => router.back()} />
+      <ApexHeader title="Bộ sưu tập yêu thích" onBack={() => safeBack(router, '/(tabs)/profile')} />
 
       <HeritagePillBadge
         label={`${savedVillages.length} làng nghề đã lưu`}

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
@@ -8,24 +7,41 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
-import { PrimaryButton } from '@/components/ui';
+import {
+  ApexHeader,
+  PrimaryButton,
+  SOFT_SHADOW,
+  useResponsive,
+} from '@/components/ui';
+import { safeBack } from '@/utils/navigation';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  const { screenPadding, maxContentWidth } = useResponsive();
   const [email, setEmail] = useState('nguyen.manh@apex-heritage.vn');
   const [step, setStep] = useState<'email' | 'otp' | 'done'>('email');
   const [otp, setOtp] = useState('482910');
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.container}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.brand.deepGreen} />
-        </Pressable>
+      <View
+        style={[
+          styles.container,
+          {
+            paddingHorizontal: screenPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
+        <ApexHeader
+          title="Khôi phục mật khẩu"
+          onBack={() => safeBack(router, '/(auth)/login')}
+        />
 
-        <View style={styles.card}>
+        <View style={[styles.card, SOFT_SHADOW]}>
           <Text style={styles.title}>Khôi phục mật khẩu (OTP)</Text>
 
           {step === 'email' && (
@@ -86,21 +102,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface.cream },
   container: {
     flex: 1,
-    maxWidth: 430,
-    width: '100%',
-    alignSelf: 'center',
-    padding: 20,
+    paddingVertical: 14,
     gap: 16,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surface.white,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   card: {
     backgroundColor: colors.surface.white,

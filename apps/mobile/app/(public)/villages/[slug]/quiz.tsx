@@ -21,6 +21,7 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { safeBack } from '@/utils/navigation';
 
 export default function VillageQuizScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -121,7 +122,7 @@ export default function VillageQuizScreen() {
               />
               <SecondaryButton
                 label="Về trang làng nghề"
-                onPress={() => router.back()}
+                onPress={() => safeBack(router, `/villages/${village.slug}`)}
                 style={{ width: '100%' }}
               />
             </View>
@@ -136,7 +137,7 @@ export default function VillageQuizScreen() {
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.topBar}>
-            <Pressable onPress={() => router.back()}>
+            <Pressable onPress={() => safeBack(router, `/villages/${village.slug}`)}>
               <Ionicons
                 name="chevron-back"
                 size={24}
