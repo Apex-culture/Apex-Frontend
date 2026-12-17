@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -10,13 +10,20 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { BRAND_INFO, colors, radii } from '@apex/shared';
+import {
+  BRAND_INFO,
+  colors,
+  radii,
+  type Artisan,
+  type UiDemoState,
+} from '@apex/shared';
 import {
   HeritageMobileCanvas,
   SERIF_FONT,
   SOFT_SHADOW,
 } from '@/components/ui/HeritageDecorations';
-import { GoldTagBadge } from '@/components/ui/Primitives';
+import { GoldTagBadge, StateContainer } from '@/components/ui/Primitives';
+import { getArtisanByIdApi } from '@/services/apiClient';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function ArtisanProfileScreen() {
@@ -24,8 +31,56 @@ export default function ArtisanProfileScreen() {
   const router = useRouter();
   const { publicArtisans } = useMobileStore();
 
-  const artisan =
+  const cachedArtisan =
     publicArtisans.find((a) => a.id === id) ?? publicArtisans[0];
+  const [artisan, setArtisan] = useState<Artisan | undefined>(cachedArtisan);
+  const [artisanState, setArtisanState] = useState<UiDemoState>(
+    cachedArtisan ? 'loaded' : 'loading'
+  );
+  const [artisanError, setArtisanError] = useState<string | null>(null);
+
+  const loadArtisan = useCallback(async () => {
+    if (!id) return;
+    if (!cachedArtisan) setArtisanState('loading');
+    setArtisanError(null);
+    const res = await getArtisanByIdApi(String(id));
+    if (res.ok && res.data) {
+      setArtisan(res.data);
+      setArtisanState('loaded');
+      return;
+    }
+    if (cachedArtisan) {
+      setArtisan(cachedArtisan);
+      setArtisanState('loaded');
+    } else {
+      setArtisanError(res.errorMessage || 'Không thể tải hồ sơ nghệ nhân.');
+      setArtisanState('error');
+    }
+  }, [id, cachedArtisan]);
+
+  useEffect(() => {
+    void loadArtisan();
+  }, [loadArtisan]);
+
+  if (!artisan || artisanState !== 'loaded') {
+    return (
+      <HeritageMobileCanvas showTopClouds={false} showBottomWaves>
+        <SafeAreaView style={styles.safe}>
+          <View style={{ padding: 18 }}>
+            <StateContainer
+              uiState={artisanState}
+              errorMessage={artisanError}
+              emptyTitle="Không tìm thấy nghệ nhân"
+              emptySubtitle="Hồ sơ nghệ nhân chưa được công bố."
+              onRetry={() => void loadArtisan()}
+            >
+              <View />
+            </StateContainer>
+          </View>
+        </SafeAreaView>
+      </HeritageMobileCanvas>
+    );
+  }
 
   return (
     <HeritageMobileCanvas showTopClouds={false} showBottomWaves>

@@ -30,9 +30,11 @@ export default function NewContributionScreen() {
   const [description, setDescription] = useState('');
   const [attribution, setAttribution] = useState(user.name);
   const [consentVerified, setConsentVerified] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (submitting) return;
     if (!title.trim() || !description.trim()) {
       setError('Vui lòng nhập đầy đủ tiêu đề và mô tả câu chuyện.');
       return;
@@ -44,7 +46,13 @@ export default function NewContributionScreen() {
       return;
     }
     const village = villages.find((v) => v.id === villageId) ?? villages[0];
-    submitContribution({
+    if (!village) {
+      setError('Chưa có dữ liệu làng nghề từ máy chủ.');
+      return;
+    }
+    setError('');
+    setSubmitting(true);
+    const res = await submitContribution({
       title: title.trim(),
       description: description.trim(),
       village_id: village.id,
@@ -53,9 +61,14 @@ export default function NewContributionScreen() {
       media_url: village.hero_image,
       attribution_name: attribution.trim() || user.name,
       contributor_role: 'Cộng tác viên',
-      source_note: 'Gửi trực tiếp từ Mobile App Apex (Phase 1 Demo).',
+      source_note: 'Gửi trực tiếp từ Mobile App Apex.',
       consent_verified: true,
     });
+    setSubmitting(false);
+    if (!res.ok) {
+      setError(res.errorMessage || 'Không thể gửi đóng góp.');
+      return;
+    }
     router.replace('/contribute');
   };
 

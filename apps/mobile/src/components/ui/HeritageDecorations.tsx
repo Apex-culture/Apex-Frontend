@@ -85,7 +85,7 @@ export function HexagonFrame({
         width={64}
         height={70}
         viewBox="0 0 64 70"
-        style={StyleSheet.absoluteFill}
+        style={StyleSheet.absoluteFillObject}
       >
         <Polygon
           points="32,4 59,18 59,52 32,66 5,52 5,18"

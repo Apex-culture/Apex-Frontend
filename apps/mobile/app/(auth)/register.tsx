@@ -20,14 +20,16 @@ import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { signInDemo } = useMobileStore();
+  const { register } = useMobileStore();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'explorer' | 'contributor'>('explorer');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
+    if (loading) return;
     if (name.trim().length < 2) {
       setError('Vui lòng nhập họ và tên (tối thiểu 2 ký tự).');
       return;
@@ -41,7 +43,18 @@ export default function RegisterScreen() {
       return;
     }
     setError(null);
-    signInDemo(name.trim(), email.trim());
+    setLoading(true);
+    const result = await register({
+      name: name.trim(),
+      email: email.trim(),
+      password,
+      role,
+    });
+    setLoading(false);
+    if (!result.ok) {
+      setError(result.errorMessage || 'Đăng ký tài khoản thất bại.');
+      return;
+    }
     router.replace('/(tabs)');
   };
 

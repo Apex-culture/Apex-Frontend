@@ -15,7 +15,7 @@ import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { user, isAuthenticated, signOutDemo } = useMobileStore();
+  const { user, isAuthenticated, signOut } = useMobileStore();
   const [notifications, setNotifications] = useState(true);
   const [darkPreview, setDarkPreview] = useState(false);
 
@@ -89,7 +89,7 @@ export default function SettingsScreen() {
         {isAuthenticated && (
           <Pressable
             onPress={() => {
-              signOutDemo();
+              void signOut();
               router.replace('/(tabs)');
             }}
             style={styles.logoutBtn}

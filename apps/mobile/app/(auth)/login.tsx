@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -16,14 +17,40 @@ import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { signInDemo } = useMobileStore();
+  const { login, register } = useMobileStore();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [name, setName] = useState('Nguyễn Mạnh');
-  const [email, setEmail] = useState('nguyen.manh@apex-heritage.vn');
-  const [password, setPassword] = useState('123456');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('minh.anh@apex-heritage.vn');
+  const [password, setPassword] = useState('Explorer@123');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = () => {
-    signInDemo(mode === 'register' ? name : undefined, email);
+  const handleSubmit = async () => {
+    if (loading) return;
+    setError(null);
+    if (!email.includes('@')) {
+      setError('Vui lòng nhập email hợp lệ.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Mật khẩu phải có tối thiểu 6 ký tự.');
+      return;
+    }
+    setLoading(true);
+    const result =
+      mode === 'login'
+        ? await login(email, password)
+        : await register({
+            name: name.trim() || 'Người khám phá',
+            email: email.trim(),
+            password,
+            role: 'explorer',
+          });
+    setLoading(false);
+    if (!result.ok) {
+      setError(result.errorMessage || 'Không thể xác thực tài khoản.');
+      return;
+    }
     router.replace('/(tabs)');
   };
 
@@ -109,8 +136,19 @@ export default function LoginScreen() {
             </Pressable>
           )}
 
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {loading ? (
+            <ActivityIndicator color={colors.brand.jadeGreen} />
+          ) : null}
+
           <PrimaryButton
-            label={mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
+            label={
+              loading
+                ? 'Đang xử lý...'
+                : mode === 'login'
+                ? 'Đăng nhập'
+                : 'Tạo tài khoản'
+            }
             onPress={handleSubmit}
             style={{ marginTop: 12 }}
           />
@@ -172,4 +210,5 @@ const styles = StyleSheet.create({
   },
   forgotLink: { alignSelf: 'flex-end' },
   forgotText: { fontSize: 12.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  errorText: { fontSize: 12.5, fontWeight: '600', color: colors.semantic.error },
 });

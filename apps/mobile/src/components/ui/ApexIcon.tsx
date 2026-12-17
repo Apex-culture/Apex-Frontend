@@ -71,21 +71,33 @@ export function ApexIcon({
       case 'mapPin':
         return (
           <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M12 21C15.5 17.4 18.5 14.18 18.5 10.2C18.5 6.5 15.6 3.5 12 3.5C8.4 3.5 5.5 6.5 5.5 10.2C5.5 14.18 8.5 17.4 12 21Z"
-              fill={isFilled ? resolvedColor : 'none'}
-              stroke={resolvedColor}
-              strokeWidth={strokeWidth}
-              strokeLinejoin="round"
-            />
-            <Circle
-              cx="12"
-              cy="10"
-              r="2.4"
-              fill={isFilled ? colors.surface.white : 'none'}
-              stroke={isFilled ? colors.surface.white : resolvedColor}
-              strokeWidth={isFilled ? 0 : strokeWidth}
-            />
+            {isFilled ? (
+              <Path
+                d="M12 21C15.5 17.4 18.5 14.18 18.5 10.2C18.5 6.5 15.6 3.5 12 3.5C8.4 3.5 5.5 6.5 5.5 10.2C5.5 14.18 8.5 17.4 12 21ZM14.8 10A2.8 2.8 0 1 1 9.2 10A2.8 2.8 0 1 1 14.8 10Z"
+                fill={resolvedColor}
+                fillRule="evenodd"
+                clipRule="evenodd"
+                stroke={resolvedColor}
+                strokeWidth={1.2}
+                strokeLinejoin="round"
+              />
+            ) : (
+              <>
+                <Path
+                  d="M12 21C15.5 17.4 18.5 14.18 18.5 10.2C18.5 6.5 15.6 3.5 12 3.5C8.4 3.5 5.5 6.5 5.5 10.2C5.5 14.18 8.5 17.4 12 21Z"
+                  stroke={resolvedColor}
+                  strokeWidth={strokeWidth}
+                  strokeLinejoin="round"
+                />
+                <Circle
+                  cx="12"
+                  cy="10"
+                  r="2.7"
+                  stroke={resolvedColor}
+                  strokeWidth={strokeWidth}
+                />
+              </>
+            )}
           </Svg>
         );
       case 'search':

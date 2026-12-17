@@ -12,7 +12,20 @@ import { PrimaryButton, SecondaryButton } from './Primitives';
  */
 export function AuthRequiredModal() {
   const router = useRouter();
-  const { authPrompt, dismissAuthPrompt, signInDemo } = useMobileStore();
+  const { authPrompt, dismissAuthPrompt, login } = useMobileStore();
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const handleQuickExplorerLogin = async () => {
+    if (loading) return;
+    setLoading(true);
+    setError(null);
+    const res = await login('minh.anh@apex-heritage.vn', 'Explorer@123');
+    setLoading(false);
+    if (!res.ok) {
+      setError(res.errorMessage || 'Đăng nhập nhanh thất bại.');
+    }
+  };
 
   return (
     <Modal
@@ -31,6 +44,11 @@ export function AuthRequiredModal() {
             {authPrompt.reason ||
               'Bạn đang ở chế độ Khách. Đăng nhập để lưu làng nghề yêu thích, tích điểm huy hiệu và đóng góp tư liệu cộng đồng.'}
           </Text>
+          {error ? (
+            <Text style={[styles.cancelText, { color: colors.semantic.error, marginTop: 6 }]}>
+              {error}
+            </Text>
+          ) : null}
           <PrimaryButton
             label="Đăng nhập / Đăng ký"
             onPress={() => {
@@ -40,8 +58,12 @@ export function AuthRequiredModal() {
             style={{ width: '100%', marginTop: 12 }}
           />
           <SecondaryButton
-            label="Vào nhanh tài khoản Demo (Nguyễn Mạnh)"
-            onPress={() => signInDemo()}
+            label={
+              loading
+                ? 'Đang đăng nhập...'
+                : 'Đăng nhập nhanh Explorer (minh.anh)'
+            }
+            onPress={handleQuickExplorerLogin}
             style={{ width: '100%', marginTop: 8 }}
           />
           <Pressable onPress={dismissAuthPrompt} style={{ marginTop: 10 }}>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -11,17 +11,21 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radii } from '@apex/shared';
+import { colors, radii, type UiDemoState, type Village } from '@apex/shared';
 import {
   HeritageMobileCanvas,
   SERIF_FONT,
   SOFT_SHADOW,
 } from '@/components/ui/HeritageDecorations';
+import { AudioGuideBar } from '@/components/ui/AudioGuideBar';
 import {
   GoldPillButton,
   PrimaryButton,
   SecondaryButton,
+  StateContainer,
 } from '@/components/ui/Primitives';
+import { useVillageAudioGuide } from '@/hooks/useVillageAudioGuide';
+import { getVillageBySlugApi } from '@/services/apiClient';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function VillageDetailScreen() {
@@ -33,19 +37,81 @@ export default function VillageDetailScreen() {
     glossary,
     user,
     toggleSaveVillage,
+    recordVillageVisit,
   } = useMobileStore();
 
-  const village = villages.find((v) => v.slug === slug) ?? villages[0];
+  const cachedVillage = villages.find((v) => v.slug === slug) ?? villages[0];
+  const [village, setVillage] = useState<Village | undefined>(cachedVillage);
+  const [detailState, setDetailState] = useState<UiDemoState>(
+    cachedVillage ? 'loaded' : 'loading'
+  );
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'process'>(
     'overview'
   );
   const [glossaryEnabled, setGlossaryEnabled] = useState(true);
   const [selectedTermId, setSelectedTermId] = useState<string | null>(null);
 
-  const villageTerms = glossary.filter((g) => g.village_id === village.id);
-  const villageArtisans = publicArtisans.filter(
-    (a) => a.village_id === village.id
+  const loadVillageDetail = useCallback(async () => {
+    if (!slug) return;
+    if (!cachedVillage) setDetailState('loading');
+    setDetailError(null);
+    const res = await getVillageBySlugApi(String(slug));
+    if (res.ok && res.data) {
+      setVillage(res.data);
+      setDetailState('loaded');
+      return;
+    }
+    if (cachedVillage) {
+      setVillage(cachedVillage);
+      setDetailState('loaded');
+    } else {
+      setDetailError(res.errorMessage || 'Không thể tải chi tiết làng nghề.');
+      setDetailState('error');
+    }
+  }, [slug, cachedVillage]);
+
+  const villageArtisans = React.useMemo(
+    () =>
+      village
+        ? publicArtisans.filter((a) => a.village_id === village.id)
+        : [],
+    [village, publicArtisans]
   );
+
+  const audioGuide = useVillageAudioGuide(village, villageArtisans);
+
+  useEffect(() => {
+    void loadVillageDetail();
+  }, [loadVillageDetail]);
+
+  useEffect(() => {
+    if (village?.id) {
+      void recordVillageVisit(village.id);
+    }
+  }, [village?.id, recordVillageVisit]);
+
+  if (!village || detailState !== 'loaded') {
+    return (
+      <HeritageMobileCanvas showTopClouds={false} showBottomWaves>
+        <SafeAreaView style={styles.safe}>
+          <View style={{ padding: 18 }}>
+            <StateContainer
+              uiState={detailState}
+              errorMessage={detailError}
+              emptyTitle="Không tìm thấy làng nghề"
+              emptySubtitle="Dữ liệu làng nghề hiện không khả dụng."
+              onRetry={() => void loadVillageDetail()}
+            >
+              <View />
+            </StateContainer>
+          </View>
+        </SafeAreaView>
+      </HeritageMobileCanvas>
+    );
+  }
+
+  const villageTerms = glossary.filter((g) => g.village_id === village.id);
   const isSaved = user.saved_village_ids.includes(village.id);
   const activeTerm =
     villageTerms.find((t) => t.id === selectedTermId) ?? villageTerms[0];
@@ -227,6 +293,14 @@ export default function VillageDetailScreen() {
 
             {activeTab === 'overview' && (
               <View style={styles.section}>
+                <AudioGuideBar
+                  status={audioGuide.status}
+                  errorMessage={audioGuide.errorMessage}
+                  autoPlay={audioGuide.autoPlay}
+                  onChangeAutoPlay={audioGuide.setAutoPlay}
+                  onTogglePlayPause={() => void audioGuide.togglePlayPause()}
+                  onStop={() => void audioGuide.stop()}
+                />
                 <Text style={styles.bodyText}>{village.overview}</Text>
                 <View style={styles.quoteBox}>
                   <Text style={styles.quoteText}>

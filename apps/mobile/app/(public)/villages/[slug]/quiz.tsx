@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
   SafeAreaView,
@@ -9,7 +9,13 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, evaluateQuizAnswers, radii } from '@apex/shared';
+import {
+  colors,
+  evaluateQuizAnswers,
+  radii,
+  type QuizQuestion,
+  type UiDemoState,
+} from '@apex/shared';
 import {
   HeritageMobileCanvas,
   SERIF_FONT,
@@ -19,23 +25,76 @@ import {
   PrimaryButton,
   ProgressBar,
   SecondaryButton,
+  StateContainer,
 } from '@/components/ui/Primitives';
+import { getQuizzesApi, type QuizSubmitResult } from '@/services/apiClient';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function VillageQuizScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
-  const { villages, quizQuestions, badges, unlockBadge } = useMobileStore();
+  const { villages, quizQuestions, badges, submitQuiz } = useMobileStore();
 
   const village = villages.find((v) => v.slug === slug) ?? villages[0];
-  const questions = quizQuestions.filter((q) => q.village_id === village.id);
-  const activeQuestions =
-    questions.length > 0 ? questions : quizQuestions.slice(0, 5);
-  const badge = badges.find((b) => b.village_id === village.id) ?? badges[0];
+  const villageId = village?.id;
+  const badge = badges.find((b) => b.village_id === villageId) ?? badges[0];
 
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [quizUiState, setQuizUiState] = useState<UiDemoState>('loading');
+  const [quizError, setQuizError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [serverResult, setServerResult] = useState<QuizSubmitResult | null>(
+    null
+  );
+
+  const loadQuiz = useCallback(async () => {
+    if (!villageId) return;
+    setQuizUiState('loading');
+    setQuizError(null);
+    const res = await getQuizzesApi(villageId);
+    if (res.ok && res.data) {
+      setQuestions(res.data);
+      setQuizUiState(res.data.length === 0 ? 'empty' : 'loaded');
+      return;
+    }
+    const fallback = quizQuestions.filter((q) => q.village_id === villageId);
+    if (fallback.length > 0) {
+      setQuestions(fallback);
+      setQuizUiState('loaded');
+    } else {
+      setQuizError(res.errorMessage || 'Không thể tải câu hỏi trắc nghiệm.');
+      setQuizUiState('error');
+    }
+  }, [villageId, quizQuestions]);
+
+  useEffect(() => {
+    void loadQuiz();
+  }, [loadQuiz]);
+
+  const activeQuestions = questions;
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedMap, setSelectedMap] = useState<Record<string, number>>({});
   const [finished, setFinished] = useState(false);
+
+  if (!village || quizUiState !== 'loaded' || activeQuestions.length === 0) {
+    return (
+      <HeritageMobileCanvas showTopClouds showBottomWaves>
+        <SafeAreaView style={styles.safe}>
+          <View style={{ padding: 18 }}>
+            <StateContainer
+              uiState={!village ? 'loading' : quizUiState}
+              errorMessage={quizError}
+              emptyTitle="Chưa có câu hỏi trắc nghiệm"
+              emptySubtitle="Làng nghề này chưa có bộ câu hỏi quiz."
+              onRetry={() => void loadQuiz()}
+            >
+              <View />
+            </StateContainer>
+          </View>
+        </SafeAreaView>
+      </HeritageMobileCanvas>
+    );
+  }
 
   const currentQ = activeQuestions[currentIdx];
   const pickedOption = selectedMap[currentQ.id];
@@ -47,30 +106,36 @@ export default function VillageQuizScreen() {
     setSelectedMap((prev) => ({ ...prev, [currentQ.id]: optionIdx }));
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (currentIdx < activeQuestions.length - 1) {
       setCurrentIdx((i) => i + 1);
       return;
     }
-    const result = evaluateQuizAnswers(
-      village.id,
-      activeQuestions,
-      selectedMap,
-      badge.id
-    );
-    if (result.passed && result.unlocked_badge_id) {
-      unlockBadge(result.unlocked_badge_id, badge.points);
+    if (submitting) return;
+    setSubmitting(true);
+    const res = await submitQuiz(village.id, selectedMap);
+    setSubmitting(false);
+    if (res) {
+      setServerResult(res);
     }
     setFinished(true);
   };
 
   if (finished) {
-    const result = evaluateQuizAnswers(
+    const localEval = evaluateQuizAnswers(
       village.id,
       activeQuestions,
       selectedMap,
-      badge.id
+      badge?.id ?? ''
     );
+    const result = serverResult
+      ? {
+          passed: serverResult.passed,
+          score_percent: serverResult.score_percent,
+          correct_count: serverResult.correct_count,
+          total_questions: serverResult.total_questions,
+        }
+      : localEval;
     return (
       <HeritageMobileCanvas showTopClouds showBottomWaves>
         <SafeAreaView style={styles.safe}>

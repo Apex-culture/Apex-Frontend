@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -24,7 +25,19 @@ const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }
 
 export default function ContributionsListScreen() {
   const router = useRouter();
-  const { contributions } = useMobileStore();
+  const {
+    contributions,
+    contributionsLoading,
+    contributionsError,
+    refreshContributions,
+    isAuthenticated,
+  } = useMobileStore();
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void refreshContributions();
+    }
+  }, [isAuthenticated, refreshContributions]);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -56,7 +69,32 @@ export default function ContributionsListScreen() {
         </View>
 
         <View style={{ gap: 12 }}>
-          {contributions.map((item) => {
+          {contributionsLoading ? (
+            <View style={styles.card}>
+              <ActivityIndicator color={colors.brand.jadeGreen} />
+              <Text style={styles.meta}>Đang tải danh sách đóng góp...</Text>
+            </View>
+          ) : contributionsError ? (
+            <View style={styles.card}>
+              <Text style={[styles.itemTitle, { color: colors.semantic.error }]}>
+                Không thể tải đóng góp
+              </Text>
+              <Text style={styles.meta}>{contributionsError}</Text>
+              <SecondaryButton
+                label="Thử lại"
+                onPress={() => void refreshContributions()}
+                style={{ marginTop: 6 }}
+              />
+            </View>
+          ) : contributions.length === 0 ? (
+            <View style={styles.card}>
+              <Text style={styles.itemTitle}>Chưa có tư liệu đóng góp nào</Text>
+              <Text style={styles.meta}>
+                Hãy bấm "Gửi tư liệu / Câu chuyện mới" để chia sẻ câu chuyện làng nghề.
+              </Text>
+            </View>
+          ) : (
+            contributions.map((item) => {
             const badge = STATUS_LABELS[item.status] ?? STATUS_LABELS.PENDING;
             return (
               <View key={item.id} style={styles.card}>
@@ -90,7 +128,8 @@ export default function ContributionsListScreen() {
                 />
               </View>
             );
-          })}
+          })
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>

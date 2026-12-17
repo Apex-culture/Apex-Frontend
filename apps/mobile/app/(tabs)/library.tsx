@@ -12,10 +12,15 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, type LibraryMediaType } from '@apex/shared';
 import {
+  ApexIcon,
+  FilterChip,
   HeritageMobileCanvas,
   SERIF_FONT,
-} from '@/components/ui/HeritageDecorations';
-import { FilterChip, StateContainer } from '@/components/ui/Primitives';
+  SOFT_SHADOW,
+  StateContainer,
+  TactilePressable,
+  useResponsive,
+} from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const TABS: Array<'Tất cả' | LibraryMediaType | 'Thuật ngữ'> = [
@@ -34,11 +39,13 @@ export default function LibraryScreen() {
     user,
     toggleSaveMedia,
     uiState,
-    setUiState,
+    errorMessage,
+    refreshPublicData,
   } = useMobileStore();
   const [activeTab, setActiveTab] = useState<
     'Tất cả' | LibraryMediaType | 'Thuật ngữ'
   >('Tất cả');
+  const { screenPadding, maxContentWidth } = useResponsive();
 
   const filteredMedia = libraryMedia.filter(
     (item) => activeTab === 'Tất cả' || item.type === activeTab
@@ -47,7 +54,18 @@ export default function LibraryScreen() {
   return (
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingHorizontal: screenPadding,
+              maxWidth: maxContentWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
         <Text style={styles.title}>Thư viện & Kho Video</Text>
         <Text style={styles.subtitle}>
           Tư liệu văn hóa số chuẩn trích dẫn & video quy trình chế tác có phụ đề
@@ -68,7 +86,11 @@ export default function LibraryScreen() {
           ))}
         </ScrollView>
 
-        <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
+        <StateContainer
+          uiState={uiState}
+          errorMessage={errorMessage}
+          onRetry={() => void refreshPublicData()}
+        >
           {activeTab === 'Thuật ngữ' ? (
             <View style={{ gap: 10 }}>
               {glossary.map((g) => (
@@ -95,9 +117,10 @@ export default function LibraryScreen() {
                       />
                       {item.type === 'Video' && (
                         <View style={styles.playOverlay}>
-                          <Ionicons
-                            name="play-circle"
+                          <ApexIcon
+                            name="playBadge"
                             size={44}
+                            variant="filled"
                             color={colors.brand.gold}
                           />
                           {item.duration && (
@@ -114,13 +137,17 @@ export default function LibraryScreen() {
                         <Text style={styles.typeTag}>
                           {item.type} · {item.topic}
                         </Text>
-                        <Pressable onPress={() => toggleSaveMedia(item.id)}>
+                        <TactilePressable
+                          onPress={() => toggleSaveMedia(item.id)}
+                          hitSlop={8}
+                          scaleTo={0.88}
+                        >
                           <Ionicons
                             name={saved ? 'bookmark' : 'bookmark-outline'}
                             size={20}
                             color={colors.brand.jadeGreen}
                           />
-                        </Pressable>
+                        </TactilePressable>
                       </View>
                       <Text style={styles.mediaTitle}>{item.title}</Text>
                       <Text style={styles.mediaDesc}>{item.summary}</Text>
@@ -183,7 +210,11 @@ const styles = StyleSheet.create({
   thumbWrap: { height: 155, position: 'relative' },
   thumb: { width: '100%', height: '100%' },
   playOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backgroundColor: 'rgba(24, 63, 50, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',

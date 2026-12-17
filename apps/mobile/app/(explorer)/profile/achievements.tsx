@@ -1,4 +1,4 @@
-﻿import React from 'react';
+﻿import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, radii } from '@apex/shared';
@@ -14,7 +14,20 @@ import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function AchievementsScreen() {
   const router = useRouter();
-  const { badges, user, uiState, setUiState } = useMobileStore();
+  const {
+    badges,
+    user,
+    uiState,
+    isAuthenticated,
+    refreshAchievements,
+    refreshPublicData,
+  } = useMobileStore();
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void refreshAchievements();
+    }
+  }, [isAuthenticated, refreshAchievements]);
 
   const unlockedCount = badges.filter((b) =>
     user.unlocked_badges.includes(b.id)
@@ -27,7 +40,7 @@ export default function AchievementsScreen() {
       showTopClouds
       showBottomWave
       uiState={uiState}
-      onRetry={() => setUiState('loaded')}
+      onRetry={() => void refreshPublicData()}
     >
       <ApexHeader title="Thành tích & Huy hiệu" onBack={() => router.back()} />
 

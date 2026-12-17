@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   Platform,
   Pressable,
@@ -15,7 +17,8 @@ import {
   HeritageMobileCanvas,
   SERIF_FONT,
 } from '@/components/ui/HeritageDecorations';
-import { PrimaryButton } from '@/components/ui/Primitives';
+import { PrimaryButton, TactilePressable } from '@/components/ui/Primitives';
+import { useResponsive } from '@/components/ui/useResponsive';
 import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
 
 const ONBOARDING_POTTERY = HERITAGE_ASSETS.onboardingPottery;
@@ -44,6 +47,29 @@ export default function OnboardingScreen() {
   const router = useRouter();
   const [index, setIndex] = useState(0);
   const current = SLIDES[index];
+  const { height, isSmallPhone, maxContentWidth } = useResponsive();
+  const heroHeight = Math.min(340, Math.max(190, Math.round(height * 0.34)));
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const slideAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    fadeAnim.setValue(0);
+    slideAnim.setValue(10);
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 320,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 320,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [index, fadeAnim, slideAnim]);
 
   const handleNext = () => {
     if (index < SLIDES.length - 1) {
@@ -56,19 +82,47 @@ export default function OnboardingScreen() {
   return (
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
-        <View style={styles.container}>
+        <View
+          style={[
+            styles.container,
+            {
+              maxWidth: maxContentWidth,
+              width: '100%',
+              alignSelf: 'center',
+              paddingTop: isSmallPhone ? 16 : 28,
+              paddingBottom: isSmallPhone ? 20 : 34,
+            },
+          ]}
+        >
           <View style={styles.topBlock}>
             <ApexBrandHeader />
             <Text style={styles.sloganText}>{BRAND_INFO.slogan}</Text>
           </View>
 
-          <View style={styles.copyBlock}>
-            <Text style={styles.headline}>{current.title}</Text>
+          <Animated.View
+            style={[
+              styles.copyBlock,
+              { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+            ]}
+          >
+            <Text
+              style={[
+                styles.headline,
+                isSmallPhone && { fontSize: 23, lineHeight: 30 },
+              ]}
+            >
+              {current.title}
+            </Text>
             <Text style={styles.subtitle}>{current.subtitle}</Text>
-          </View>
+          </Animated.View>
 
           {/* Full-bleed seamless watercolor artwork (NO boxy border!) */}
-          <View style={styles.heroBleed}>
+          <Animated.View
+            style={[
+              styles.heroBleed,
+              { height: heroHeight, opacity: fadeAnim },
+            ]}
+          >
             <Image source={current.source} style={styles.heroImg} />
             {Platform.OS === 'web' && (
               <>
@@ -94,7 +148,7 @@ export default function OnboardingScreen() {
                 />
               </>
             )}
-          </View>
+          </Animated.View>
 
           <View style={styles.bottomArea}>
             <View style={styles.dotsRow}>
@@ -102,6 +156,7 @@ export default function OnboardingScreen() {
                 <Pressable
                   key={i}
                   onPress={() => setIndex(i)}
+                  hitSlop={8}
                   style={[
                     styles.dot,
                     i === index ? styles.dotActive : styles.dotInactive,
@@ -117,11 +172,21 @@ export default function OnboardingScreen() {
               style={{ width: '82%' }}
             />
 
-            <Pressable
+            <TactilePressable
               onPress={() => router.replace('/(tabs)')}
+              scaleTo={0.94}
               style={styles.skipBtn}
             >
               <Text style={styles.skipText}>Bỏ qua</Text>
+            </TactilePressable>
+
+            <Pressable
+              onPress={() => router.push('/backend-check')}
+              style={styles.skipBtn}
+            >
+              <Text style={styles.backendCheckText}>
+                Kiểm tra kết nối Backend
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -198,5 +263,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: colors.brand.deepGreen,
+  },
+  backendCheckText: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: colors.brand.jadeGreen,
+    textDecorationLine: 'underline',
   },
 });

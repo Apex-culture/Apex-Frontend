@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, type UserRole } from '@apex/shared';
@@ -11,6 +11,7 @@ import {
   PrimaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
+  TactilePressable,
   type ApexIconName,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
@@ -90,14 +91,16 @@ export default function RoleSelectScreen() {
         {ROLE_OPTIONS.map((item) => {
           const isSelected = picked === item.id;
           return (
-            <Pressable
+            <TactilePressable
               key={item.id}
               onPress={() => setPicked(item.id)}
-              style={({ pressed }) => [
+              scaleTo={0.975}
+              accessibilityRole="button"
+              accessibilityLabel={item.title}
+              style={[
                 styles.card,
                 SOFT_SHADOW,
                 isSelected && styles.cardActive,
-                pressed && { opacity: 0.92 },
               ]}
             >
               <View style={styles.cardHeader}>
@@ -131,7 +134,7 @@ export default function RoleSelectScreen() {
 
               <Text style={styles.cardDesc}>{item.description}</Text>
               <Text style={styles.cardHighlights}>{item.highlights}</Text>
-            </Pressable>
+            </TactilePressable>
           );
         })}
       </View>

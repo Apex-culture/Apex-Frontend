@@ -11,6 +11,7 @@ import {
   SERIF_FONT,
   SOFT_SHADOW,
 } from '@/components/ui';
+import { useMobileStore } from '@/services/MobileStoreContext';
 
 const FAQS = [
   {
@@ -29,8 +30,31 @@ const FAQS = [
 
 export default function SupportScreen() {
   const router = useRouter();
+  const { isAuthenticated, requireAuth, submitFeedback } = useMobileStore();
   const [feedback, setFeedback] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSendFeedback = () => {
+    requireAuth('Đăng nhập để gửi phản hồi chỉnh sửa tư liệu.', async () => {
+      if (sending) return;
+      setSending(true);
+      setError(null);
+      const res = await submitFeedback({
+        category: 'CONTENT_CORRECTION',
+        subject: 'Góp ý từ ứng dụng di động',
+        message: feedback.trim(),
+      });
+      setSending(false);
+      if (!res.ok) {
+        setError(res.errorMessage || 'Không thể gửi phản hồi.');
+        return;
+      }
+      setSubmitted(true);
+      setFeedback('');
+    });
+  };
 
   return (
     <HeritageScreen showTopClouds showBottomWave>
@@ -72,18 +96,20 @@ export default function SupportScreen() {
           numberOfLines={4}
           style={styles.textarea}
         />
+        {error ? (
+          <Text style={[styles.thanks, { color: colors.semantic.error }]}>
+            {error}
+          </Text>
+        ) : null}
         {submitted && (
           <Text style={styles.thanks}>
             Cảm ơn bạn đã góp ý! Đội ngũ biên tập Apex đã ghi nhận.
           </Text>
         )}
         <PrimaryButton
-          label="Gửi phản hồi"
-          disabled={feedback.trim().length < 5}
-          onPress={() => {
-            setSubmitted(true);
-            setFeedback('');
-          }}
+          label={sending ? 'Đang gửi...' : 'Gửi phản hồi'}
+          disabled={sending || feedback.trim().length < 5}
+          onPress={handleSendFeedback}
           style={{ marginTop: 12 }}
         />
       </View>

@@ -11,12 +11,16 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii, type UiDemoState } from '@apex/shared';
 import {
+  ApexIcon,
   HeritageMobileCanvas,
   HexagonFrame,
+  PrimaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
-} from '@/components/ui/HeritageDecorations';
-import { PrimaryButton, SecondaryButton } from '@/components/ui/Primitives';
+  SecondaryButton,
+  TactilePressable,
+  useResponsive,
+} from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 const UI_STATES: UiDemoState[] = ['loaded', 'loading', 'empty', 'error'];
@@ -27,26 +31,55 @@ export default function ProfileScreen() {
     isAuthenticated,
     user,
     badges,
-    signInDemo,
-    signOutDemo,
+    login,
+    signOut,
     requireAuth,
     uiState,
     setUiState,
   } = useMobileStore();
+  const { screenPadding, maxContentWidth } = useResponsive();
 
   return (
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingHorizontal: screenPadding,
+              maxWidth: maxContentWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.topRow}>
             <Text style={styles.screenTitle}>Thành tích của bạn</Text>
-            <Pressable onPress={() => router.push('/account/settings')}>
-              <Ionicons
-                name="settings-outline"
-                size={22}
+            <TactilePressable
+              onPress={() => router.push('/account/settings')}
+              scaleTo={0.92}
+              hitSlop={8}
+              style={[
+                {
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: colors.surface.white,
+                  borderWidth: 1,
+                  borderColor: colors.border.subtle,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                },
+                SOFT_SHADOW,
+              ]}
+            >
+              <ApexIcon
+                name="settings"
+                size={20}
                 color={colors.brand.deepGreen}
               />
-            </Pressable>
+            </TactilePressable>
           </View>
 
           {/* Avatar & Stats matching 7. Thành tích */}
@@ -68,19 +101,31 @@ export default function ProfileScreen() {
                   onPress={() => router.push('/(auth)/login')}
                 />
                 <SecondaryButton
-                  label="Dùng nhanh tài khoản Demo (Nguyễn Mạnh)"
-                  onPress={() => signInDemo()}
+                  label="Đăng nhập nhanh Explorer (minh.anh)"
+                  onPress={() =>
+                    void login('minh.anh@apex-heritage.vn', 'Explorer@123')
+                  }
                 />
               </View>
             ) : (
               <View style={styles.statsRow}>
                 <View style={styles.statBox}>
-                  <Ionicons name="star" size={22} color={colors.brand.gold} />
+                  <ApexIcon
+                    name="star"
+                    size={22}
+                    variant="filled"
+                    color={colors.brand.gold}
+                  />
                   <Text style={styles.statVal}>{user.points}</Text>
                   <Text style={styles.statLabel}>Điểm</Text>
                 </View>
                 <View style={styles.statBox}>
-                  <Ionicons name="trophy" size={22} color={colors.brand.gold} />
+                  <ApexIcon
+                    name="trophy"
+                    size={22}
+                    variant="filled"
+                    color={colors.brand.gold}
+                  />
                   <Text style={styles.statVal}>
                     {user.unlocked_badges.length}
                   </Text>
@@ -288,7 +333,7 @@ export default function ProfileScreen() {
 
             {isAuthenticated && (
               <Pressable
-                onPress={signOutDemo}
+                onPress={() => void signOut()}
                 style={[styles.menuRow, { borderBottomWidth: 0 }]}
               >
                 <Ionicons
