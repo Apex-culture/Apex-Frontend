@@ -11,6 +11,7 @@ import { colors, radii } from '@apex/shared';
 import {
   ApexHeader,
   PrimaryButton,
+  SERIF_FONT,
   SOFT_SHADOW,
   useResponsive,
 } from '@/components/ui';
@@ -117,7 +118,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
   },
   desc: { fontSize: 13.5, color: colors.text.secondary, lineHeight: 20 },
   input: {

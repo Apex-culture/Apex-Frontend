@@ -14,6 +14,7 @@ import { colors, radii } from '@apex/shared';
 import {
   PrimaryButton,
   ProgressBar,
+  SERIF_FONT,
   SOFT_SHADOW,
   useResponsive,
 } from '@/components/ui';
@@ -107,7 +108,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
   },
   stepNum: { fontSize: 13, fontWeight: '700', color: colors.brand.jadeGreen },
   card: {
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
     lineHeight: 27,
   },
   content: { fontSize: 14.5, color: colors.text.primary, lineHeight: 22 },

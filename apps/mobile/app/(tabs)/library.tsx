@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
   },
   mediaDesc: { fontSize: 13, color: colors.text.primary, lineHeight: 19 },
   footerRow: { marginTop: 4 },
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: colors.brand.deepGreen,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
   },
   termCat: {
     fontSize: 11,

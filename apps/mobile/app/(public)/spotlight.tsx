@@ -11,6 +11,7 @@ import { BRAND_INFO, colors, radii } from '@apex/shared';
 import {
   ApexHeader,
   PrimaryButton,
+  SERIF_FONT,
   SOFT_SHADOW,
   useResponsive,
 } from '@/components/ui';
@@ -96,7 +97,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     color: colors.surface.white,
-    fontFamily: 'Georgia',
+    fontFamily: SERIF_FONT,
     textAlign: 'center',
   },
   tagline: {
