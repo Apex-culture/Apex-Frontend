@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '@apex/shared';
 import { MobileStoreProvider } from '@/services/MobileStoreContext';
+import { QueryProvider } from '@/services/query/QueryProvider';
 import { AuthRequiredModal } from '@/components/ui/AuthRequiredModal';
 
 export default function RootLayout() {
@@ -37,16 +38,18 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <MobileStoreProvider>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.surface.cream },
-          }}
-        />
-        <AuthRequiredModal />
-      </MobileStoreProvider>
+      <QueryProvider>
+        <MobileStoreProvider>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.surface.cream },
+            }}
+          />
+          <AuthRequiredModal />
+        </MobileStoreProvider>
+      </QueryProvider>
     </SafeAreaProvider>
   );
 }
