@@ -6,21 +6,25 @@ import {
   Modal,
   Platform,
   Pressable,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import {
+  HeritageMobileCanvas,
   PrimaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
   SecondaryButton,
 } from '@/components/ui';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 export interface EditProfileValues {
   name: string;
@@ -58,6 +62,8 @@ export function EditProfileModal({
   onClose,
   onSave,
 }: EditProfileModalProps) {
+  const router = useRouter();
+  const theme = useAppTheme();
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail);
   const [phoneNumber, setPhoneNumber] = useState(initialPhone);
@@ -161,9 +167,7 @@ export function EditProfileModal({
         phone_number: trimmedPhone,
         bio: trimmedBio,
         avatar_url: trimmedAvatar,
-        ...(wantsPasswordChange
-          ? { currentPassword, newPassword }
-          : {}),
+        ...(wantsPasswordChange ? { currentPassword, newPassword } : {}),
       });
       onClose();
     } catch (err) {
@@ -180,265 +184,352 @@ export function EditProfileModal({
     }
   };
 
+  const inputStyle = [
+    styles.input,
+    {
+      backgroundColor: theme.isDark ? theme.surfaceMuted : colors.surface.cream,
+      borderColor: theme.border,
+      color: theme.textPrimary,
+    },
+  ];
+
   return (
     <Modal
-      transparent
       visible={visible}
-      animationType="fade"
+      animationType="slide"
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
-      >
-        <View style={[styles.card, SOFT_SHADOW]}>
-          <View style={styles.headerRow}>
-            <Text style={styles.title}>Chỉnh sửa hồ sơ</Text>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Ionicons
-                name="close"
-                size={22}
-                color={colors.text.secondary}
-              />
-            </Pressable>
-          </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.formScroll}
-            keyboardShouldPersistTaps="handled"
+      <HeritageMobileCanvas showTopClouds showBottomWaves>
+        <SafeAreaView style={styles.safe}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={styles.flex}
           >
-            <View style={styles.avatarSection}>
-              <Pressable onPress={handlePickAvatar} style={styles.avatarBtn}>
-                {trimmedAvatar ? (
-                  <Image
-                    source={{ uri: trimmedAvatar }}
-                    style={styles.avatarImg}
-                  />
-                ) : (
-                  <View style={styles.avatarFallback}>
-                    <Text style={styles.avatarFallbackText}>
-                      {initialInitials}
-                    </Text>
+            <View style={styles.headerRow}>
+              <Pressable
+                onPress={onClose}
+                hitSlop={8}
+                style={[
+                  styles.iconCircleBtn,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="chevron-back"
+                  size={20}
+                  color={theme.textPrimary}
+                />
+              </Pressable>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>
+                Chỉnh sửa hồ sơ
+              </Text>
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  router.push('/account/settings');
+                }}
+                hitSlop={8}
+                style={[
+                  styles.iconCircleBtn,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="settings-outline"
+                  size={19}
+                  color={theme.textPrimary}
+                />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.formScroll}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View style={styles.avatarSection}>
+                <Pressable onPress={handlePickAvatar} style={styles.avatarBtn}>
+                  {trimmedAvatar ? (
+                    <Image
+                      source={{ uri: trimmedAvatar }}
+                      style={styles.avatarImg}
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.avatarFallback,
+                        theme.isDark && { backgroundColor: theme.surfaceMuted },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.avatarFallbackText,
+                          { color: theme.textPrimary },
+                        ]}
+                      >
+                        {initialInitials}
+                      </Text>
+                    </View>
+                  )}
+                  <View style={styles.cameraBadge}>
+                    <Ionicons
+                      name="camera"
+                      size={14}
+                      color={colors.text.onPrimary}
+                    />
                   </View>
-                )}
-                <View style={styles.cameraBadge}>
+                </Pressable>
+
+                <View style={styles.avatarActionRow}>
+                  <Pressable
+                    onPress={handlePickAvatar}
+                    style={[
+                      styles.changePhotoBtn,
+                      {
+                        backgroundColor: theme.surfaceCard,
+                        borderColor: theme.accent,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.pickLink, { color: theme.textPrimary }]}
+                    >
+                      Thay đổi ảnh
+                    </Text>
+                  </Pressable>
+                  {trimmedAvatar ? (
+                    <Pressable onPress={() => setAvatarUrl('')}>
+                      <Text style={styles.removeLink}>Xóa ảnh</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.label, { color: theme.textPrimary }]}>
+                  Tên hiển thị *
+                </Text>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Nhập tên hiển thị"
+                  placeholderTextColor={theme.textSecondary}
+                  maxLength={80}
+                  style={inputStyle}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.label, { color: theme.textPrimary }]}>
+                  Email *
+                </Text>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  placeholder="email@domain.vn"
+                  placeholderTextColor={theme.textSecondary}
+                  style={inputStyle}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.label, { color: theme.textPrimary }]}>
+                  Số điện thoại
+                </Text>
+                <View
+                  style={[
+                    styles.phoneRow,
+                    {
+                      backgroundColor: theme.isDark
+                        ? theme.surfaceMuted
+                        : colors.surface.cream,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
                   <Ionicons
-                    name="camera"
-                    size={14}
-                    color={colors.text.onPrimary}
+                    name="call-outline"
+                    size={16}
+                    color={theme.accent}
+                  />
+                  <TextInput
+                    value={phoneNumber}
+                    onChangeText={setPhoneNumber}
+                    keyboardType="phone-pad"
+                    placeholder="Nhập số điện thoại liên hệ"
+                    placeholderTextColor={theme.textSecondary}
+                    maxLength={20}
+                    style={[styles.phoneInput, { color: theme.textPrimary }]}
                   />
                 </View>
-              </Pressable>
-              <View style={styles.avatarActionRow}>
-                <Pressable onPress={handlePickAvatar}>
-                  <Text style={styles.pickLink}>Chọn ảnh từ điện thoại</Text>
-                </Pressable>
-                {trimmedAvatar ? (
-                  <Pressable onPress={() => setAvatarUrl('')}>
-                    <Text style={styles.removeLink}>Xóa ảnh</Text>
-                  </Pressable>
-                ) : null}
               </View>
-            </View>
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Tên hiển thị *</Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Nhập tên hiển thị"
-                placeholderTextColor={colors.text.secondary}
-                maxLength={80}
-                style={styles.input}
-              />
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Email *</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                placeholder="email@domain.vn"
-                placeholderTextColor={colors.text.secondary}
-                style={styles.input}
-              />
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Số điện thoại</Text>
-              <TextInput
-                value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                keyboardType="phone-pad"
-                placeholder="Nhập số điện thoại liên hệ"
-                placeholderTextColor={colors.text.secondary}
-                maxLength={20}
-                style={styles.input}
-              />
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <View style={styles.labelRow}>
-                <Text style={styles.label}>Tiểu sử ngắn</Text>
-                <Text style={styles.counter}>
-                  {bio.length}/{BIO_MAX_LENGTH}
-                </Text>
-              </View>
-              <TextInput
-                value={bio}
-                onChangeText={setBio}
-                placeholder="Chia sẻ đôi nét về niềm đam mê làng nghề..."
-                placeholderTextColor={colors.text.secondary}
-                multiline
-                maxLength={BIO_MAX_LENGTH}
-                style={[styles.input, styles.textArea]}
-              />
-            </View>
-
-            <View style={styles.passwordSection}>
-              <View style={styles.labelRow}>
-                <Text style={styles.sectionLabel}>Đổi mật khẩu (tùy chọn)</Text>
-                <Pressable onPress={() => setShowPasswords((v) => !v)}>
-                  <Text style={styles.pickLink}>
-                    {showPasswords ? 'Ẩn' : 'Hiện'}
+              <View style={styles.fieldGroup}>
+                <View style={styles.labelRow}>
+                  <Text style={[styles.label, { color: theme.textPrimary }]}>
+                    Tiểu sử ngắn
                   </Text>
-                </Pressable>
+                  <Text
+                    style={[styles.counter, { color: theme.textSecondary }]}
+                  >
+                    {bio.length}/{BIO_MAX_LENGTH}
+                  </Text>
+                </View>
+                <TextInput
+                  value={bio}
+                  onChangeText={setBio}
+                  placeholder="Chia sẻ đôi nét về niềm đam mê làng nghề..."
+                  placeholderTextColor={theme.textSecondary}
+                  multiline
+                  maxLength={BIO_MAX_LENGTH}
+                  style={[inputStyle, styles.textArea]}
+                />
               </View>
 
-              <TextInput
-                value={currentPassword}
-                onChangeText={setCurrentPassword}
-                secureTextEntry={!showPasswords}
-                placeholder="Mật khẩu hiện tại"
-                placeholderTextColor={colors.text.secondary}
-                style={styles.input}
-              />
-              <TextInput
-                value={newPassword}
-                onChangeText={setNewPassword}
-                secureTextEntry={!showPasswords}
-                placeholder="Mật khẩu mới (ít nhất 8 ký tự)"
-                placeholderTextColor={colors.text.secondary}
-                style={styles.input}
-              />
-              <TextInput
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                secureTextEntry={!showPasswords}
-                placeholder="Xác nhận mật khẩu mới"
-                placeholderTextColor={colors.text.secondary}
-                style={styles.input}
-              />
-            </View>
-          </ScrollView>
+              <View
+                style={[
+                  styles.passwordSection,
+                  { borderTopColor: theme.border },
+                ]}
+              >
+                <View style={styles.labelRow}>
+                  <Text
+                    style={[styles.sectionLabel, { color: theme.textPrimary }]}
+                  >
+                    Đổi mật khẩu (tùy chọn)
+                  </Text>
+                  <Pressable onPress={() => setShowPasswords((v) => !v)}>
+                    <Text style={[styles.togglePass, { color: theme.accent }]}>
+                      {showPasswords ? 'Ẩn' : 'Hiện'}
+                    </Text>
+                  </Pressable>
+                </View>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+                <TextInput
+                  value={currentPassword}
+                  onChangeText={setCurrentPassword}
+                  secureTextEntry={!showPasswords}
+                  placeholder="Mật khẩu hiện tại"
+                  placeholderTextColor={theme.textSecondary}
+                  style={inputStyle}
+                />
+                <TextInput
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  secureTextEntry={!showPasswords}
+                  placeholder="Mật khẩu mới (ít nhất 8 ký tự)"
+                  placeholderTextColor={theme.textSecondary}
+                  style={inputStyle}
+                />
+                <TextInput
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  secureTextEntry={!showPasswords}
+                  placeholder="Xác nhận mật khẩu mới"
+                  placeholderTextColor={theme.textSecondary}
+                  style={inputStyle}
+                />
+              </View>
 
-          <View style={styles.actionsRow}>
-            <SecondaryButton
-              label="Hủy"
-              onPress={onClose}
-              style={{ flex: 1 }}
-            />
-            <PrimaryButton
-              label={saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-              onPress={handleSave}
-              disabled={saving || !hasChanges}
-              style={{ flex: 1 }}
-            />
-          </View>
-        </View>
-      </KeyboardAvoidingView>
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+              <View style={styles.actionsRow}>
+                <SecondaryButton
+                  label="Hủy"
+                  onPress={onClose}
+                  style={{ flex: 1 }}
+                />
+                <PrimaryButton
+                  label={saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+                  onPress={handleSave}
+                  disabled={saving || !hasChanges}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </HeritageMobileCanvas>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(24, 63, 50, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 18,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 400,
-    maxHeight: '88%',
-    backgroundColor: colors.surface.white,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    padding: 20,
-    gap: 12,
-  },
-  formScroll: {
-    gap: 12,
-    paddingBottom: 4,
-  },
-  passwordSection: {
-    gap: 8,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.border.subtle,
-  },
-  sectionLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.brand.deepGreen,
-  },
+  safe: { flex: 1, zIndex: 2 },
+  flex: { flex: 1 },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 6,
   },
+  iconCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCircleSpacer: { width: 38, height: 38 },
   title: {
     fontSize: 19,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
+  },
+  formScroll: {
+    paddingHorizontal: 18,
+    paddingTop: 6,
+    paddingBottom: 42,
+    gap: 13,
   },
   avatarSection: {
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     marginVertical: 4,
   },
-  avatarBtn: {
-    position: 'relative',
-  },
+  avatarBtn: { position: 'relative' },
   avatarImg: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 2,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    borderWidth: 2.5,
     borderColor: colors.brand.gold,
     backgroundColor: colors.surface.parchment,
   },
   avatarFallback: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     backgroundColor: colors.surface.jadeTint,
-    borderWidth: 2,
+    borderWidth: 2.5,
     borderColor: colors.brand.gold,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarFallbackText: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
   },
   cameraBadge: {
     position: 'absolute',
     right: 0,
     bottom: 0,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: colors.brand.jadeGreen,
     borderWidth: 2,
     borderColor: colors.surface.white,
@@ -447,22 +538,25 @@ const styles = StyleSheet.create({
   },
   avatarActionRow: {
     flexDirection: 'row',
-    gap: 14,
+    gap: 12,
     alignItems: 'center',
+  },
+  changePhotoBtn: {
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 7,
   },
   pickLink: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.brand.jadeGreen,
   },
   removeLink: {
     fontSize: 13,
     fontWeight: '600',
     color: colors.semantic.error,
   },
-  fieldGroup: {
-    gap: 6,
-  },
+  fieldGroup: { gap: 6 },
   labelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -471,25 +565,44 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.brand.deepGreen,
   },
-  counter: {
-    fontSize: 11.5,
-    color: colors.text.secondary,
-  },
+  counter: { fontSize: 11.5 },
   input: {
-    backgroundColor: colors.surface.cream,
     borderWidth: 1,
-    borderColor: colors.border.subtle,
-    borderRadius: radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: radii.lg,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     fontSize: 14,
-    color: colors.text.primary,
+  },
+  phoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    paddingHorizontal: 14,
+  },
+  phoneInput: {
+    flex: 1,
+    paddingVertical: 11,
+    fontSize: 14,
   },
   textArea: {
-    minHeight: 78,
+    minHeight: 82,
     textAlignVertical: 'top',
+  },
+  passwordSection: {
+    gap: 9,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  sectionLabel: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  togglePass: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   errorText: {
     fontSize: 12.5,
@@ -499,6 +612,6 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 4,
+    marginTop: 6,
   },
 });

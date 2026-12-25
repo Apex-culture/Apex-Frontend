@@ -70,6 +70,11 @@ export interface MyPostSummary {
     province: string;
     region: string;
   } | null;
+  media?: Array<{
+    id: string;
+    mediaType: string;
+    url: string;
+  }>;
 }
 
 export interface MySavedSummary {

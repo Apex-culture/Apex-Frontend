@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   Image,
@@ -20,7 +20,6 @@ import {
   PrimaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
-  SecondaryButton,
   StateContainer,
   TactilePressable,
   VillageListItem,
@@ -46,12 +45,13 @@ export default function ProfileScreen() {
     user,
     villages,
     contributions,
-    logoutSession,
     updateProfile,
   } = useMobileStore();
   const theme = useAppTheme();
   const { screenPadding, maxContentWidth } = useResponsive();
-  const [activeTab, setActiveTab] = useState<'posts' | 'saved'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'photos' | 'saved'>(
+    'posts'
+  );
   const [editOpen, setEditOpen] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [apiLoading, setApiLoading] = useState(false);
@@ -118,6 +118,20 @@ export default function ProfileScreen() {
   const displaySavedCount = apiSaved
     ? apiSaved.villages.length + apiSaved.posts.length
     : savedVillages.length;
+
+  const myPhotos = useMemo(() => {
+    if (!apiPosts) return [];
+    return apiPosts.flatMap((post) =>
+      (post.media ?? [])
+        .filter((m) => m.mediaType === 'IMAGE' && Boolean(m.url))
+        .map((m) => ({
+          id: m.id,
+          url: m.url,
+          postTitle: post.title,
+        }))
+    );
+  }, [apiPosts]);
+
   const tabsUiState: UiDemoState = apiLoading
     ? 'loading'
     : apiError
@@ -165,20 +179,13 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleSignOut = async () => {
-    await logoutSession();
-    setSaveNotice(null);
-    router.replace('/(tabs)');
-  };
-
   return (
-    <HeritageMobileCanvas showTopClouds showBottomWaves>
+    <HeritageMobileCanvas showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             {
-              paddingHorizontal: screenPadding,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
@@ -186,10 +193,16 @@ export default function ProfileScreen() {
           ]}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.topRow}>
-            <Text style={[styles.screenTitle, { color: theme.textPrimary }]}>
-              Hồ sơ cá nhân
-            </Text>
+          {/* Cover Banner + Settings */}
+          <View style={styles.coverWrap}>
+            <Image
+              source={{
+                uri: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1000&q=80',
+              }}
+              style={styles.coverImg}
+              resizeMode="cover"
+            />
+            <View style={styles.coverOverlay} />
             <TactilePressable
               onPress={() => router.push('/account/settings')}
               scaleTo={0.92}
@@ -198,7 +211,7 @@ export default function ProfileScreen() {
                 styles.settingsBtn,
                 SOFT_SHADOW,
                 {
-                  backgroundColor: theme.surfaceCard,
+                  backgroundColor: theme.surfaceCardAlpha,
                   borderColor: theme.border,
                 },
               ]}
@@ -212,240 +225,647 @@ export default function ProfileScreen() {
           </View>
 
           <View
-            style={[
-              styles.profileCard,
-              {
-                backgroundColor: theme.surfaceCardAlpha,
-                borderColor: theme.border,
-                borderWidth: theme.isDark ? 1 : 0,
-              },
-            ]}
+            style={{
+              paddingHorizontal: screenPadding,
+              gap: 14,
+              position: 'relative',
+              zIndex: 10,
+              elevation: 10,
+            }}
           >
-            <View
-              style={[
-                styles.avatar,
-                theme.isDark && { backgroundColor: theme.surfaceMuted },
-              ]}
-            >
-              {isAuthenticated && user.avatar_url ? (
-                <Image
-                  source={{ uri: user.avatar_url }}
-                  style={styles.avatarImage}
-                />
-              ) : (
-                <Text style={[styles.avatarText, { color: theme.textPrimary }]}>
-                  {isAuthenticated ? user.avatar_initials : 'KH'}
-                </Text>
-              )}
-            </View>
-            <Text style={[styles.name, { color: theme.textPrimary }]}>
-              {isAuthenticated ? user.name : 'Khách khám phá'}
-            </Text>
-            {isAuthenticated && user.email ? (
-              <Text style={[styles.emailText, { color: theme.textSecondary }]}>
-                {user.email}
-                {user.phone_number ? ` · ${user.phone_number}` : ''}
-              </Text>
-            ) : null}
-            {isAuthenticated && isVerifiedArtisan ? (
-              <View style={{ marginTop: 4 }}>
-                <GoldTagBadge
-                  label={user.artisan_label || 'Nghệ nhân làm gốm'}
-                  icon="shield-checkmark"
-                />
-              </View>
-            ) : null}
-            <Text style={[styles.sub, { color: theme.textSecondary }]}>
-              {isAuthenticated && user.bio ? user.bio : BRAND_INFO.slogan}
-            </Text>
-
-            {!isAuthenticated ? (
-              <View style={{ width: '100%', gap: 8, marginTop: 12 }}>
-                <PrimaryButton
-                  label="Đăng nhập / Đăng ký"
-                  onPress={() => router.push('/(auth)/login')}
-                />
-              </View>
-            ) : (
-              <>
-                <SecondaryButton
-                  label="Chỉnh sửa hồ sơ"
-                  onPress={() => {
+            {/* Left-aligned Avatar overlapping cover + Profile Header */}
+            <View style={styles.profileHeader}>
+              <Pressable
+                onPress={() => {
+                  if (isAuthenticated) {
                     setSaveNotice(null);
                     setEditOpen(true);
-                  }}
-                  style={{
-                    marginTop: 8,
-                    paddingVertical: 8,
-                    paddingHorizontal: 16,
-                  }}
-                />
-                {saveNotice ? (
-                  <View style={styles.successBanner}>
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={16}
-                      color={colors.brand.jadeGreen}
+                  }
+                }}
+                style={styles.avatarOuter}
+              >
+                <View
+                  style={[
+                    styles.avatar,
+                    {
+                      borderColor: theme.surfaceCard,
+                      backgroundColor: theme.isDark
+                        ? theme.surfaceMuted
+                        : colors.surface.jadeTint,
+                    },
+                  ]}
+                >
+                  {isAuthenticated && user.avatar_url ? (
+                    <Image
+                      source={{ uri: user.avatar_url }}
+                      style={styles.avatarImage}
                     />
-                    <Text style={styles.successText}>{saveNotice}</Text>
+                  ) : (
+                    <Text
+                      style={[styles.avatarText, { color: theme.textPrimary }]}
+                    >
+                      {isAuthenticated ? user.avatar_initials : 'KH'}
+                    </Text>
+                  )}
+                </View>
+                {isAuthenticated ? (
+                  <View style={styles.avatarCameraBadge}>
+                    <Ionicons
+                      name="camera"
+                      size={14}
+                      color={colors.text.onPrimary}
+                    />
                   </View>
                 ) : null}
-              </>
-            )}
-          </View>
+              </Pressable>
 
-          {isAuthenticated && (
-            <View style={styles.tabsSection}>
-              <View
-                style={[
-                  styles.tabBar,
-                  {
-                    backgroundColor: theme.surfaceCard,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Pressable
-                  onPress={() => setActiveTab('posts')}
-                  style={[
-                    styles.tabBtn,
-                    activeTab === 'posts' && {
-                      backgroundColor: theme.accent,
-                    },
-                  ]}
+              <Text style={[styles.name, { color: theme.textPrimary }]}>
+                {isAuthenticated ? user.name : 'Khách khám phá'}
+              </Text>
+              {isAuthenticated && user.email ? (
+                <Text
+                  style={[styles.emailText, { color: theme.textSecondary }]}
                 >
-                  <Text
+                  {user.email}
+                  {user.phone_number ? ` · ${user.phone_number}` : ''}
+                </Text>
+              ) : null}
+              {isAuthenticated && isVerifiedArtisan ? (
+                <View style={{ marginTop: 4, alignSelf: 'flex-start' }}>
+                  <GoldTagBadge
+                    label={user.artisan_label || 'Nghệ nhân làm gốm'}
+                    icon="shield-checkmark"
+                  />
+                </View>
+              ) : null}
+              <Text style={[styles.sub, { color: theme.textSecondary }]}>
+                {isAuthenticated && user.bio ? user.bio : BRAND_INFO.slogan}
+              </Text>
+
+              {isAuthenticated ? (
+                <View
+                  style={[styles.statsRow, { borderColor: theme.border }]}
+                >
+                  <Pressable
+                    onPress={() => setActiveTab('posts')}
+                    style={styles.statCell}
+                  >
+                    <Text
+                      style={[styles.statNum, { color: theme.textPrimary }]}
+                    >
+                      {displayPostsCount}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.statLabel,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      Bài viết
+                    </Text>
+                  </Pressable>
+                  <View
                     style={[
-                      styles.tabText,
-                      { color: theme.textSecondary },
-                      activeTab === 'posts' && styles.tabTextActive,
+                      styles.statDivider,
+                      { backgroundColor: theme.border },
+                    ]}
+                  />
+                  <Pressable
+                    onPress={() => setActiveTab('saved')}
+                    style={styles.statCell}
+                  >
+                    <Text
+                      style={[styles.statNum, { color: theme.textPrimary }]}
+                    >
+                      {displaySavedCount}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.statLabel,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      Đã lưu
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {!isAuthenticated ? (
+                <View style={{ width: '100%', gap: 8, marginTop: 12 }}>
+                  <PrimaryButton
+                    label="Đăng nhập / Đăng ký"
+                    onPress={() => router.push('/(auth)/login')}
+                  />
+                </View>
+              ) : (
+                <>
+                  <Pressable
+                    onPress={() => {
+                      setSaveNotice(null);
+                      setEditOpen(true);
+                    }}
+                    style={[
+                      styles.editProfileBtn,
+                      {
+                        borderColor: theme.accent,
+                        backgroundColor: theme.surfaceCard,
+                      },
                     ]}
                   >
-                    Bài viết của tôi ({displayPostsCount})
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setActiveTab('saved')}
+                    <Ionicons
+                      name="pencil-outline"
+                      size={15}
+                      color={theme.textPrimary}
+                    />
+                    <Text
+                      style={[
+                        styles.editProfileBtnText,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
+                      Chỉnh sửa hồ sơ
+                    </Text>
+                  </Pressable>
+                  {saveNotice ? (
+                    <View style={styles.successBanner}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={16}
+                        color={colors.brand.jadeGreen}
+                      />
+                      <Text style={styles.successText}>{saveNotice}</Text>
+                    </View>
+                  ) : null}
+                </>
+              )}
+            </View>
+
+            {isAuthenticated && (
+              <View style={styles.tabsSection}>
+                <View
                   style={[
-                    styles.tabBtn,
-                    activeTab === 'saved' && {
-                      backgroundColor: theme.accent,
-                    },
+                    styles.tabBar,
+                    { borderBottomColor: theme.border },
                   ]}
                 >
-                  <Text
+                  <Pressable
+                    onPress={() => setActiveTab('posts')}
                     style={[
-                      styles.tabText,
-                      { color: theme.textSecondary },
-                      activeTab === 'saved' && styles.tabTextActive,
+                      styles.tabBtn,
+                      activeTab === 'posts' && {
+                        borderBottomColor: theme.accent,
+                      },
                     ]}
                   >
-                    Đã lưu ({displaySavedCount})
-                  </Text>
-                </Pressable>
-              </View>
+                    <Text
+                      style={[
+                        styles.tabText,
+                        { color: theme.textSecondary },
+                        activeTab === 'posts' && {
+                          color: theme.textPrimary,
+                          fontWeight: '700',
+                        },
+                      ]}
+                    >
+                      Bài viết ({displayPostsCount})
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setActiveTab('photos')}
+                    style={[
+                      styles.tabBtn,
+                      activeTab === 'photos' && {
+                        borderBottomColor: theme.accent,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.tabText,
+                        { color: theme.textSecondary },
+                        activeTab === 'photos' && {
+                          color: theme.textPrimary,
+                          fontWeight: '700',
+                        },
+                      ]}
+                    >
+                      Ảnh ({myPhotos.length})
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setActiveTab('saved')}
+                    style={[
+                      styles.tabBtn,
+                      activeTab === 'saved' && {
+                        borderBottomColor: theme.accent,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.tabText,
+                        { color: theme.textSecondary },
+                        activeTab === 'saved' && {
+                          color: theme.textPrimary,
+                          fontWeight: '700',
+                        },
+                      ]}
+                    >
+                      Đã lưu ({displaySavedCount})
+                    </Text>
+                  </Pressable>
+                </View>
 
-              <StateContainer
-                uiState={tabsUiState}
-                onRetry={() => setApiError(null)}
-                emptyTitle={
-                  activeTab === 'posts'
-                    ? 'Bạn chưa có bài viết nào'
-                    : 'Chưa có làng nghề đã lưu'
-                }
-                emptySubtitle={
-                  activeTab === 'posts'
-                    ? 'Hãy chia sẻ câu chuyện trải nghiệm làng nghề đầu tiên của bạn.'
-                    : 'Hãy khám phá bản đồ và thả tim để lưu các làng nghề yêu thích.'
-                }
-              >
-                {activeTab === 'posts' ? (
-                  apiPosts ? (
-                    apiPosts.length === 0 ? (
-                      <View style={styles.emptyCard}>
-                        <Text style={styles.emptyText}>
-                          Bạn chưa đăng bài viết nào.
+                <StateContainer
+                  uiState={tabsUiState}
+                  onRetry={() => setApiError(null)}
+                  emptyTitle={
+                    activeTab === 'posts'
+                      ? 'Bạn chưa có bài viết nào'
+                      : activeTab === 'photos'
+                      ? 'Chưa có ảnh nào'
+                      : 'Chưa có làng nghề đã lưu'
+                  }
+                  emptySubtitle={
+                    activeTab === 'posts'
+                      ? 'Hãy chia sẻ câu chuyện trải nghiệm làng nghề đầu tiên của bạn.'
+                      : 'Hãy khám phá bản đồ và lưu các làng nghề yêu thích.'
+                  }
+                >
+                  {activeTab === 'posts' ? (
+                    apiPosts ? (
+                      apiPosts.length === 0 ? (
+                        <View
+                          style={[
+                            styles.emptyCard,
+                            {
+                              backgroundColor: theme.surfaceCard,
+                              borderColor: theme.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.emptyText,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            Hiện chưa có bài đăng nào.
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={{ gap: 12 }}>
+                          {apiPosts.map((post) => {
+                            const coverPhoto = post.media?.[0]?.url;
+                            return (
+                              <View
+                                key={post.id}
+                                style={[
+                                  styles.myPostCard,
+                                  SOFT_SHADOW,
+                                  {
+                                    backgroundColor: theme.surfaceCard,
+                                    borderColor: theme.border,
+                                  },
+                                ]}
+                              >
+                                <View style={styles.postAuthorRow}>
+                                  <View style={styles.postMiniAvatar}>
+                                    {user.avatar_url ? (
+                                      <Image
+                                        source={{ uri: user.avatar_url }}
+                                        style={styles.avatarImage}
+                                      />
+                                    ) : (
+                                      <Text style={styles.postMiniInitials}>
+                                        {user.avatar_initials}
+                                      </Text>
+                                    )}
+                                  </View>
+                                  <View style={{ flex: 1 }}>
+                                    <Text
+                                      style={[
+                                        styles.postAuthorName,
+                                        { color: theme.textPrimary },
+                                      ]}
+                                    >
+                                      {user.name}
+                                    </Text>
+                                    <Text
+                                      style={[
+                                        styles.myPostMeta,
+                                        { color: theme.textSecondary },
+                                      ]}
+                                      numberOfLines={1}
+                                    >
+                                      {new Date(
+                                        post.createdAt
+                                      ).toLocaleDateString('vi-VN')}{' '}
+                                      ·{' '}
+                                      {post.village?.name ??
+                                        'Làng nghề Việt Nam'}
+                                    </Text>
+                                  </View>
+                                  <Text
+                                    style={[
+                                      styles.myPostStatus,
+                                      { color: theme.accent },
+                                    ]}
+                                  >
+                                    {post.status === 'PUBLISHED'
+                                      ? 'Đã đăng'
+                                      : 'Riêng tư'}
+                                  </Text>
+                                </View>
+
+                                <Text
+                                  style={[
+                                    styles.myPostTitle,
+                                    { color: theme.textPrimary },
+                                  ]}
+                                >
+                                  {post.title}
+                                </Text>
+                                {post.content ? (
+                                  <Text
+                                    style={[
+                                      styles.postExcerpt,
+                                      { color: theme.textSecondary },
+                                    ]}
+                                    numberOfLines={2}
+                                  >
+                                    {post.content}
+                                  </Text>
+                                ) : null}
+                                {coverPhoto ? (
+                                  <Image
+                                    source={{ uri: coverPhoto }}
+                                    style={styles.postPhoto}
+                                    resizeMode="cover"
+                                  />
+                                ) : null}
+                                <View
+                                  style={[
+                                    styles.postMetricsRow,
+                                    { borderTopColor: theme.border },
+                                  ]}
+                                >
+                                  <View style={styles.metricItem}>
+                                    <Ionicons
+                                      name="heart-outline"
+                                      size={15}
+                                      color={colors.semantic.error}
+                                    />
+                                    <Text
+                                      style={[
+                                        styles.metricText,
+                                        { color: theme.textSecondary },
+                                      ]}
+                                    >
+                                      {post.likesCount}
+                                    </Text>
+                                  </View>
+                                  <View style={styles.metricItem}>
+                                    <Ionicons
+                                      name="chatbubble-outline"
+                                      size={15}
+                                      color={theme.textSecondary}
+                                    />
+                                    <Text
+                                      style={[
+                                        styles.metricText,
+                                        { color: theme.textSecondary },
+                                      ]}
+                                    >
+                                      {post.commentsCount}
+                                    </Text>
+                                  </View>
+                                  <View style={styles.metricItem}>
+                                    <Ionicons
+                                      name="arrow-redo-outline"
+                                      size={15}
+                                      color={theme.textSecondary}
+                                    />
+                                    <Text
+                                      style={[
+                                        styles.metricText,
+                                        { color: theme.textSecondary },
+                                      ]}
+                                    >
+                                      {post.sharesCount}
+                                    </Text>
+                                  </View>
+                                </View>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      )
+                    ) : contributions.length === 0 ? (
+                      <View
+                        style={[
+                          styles.emptyCard,
+                          {
+                            backgroundColor: theme.surfaceCard,
+                            borderColor: theme.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.emptyText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          Hiện chưa có bài đăng nào.
                         </Text>
-                        <PrimaryButton
-                          label="Tạo bài viết mới"
-                          onPress={() => router.push('/contribute/new')}
-                        />
                       </View>
                     ) : (
                       <View style={{ gap: 10 }}>
-                        {apiPosts.map((post) => (
-                          <View
+                        {contributions.slice(0, 5).map((post) => (
+                          <Pressable
                             key={post.id}
-                            style={[styles.myPostCard, SOFT_SHADOW]}
+                            onPress={() =>
+                              router.push(`/contribute/preview/${post.id}`)
+                            }
+                            style={[
+                              styles.myPostCard,
+                              SOFT_SHADOW,
+                              {
+                                backgroundColor: theme.surfaceCard,
+                                borderColor: theme.border,
+                              },
+                            ]}
                           >
                             <View style={styles.myPostTop}>
                               <Text
-                                style={styles.myPostTitle}
+                                style={[
+                                  styles.myPostTitle,
+                                  { color: theme.textPrimary },
+                                ]}
                                 numberOfLines={1}
                               >
                                 {post.title}
                               </Text>
-                              <Text style={styles.myPostStatus}>
+                              <Text
+                                style={[
+                                  styles.myPostStatus,
+                                  { color: theme.accent },
+                                ]}
+                              >
                                 {post.status === 'PUBLISHED'
                                   ? 'Đã đăng'
-                                  : 'Riêng tư'}
+                                  : post.status === 'PENDING'
+                                  ? 'Chờ duyệt'
+                                  : post.status}
                               </Text>
                             </View>
-                            <Text style={styles.myPostMeta} numberOfLines={1}>
-                              {post.village?.name ?? 'Làng nghề Việt Nam'} ·{' '}
-                              {new Date(post.createdAt).toLocaleDateString(
-                                'vi-VN'
-                              )}
+                            <Text
+                              style={[
+                                styles.myPostMeta,
+                                { color: theme.textSecondary },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {post.village_name} · {post.submitted_at}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )
+                  ) : activeTab === 'photos' ? (
+                    myPhotos.length === 0 ? (
+                      <View
+                        style={[
+                          styles.emptyCard,
+                          {
+                            backgroundColor: theme.surfaceCard,
+                            borderColor: theme.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.emptyText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          Bạn chưa có ảnh nào trong các bài viết.
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={styles.photoGrid}>
+                        {myPhotos.map((photo) => (
+                          <Image
+                            key={photo.id}
+                            source={{ uri: photo.url }}
+                            style={styles.photoGridItem}
+                            resizeMode="cover"
+                          />
+                        ))}
+                      </View>
+                    )
+                  ) : apiSaved ? (
+                    apiSaved.villages.length === 0 &&
+                    apiSaved.posts.length === 0 ? (
+                      <View
+                        style={[
+                          styles.emptyCard,
+                          {
+                            backgroundColor: theme.surfaceCard,
+                            borderColor: theme.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.emptyText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          Chưa có làng nghề hoặc bài viết nào trong mục Đã lưu.
+                        </Text>
+                        <PrimaryButton
+                          label="Khám phá làng nghề"
+                          onPress={() => router.push('/(tabs)/map')}
+                        />
+                      </View>
+                    ) : (
+                      <View style={{ gap: 10 }}>
+                        {apiSaved.villages.map((v) => {
+                          const matchedMock = villages.find(
+                            (mv) =>
+                              mv.slug === v.slug ||
+                              `lang-${mv.slug}` === v.slug ||
+                              mv.name.toLowerCase() === v.name.toLowerCase()
+                          );
+                          return (
+                            <VillageListItem
+                              key={v.id}
+                              title={v.name}
+                              subtitle={`${v.region} · ${v.province}`}
+                              imageUrl={
+                                v.thumbnailUrl ||
+                                matchedMock?.hero_image ||
+                                ''
+                              }
+                              onPress={() => router.push(`/villages/${v.slug}`)}
+                            />
+                          );
+                        })}
+                        {apiSaved.posts.map((post) => (
+                          <View
+                            key={post.bookmarkId}
+                            style={[
+                              styles.myPostCard,
+                              SOFT_SHADOW,
+                              {
+                                backgroundColor: theme.surfaceCard,
+                                borderColor: theme.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.myPostTitle,
+                                { color: theme.textPrimary },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {post.title}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.myPostMeta,
+                                { color: theme.textSecondary },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {post.likesCount} lượt thích ·{' '}
+                              {post.commentsCount} bình luận
                             </Text>
                           </View>
                         ))}
                       </View>
                     )
-                  ) : contributions.length === 0 ? (
-                    <View style={styles.emptyCard}>
-                      <Text style={styles.emptyText}>
-                        Bạn chưa đăng bài viết nào.
-                      </Text>
-                      <PrimaryButton
-                        label="Tạo bài viết mới"
-                        onPress={() => router.push('/contribute/new')}
-                      />
-                    </View>
-                  ) : (
-                    <View style={{ gap: 10 }}>
-                      {contributions.slice(0, 5).map((post) => (
-                        <Pressable
-                          key={post.id}
-                          onPress={() =>
-                            router.push(`/contribute/preview/${post.id}`)
-                          }
-                          style={[styles.myPostCard, SOFT_SHADOW]}
-                        >
-                          <View style={styles.myPostTop}>
-                            <Text style={styles.myPostTitle} numberOfLines={1}>
-                              {post.title}
-                            </Text>
-                            <Text style={styles.myPostStatus}>
-                              {post.status === 'PUBLISHED'
-                                ? 'Đã đăng'
-                                : post.status === 'PENDING'
-                                ? 'Chờ duyệt'
-                                : post.status}
-                            </Text>
-                          </View>
-                          <Text style={styles.myPostMeta} numberOfLines={1}>
-                            {post.village_name} · {post.submitted_at}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  )
-                ) : apiSaved ? (
-                  apiSaved.villages.length === 0 &&
-                  apiSaved.posts.length === 0 ? (
-                    <View style={styles.emptyCard}>
-                      <Text style={styles.emptyText}>
-                        Chưa có làng nghề hoặc bài viết nào trong mục Đã lưu.
+                  ) : savedVillages.length === 0 ? (
+                    <View
+                      style={[
+                        styles.emptyCard,
+                        {
+                          backgroundColor: theme.surfaceCard,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.emptyText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        Chưa có làng nghề nào trong mục Đã lưu.
                       </Text>
                       <PrimaryButton
                         label="Khám phá làng nghề"
@@ -454,145 +874,19 @@ export default function ProfileScreen() {
                     </View>
                   ) : (
                     <View style={{ gap: 10 }}>
-                      {apiSaved.villages.map((v) => (
+                      {savedVillages.map((v) => (
                         <VillageListItem
                           key={v.id}
                           title={v.name}
-                          subtitle={`${v.region} · ${v.province}`}
-                          imageUrl={v.thumbnailUrl ?? ''}
+                          subtitle={`${v.district} — ${v.province}`}
+                          imageUrl={v.hero_image}
                           onPress={() => router.push(`/villages/${v.slug}`)}
                         />
                       ))}
-                      {apiSaved.posts.map((post) => (
-                        <View
-                          key={post.bookmarkId}
-                          style={[styles.myPostCard, SOFT_SHADOW]}
-                        >
-                          <Text style={styles.myPostTitle} numberOfLines={1}>
-                            {post.title}
-                          </Text>
-                          <Text style={styles.myPostMeta} numberOfLines={1}>
-                            {post.likesCount} lượt thích · {post.commentsCount}{' '}
-                            bình luận
-                          </Text>
-                        </View>
-                      ))}
                     </View>
-                  )
-                ) : savedVillages.length === 0 ? (
-                  <View style={styles.emptyCard}>
-                    <Text style={styles.emptyText}>
-                      Chưa có làng nghề nào trong mục Đã lưu.
-                    </Text>
-                    <PrimaryButton
-                      label="Khám phá làng nghề"
-                      onPress={() => router.push('/(tabs)/map')}
-                    />
-                  </View>
-                ) : (
-                  <View style={{ gap: 10 }}>
-                    {savedVillages.map((v) => (
-                      <VillageListItem
-                        key={v.id}
-                        title={v.name}
-                        subtitle={`${v.district} — ${v.province}`}
-                        imageUrl={v.hero_image}
-                        onPress={() => router.push(`/villages/${v.slug}`)}
-                      />
-                    ))}
-                  </View>
-                )}
-              </StateContainer>
-            </View>
-          )}
-
-          <View
-            style={[
-              styles.menuCard,
-              {
-                backgroundColor: theme.surfaceCard,
-                borderColor: theme.border,
-                borderWidth: theme.isDark ? 1 : 0,
-              },
-            ]}
-          >
-            <Pressable
-              onPress={() => router.push('/contribute/new')}
-              style={[styles.menuRow, { borderBottomColor: theme.border }]}
-            >
-              <Ionicons
-                name="create-outline"
-                size={20}
-                color={theme.accent}
-              />
-              <Text style={[styles.menuLabel, { color: theme.textPrimary }]}>
-                Tạo bài viết chia sẻ mới
-              </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={theme.textSecondary}
-              />
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/account/support')}
-              style={[styles.menuRow, { borderBottomColor: theme.border }]}
-            >
-              <Ionicons
-                name="help-circle-outline"
-                size={20}
-                color={theme.accent}
-              />
-              <Text style={[styles.menuLabel, { color: theme.textPrimary }]}>
-                Trợ giúp & Phản hồi
-              </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={theme.textSecondary}
-              />
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/account/settings')}
-              style={[
-                styles.menuRow,
-                { borderBottomColor: theme.border },
-                !isAuthenticated && { borderBottomWidth: 0 },
-              ]}
-            >
-              <Ionicons
-                name="settings-outline"
-                size={20}
-                color={theme.accent}
-              />
-              <Text style={[styles.menuLabel, { color: theme.textPrimary }]}>
-                Cài đặt tài khoản
-              </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={theme.textSecondary}
-              />
-            </Pressable>
-
-            {isAuthenticated && (
-              <Pressable
-                onPress={handleSignOut}
-                style={[styles.menuRow, { borderBottomWidth: 0 }]}
-              >
-                <Ionicons
-                  name="log-out-outline"
-                  size={20}
-                  color={colors.semantic.error}
-                />
-                <Text
-                  style={[styles.menuLabel, { color: colors.semantic.error }]}
-                >
-                  Đăng xuất
-                </Text>
-              </Pressable>
+                  )}
+                </StateContainer>
+              </View>
             )}
           </View>
         </ScrollView>
@@ -617,76 +911,135 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, zIndex: 2 },
   scroll: {
-    paddingHorizontal: 18,
-    paddingTop: 14,
     paddingBottom: 68,
-    gap: 15,
+    gap: 12,
   },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  coverWrap: {
+    height: 156,
+    position: 'relative',
+    overflow: 'hidden',
+    zIndex: 1,
   },
-  screenTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.brand.deepGreen,
-    fontFamily: SERIF_FONT,
+  coverImg: {
+    width: '100%',
+    height: '100%',
+  },
+  coverOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(24, 63, 50, 0.10)',
   },
   settingsBtn: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surface.white,
     borderWidth: 1,
-    borderColor: colors.border.subtle,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 4,
   },
-  profileCard: {
-    backgroundColor: 'rgba(255, 253, 245, 0.95)',
-    borderRadius: 24,
-    padding: 20,
-    alignItems: 'center',
+  profileHeader: {
+    alignItems: 'flex-start',
     gap: 4,
-    ...SOFT_SHADOW,
+    zIndex: 3,
+  },
+  avatarOuter: {
+    marginTop: -50,
+    marginBottom: 6,
+    position: 'relative',
+    zIndex: 20,
+    elevation: 12,
   },
   avatar: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: colors.surface.jadeTint,
-    borderWidth: 2,
-    borderColor: colors.brand.gold,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 3.5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
     overflow: 'hidden',
+  },
+  avatarCameraBadge: {
+    position: 'absolute',
+    right: 2,
+    bottom: 2,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.brand.jadeGreen,
+    borderWidth: 2,
+    borderColor: colors.surface.white,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarImage: {
     width: '100%',
     height: '100%',
   },
   avatarText: {
-    fontSize: 22,
+    fontSize: 28,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
   },
   name: {
-    fontSize: 21,
+    fontSize: 30,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
   emailText: {
-    fontSize: 12.5,
-    color: colors.text.secondary,
+    fontSize: 17.5,
+    marginTop: 2,
   },
   sub: {
+    fontSize: 18,
+    textAlign: 'left',
+    marginTop: 4,
+    lineHeight: 25,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    marginTop: 10,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+  },
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statDivider: {
+    width: 1,
+    height: 26,
+  },
+  statNum: {
+    fontSize: 19,
+    fontWeight: '700',
+  },
+  statLabel: {
     fontSize: 13,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    marginTop: 2,
+  },
+  editProfileBtn: {
+    marginTop: 12,
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1.2,
+    borderRadius: radii.pill,
+    paddingVertical: 10,
+  },
+  editProfileBtnText: {
+    fontSize: 13.5,
+    fontWeight: '600',
   },
   successBanner: {
     flexDirection: 'row',
@@ -704,55 +1057,62 @@ const styles = StyleSheet.create({
     color: colors.brand.jadeGreen,
   },
   tabsSection: {
-    gap: 10,
+    gap: 12,
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: colors.surface.white,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    padding: 4,
-    gap: 4,
+    borderBottomWidth: 1,
   },
   tabBtn: {
     flex: 1,
-    paddingVertical: 9,
-    borderRadius: radii.pill,
+    paddingVertical: 10,
     alignItems: 'center',
-  },
-  tabBtnActive: {
-    backgroundColor: colors.brand.jadeGreen,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
   tabText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  tabTextActive: {
-    color: colors.text.onPrimary,
   },
   emptyCard: {
-    backgroundColor: colors.surface.white,
     borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.border.subtle,
     padding: 18,
     alignItems: 'center',
     gap: 10,
   },
   emptyText: {
     fontSize: 13.5,
-    color: colors.text.secondary,
     textAlign: 'center',
   },
   myPostCard: {
-    backgroundColor: colors.surface.white,
     borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.border.subtle,
-    padding: 12,
-    gap: 4,
+    padding: 14,
+    gap: 8,
+  },
+  postAuthorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  postMiniAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.surface.jadeTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  postMiniInitials: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  postAuthorName: {
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   myPostTop: {
     flexDirection: 'row',
@@ -761,22 +1121,51 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   myPostTitle: {
-    flex: 1,
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
+  },
+  postExcerpt: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  postPhoto: {
+    width: '100%',
+    height: 170,
+    borderRadius: radii.md,
+  },
+  postMetricsRow: {
+    flexDirection: 'row',
+    gap: 18,
+    paddingTop: 8,
+    borderTopWidth: 1,
+  },
+  metricItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  metricText: {
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   myPostStatus: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: colors.brand.jadeGreen,
   },
   myPostMeta: {
     fontSize: 12,
-    color: colors.text.secondary,
+  },
+  photoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  photoGridItem: {
+    width: '31.8%',
+    aspectRatio: 1,
+    borderRadius: radii.md,
   },
   menuCard: {
-    backgroundColor: colors.surface.white,
     borderRadius: 22,
     paddingHorizontal: 16,
     ...SOFT_SHADOW,
@@ -787,12 +1176,10 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border.subtle,
   },
   menuLabel: {
     flex: 1,
     fontSize: 14,
     fontWeight: '600',
-    color: colors.brand.deepGreen,
   },
 });
