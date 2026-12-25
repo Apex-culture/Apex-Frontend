@@ -1,139 +1,230 @@
 import React, { useState } from 'react';
-import {
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import {
   ApexHeader,
+  ApexLotusMark,
+  HeritageScreen,
   PrimaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
-  useResponsive,
 } from '@/components/ui';
 import { safeBack } from '@/utils/navigation';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
-  const { screenPadding, maxContentWidth } = useResponsive();
-  const [email, setEmail] = useState('nguyen.manh@apex-heritage.vn');
+  const [email, setEmail] = useState('');
   const [step, setStep] = useState<'email' | 'otp' | 'done'>('email');
-  const [otp, setOtp] = useState('482910');
+  const [otp, setOtp] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSendOtp = () => {
+    if (!email.trim().includes('@')) {
+      setError('Vui lòng nhập địa chỉ email đã đăng ký.');
+      return;
+    }
+    setError(null);
+    setOtp('482910');
+    setStep('otp');
+  };
+
+  const handleVerifyOtp = () => {
+    if (otp.trim().length !== 6) {
+      setError('Mã OTP gồm 6 chữ số.');
+      return;
+    }
+    setError(null);
+    setStep('done');
+  };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View
-        style={[
-          styles.container,
-          {
-            paddingHorizontal: screenPadding,
-            maxWidth: maxContentWidth,
-            width: '100%',
-            alignSelf: 'center',
-          },
-        ]}
-      >
-        <ApexHeader
-          title="Khôi phục mật khẩu"
-          onBack={() => safeBack(router, '/(auth)/login')}
-        />
+    <HeritageScreen showTopClouds showBottomWave>
+      <ApexHeader
+        title="Quên mật khẩu"
+        onBack={() => safeBack(router, '/(auth)/login')}
+      />
 
-        <View style={[styles.card, SOFT_SHADOW]}>
-          <Text style={styles.title}>Khôi phục mật khẩu (OTP)</Text>
-
-          {step === 'email' && (
-            <>
-              <Text style={styles.desc}>
-                Nhập email đã đăng ký, hệ thống sẽ gửi mã OTP 6 chữ số để xác nhận.
-              </Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                style={styles.input}
-              />
-              <PrimaryButton
-                label="Gửi mã OTP qua email"
-                onPress={() => setStep('otp')}
-              />
-            </>
-          )}
-
-          {step === 'otp' && (
-            <>
-              <Text style={styles.desc}>
-                Mã OTP demo đã gửi tới {email}. Nhập mã 6 số (mặc định: 482910):
-              </Text>
-              <TextInput
-                value={otp}
-                onChangeText={setOtp}
-                keyboardType="number-pad"
-                maxLength={6}
-                style={[styles.input, { textAlign: 'center', letterSpacing: 6, fontWeight: '700' }]}
-              />
-              <PrimaryButton
-                label="Xác nhận OTP"
-                onPress={() => setStep('done')}
-              />
-            </>
-          )}
-
-          {step === 'done' && (
-            <>
-              <Text style={styles.success}>
-                ✓ Xác thực OTP thành công! Bạn có thể quay lại đăng nhập ngay.
-              </Text>
-              <PrimaryButton
-                label="Quay lại Đăng nhập"
-                onPress={() => router.replace('/(auth)/login')}
-              />
-            </>
-          )}
-        </View>
+      <View style={styles.headerBlock}>
+        <ApexLotusMark size={46} />
+        <Text style={styles.title}>Khôi phục mật khẩu</Text>
+        <Text style={styles.subtitle}>
+          Nhập email tài khoản để nhận mã xác thực OTP 6 chữ số.
+        </Text>
       </View>
-    </SafeAreaView>
+
+      <View style={[styles.card, SOFT_SHADOW]}>
+        {step === 'email' && (
+          <>
+            <View style={styles.field}>
+              <Text style={styles.label}>Email đăng ký</Text>
+              <View style={styles.inputRow}>
+                <Ionicons name="mail-outline" size={18} color={colors.text.secondary} />
+                <TextInput
+                  value={email}
+                  onChangeText={(value) => {
+                    setEmail(value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="minh.anh@apex-culture.vn"
+                  placeholderTextColor={colors.text.secondary}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+              </View>
+            </View>
+
+            {error && <Text style={styles.errorText}>{error}</Text>}
+
+            <PrimaryButton
+              label="Gửi mã OTP qua email"
+              onPress={handleSendOtp}
+              style={{ marginTop: 4 }}
+            />
+          </>
+        )}
+
+        {step === 'otp' && (
+          <>
+            <Text style={styles.desc}>
+              Mã OTP xác thực đã gửi tới{' '}
+              <Text style={styles.descBold}>{email.trim()}</Text>. Nhập mã 6 số bên dưới:
+            </Text>
+            <TextInput
+              value={otp}
+              onChangeText={(value) => {
+                setOtp(value);
+                if (error) setError(null);
+              }}
+              keyboardType="number-pad"
+              maxLength={6}
+              placeholder="000000"
+              placeholderTextColor={colors.text.secondary}
+              style={styles.otpInput}
+            />
+            {error && <Text style={styles.errorText}>{error}</Text>}
+            <PrimaryButton label="Xác nhận OTP" onPress={handleVerifyOtp} />
+          </>
+        )}
+
+        {step === 'done' && (
+          <>
+            <View style={styles.successBox}>
+              <Ionicons
+                name="checkmark-circle"
+                size={22}
+                color={colors.brand.jadeGreen}
+              />
+              <Text style={styles.successText}>
+                Xác thực OTP thành công! Bạn có thể quay lại đăng nhập ngay.
+              </Text>
+            </View>
+            <PrimaryButton
+              label="Quay lại Đăng nhập"
+              onPress={() => router.replace('/(auth)/login')}
+            />
+          </>
+        )}
+      </View>
+    </HeritageScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.surface.cream },
-  container: {
-    flex: 1,
-    paddingVertical: 14,
-    gap: 16,
+  headerBlock: {
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 18,
+  },
+  title: {
+    fontSize: 23,
+    lineHeight: 30,
+    fontWeight: '700',
+    fontFamily: SERIF_FONT,
+    color: colors.brand.deepGreen,
+    marginTop: 10,
+  },
+  subtitle: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    marginTop: 6,
+    paddingHorizontal: 14,
   },
   card: {
     backgroundColor: colors.surface.white,
     borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.border.subtle,
-    padding: 22,
+    padding: 20,
     gap: 14,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.brand.deepGreen,
-    fontFamily: SERIF_FONT,
+  field: {
+    gap: 6,
   },
-  desc: { fontSize: 13.5, color: colors.text.secondary, lineHeight: 20 },
-  input: {
+  label: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 48,
     backgroundColor: colors.surface.cream,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     borderRadius: radii.md,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
   },
-  success: {
-    fontSize: 14,
+  input: {
+    flex: 1,
+    fontSize: 14.5,
+    color: colors.text.primary,
+    paddingVertical: 0,
+  },
+  desc: {
+    fontSize: 13.5,
+    color: colors.text.secondary,
+    lineHeight: 20,
+  },
+  descBold: {
     fontWeight: '600',
-    color: colors.brand.jadeGreen,
-    lineHeight: 21,
+    color: colors.brand.deepGreen,
+  },
+  otpInput: {
+    height: 52,
+    backgroundColor: colors.surface.cream,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    borderRadius: radii.md,
+    textAlign: 'center',
+    letterSpacing: 8,
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  errorText: {
+    fontSize: 13,
+    color: colors.semantic.error,
+  },
+  successBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surface.jadeTint,
+    borderRadius: radii.md,
+    padding: 12,
+  },
+  successText: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+    lineHeight: 20,
   },
 });

@@ -26,6 +26,18 @@ interface PostActionBarProps {
   isBookmarked: boolean;
 }
 
+interface LikeOverride {
+  baseCount: number;
+  baseLiked: boolean;
+  count: number;
+  liked: boolean;
+}
+
+interface BookmarkOverride {
+  baseBookmarked: boolean;
+  bookmarked: boolean;
+}
+
 function formatLikeCount(count: number) {
   if (count < 1000) return String(count);
   const formatted = (count / 1000).toFixed(count >= 100_000 ? 0 : 1);
@@ -44,6 +56,16 @@ export function PostActionBar({
   const busy = useRef(false);
   const [notice, setNotice] = useState('');
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
+  const [likeOverride, setLikeOverride] = useState<LikeOverride | null>(null);
+  const [bookmarkOverride, setBookmarkOverride] = useState<BookmarkOverride | null>(null);
+  const useLikeOverride =
+    likeOverride?.baseCount === likesCount && likeOverride.baseLiked === isLiked;
+  const useBookmarkOverride = bookmarkOverride?.baseBookmarked === isBookmarked;
+  const currentLikesCount = useLikeOverride ? likeOverride.count : likesCount;
+  const currentIsLiked = useLikeOverride ? likeOverride.liked : isLiked;
+  const currentIsBookmarked = useBookmarkOverride
+    ? bookmarkOverride.bookmarked
+    : isBookmarked;
 
   useEffect(() => {
     if (!notice) return;
@@ -55,7 +77,13 @@ export function PostActionBar({
     if (busy.current) return;
     busy.current = true;
     try {
-      await likeMutation.mutateAsync(postId);
+      const result = await likeMutation.mutateAsync(postId);
+      setLikeOverride({
+        baseCount: currentLikesCount,
+        baseLiked: currentIsLiked,
+        count: result.likes_count,
+        liked: result.is_liked,
+      });
     } catch (error) {
       setNotice(
         error instanceof Error ? error.message : 'Không thể cập nhật lượt thích.'
@@ -69,10 +97,15 @@ export function PostActionBar({
     if (busy.current) return;
     busy.current = true;
     try {
+      const wasBookmarked = currentIsBookmarked;
       const result = await bookmarkMutation.mutateAsync({
         targetType: 'POST',
         targetId: postId,
-        isBookmarked,
+        isBookmarked: wasBookmarked,
+      });
+      setBookmarkOverride({
+        baseBookmarked: wasBookmarked,
+        bookmarked: result.is_bookmarked,
       });
       setNotice(result.is_bookmarked ? 'Đã lưu vào mục Đã lưu' : 'Đã bỏ lưu');
     } catch (error) {
@@ -126,7 +159,7 @@ export function PostActionBar({
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${isLiked ? 'Bỏ thích' : 'Thích'} bài viết, ${likesCount} lượt thích`}
+          accessibilityLabel={`${currentIsLiked ? 'Bỏ thích' : 'Thích'} bài viết, ${currentLikesCount} lượt thích`}
           disabled={busy.current || likeMutation.isPending}
           onPress={handleLike}
           style={styles.action}
@@ -134,16 +167,16 @@ export function PostActionBar({
           <ApexIcon
             name="heart"
             size={22}
-            variant={isLiked ? 'filled' : 'outline'}
-            color={isLiked ? colors.semantic.error : colors.text.secondary}
+            variant={currentIsLiked ? 'filled' : 'outline'}
+            color={currentIsLiked ? colors.semantic.error : colors.text.secondary}
           />
-          <Text style={[styles.actionLabel, isLiked && styles.likedLabel]}>
-            {formatLikeCount(likesCount)}
+          <Text style={[styles.actionLabel, currentIsLiked && styles.likedLabel]}>
+            {formatLikeCount(currentLikesCount)}
           </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={isBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}
+          accessibilityLabel={currentIsBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}
           disabled={busy.current || bookmarkMutation.isPending}
           onPress={handleBookmark}
           style={styles.action}
@@ -151,11 +184,13 @@ export function PostActionBar({
           <ApexIcon
             name="bookmark"
             size={21}
-            variant={isBookmarked ? 'filled' : 'outline'}
-            color={isBookmarked ? colors.brand.jadeGreen : colors.text.secondary}
+            variant={currentIsBookmarked ? 'filled' : 'outline'}
+            color={currentIsBookmarked ? colors.brand.jadeGreen : colors.text.secondary}
           />
-          <Text style={[styles.actionLabel, isBookmarked && styles.bookmarkedLabel]}>
-            {isBookmarked ? 'Đã lưu' : 'Lưu'}
+          <Text
+            style={[styles.actionLabel, currentIsBookmarked && styles.bookmarkedLabel]}
+          >
+            {currentIsBookmarked ? 'Đã lưu' : 'Lưu'}
           </Text>
         </Pressable>
         <Pressable

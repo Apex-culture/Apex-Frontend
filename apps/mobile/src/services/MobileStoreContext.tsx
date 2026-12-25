@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
 import {
   ARTISANS_MOCK,
   CONTRIBUTIONS_MOCK,
@@ -22,10 +28,29 @@ import {
   type UserRole,
   type Village,
 } from '@apex/shared';
+import { AuthService } from './api/auth.service';
+import { clearAuthTokens } from './tokenStorage';
+
+export function mapApiRoleToUserRole(role?: string): UserRole {
+  const normalized = role?.trim().toLowerCase();
+  if (normalized === 'artisan' || normalized === 'contributor') {
+    return 'contributor';
+  }
+  if (normalized === 'teacher') return 'teacher';
+  if (normalized === 'admin') return 'admin';
+  return 'explorer';
+}
 
 interface AuthPromptState {
   visible: boolean;
+  title?: string;
   reason: string;
+}
+
+export interface AuthSessionUserInput {
+  name?: string;
+  email?: string;
+  role?: UserRole;
 }
 
 interface MobileStoreValue {
@@ -45,9 +70,11 @@ interface MobileStoreValue {
   setUiState: (s: UiDemoState) => void;
   authPrompt: AuthPromptState;
   dismissAuthPrompt: () => void;
-  requireAuth: (reason: string, onAuthed: () => void) => void;
-  signInDemo: (name?: string, email?: string) => void;
+  requireAuth: (reason: string, onAuthed: () => void, title?: string) => void;
+  signInDemo: (name?: string, email?: string, role?: UserRole) => void;
   signInWithAccount: (name: string, email: string) => void;
+  completeAuthSession: (payload: AuthSessionUserInput) => void;
+  logoutSession: () => Promise<void>;
   signOutDemo: () => void;
   toggleSaveVillage: (villageId: string) => void;
   toggleSaveMedia: (mediaId: string) => void;
@@ -74,11 +101,14 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
 
   const publicArtisans = ARTISANS_MOCK.filter(isPubliclyVisibleArtisan);
 
-  const dismissAuthPrompt = () => setAuthPrompt({ visible: false, reason: '' });
+  const dismissAuthPrompt = useCallback(
+    () => setAuthPrompt({ visible: false, title: undefined, reason: '' }),
+    []
+  );
 
-  const requireAuth = (reason: string, onAuthed: () => void) => {
+  const requireAuth = (reason: string, onAuthed: () => void, title?: string) => {
     if (!isAuthenticated) {
-      setAuthPrompt({ visible: true, reason });
+      setAuthPrompt({ visible: true, title, reason });
       return;
     }
     onAuthed();
@@ -95,31 +125,81 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     }
   };
 
-  const signInDemo = (name?: string, email?: string) => {
-    setIsAuthenticated(true);
-    setUser((prev) => ({
-      ...prev,
-      name: name?.trim() || prev.name,
-      email: email?.trim() || prev.email,
-      role: prev.role === 'guest' ? 'explorer' : prev.role,
-    }));
-    dismissAuthPrompt();
+  const completeAuthSession = useCallback(
+    (payload: AuthSessionUserInput) => {
+      const nextName = payload.name?.trim();
+      const nextEmail = payload.email?.trim();
+
+      setIsAuthenticated(true);
+      setUser((prev) => {
+        const nextRole = payload.role ?? (prev.role === 'guest' ? 'explorer' : prev.role);
+        setActiveRole(nextRole);
+        const resolvedName = nextName || prev.name;
+        const initials = resolvedName
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(-2)
+          .map((part) => part[0]?.toUpperCase() ?? '')
+          .join('');
+        return {
+          ...prev,
+          name: resolvedName,
+          email: nextEmail || prev.email,
+          role: nextRole,
+          avatar_initials: initials || prev.avatar_initials,
+        };
+      });
+      dismissAuthPrompt();
+    },
+    [dismissAuthPrompt]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const restoreSession = async () => {
+      const hasToken = await AuthService.hasSession();
+      if (!hasToken || !active) return;
+      try {
+        const me = await AuthService.getMe();
+        if (!active) return;
+        completeAuthSession({
+          name: me.fullName ?? me.name,
+          email: me.email,
+          role: mapApiRoleToUserRole(me.role),
+        });
+      } catch {
+        await clearAuthTokens();
+      }
+    };
+    void restoreSession();
+    return () => {
+      active = false;
+    };
+  }, [completeAuthSession]);
+
+  const signInDemo = (name?: string, email?: string, role?: UserRole) => {
+    completeAuthSession({ name, email, role });
   };
 
   const signInWithAccount = (name: string, email: string) => {
-    setIsAuthenticated(true);
-    setUser((prev) => ({
-      ...prev,
-      name: name.trim() || prev.name,
-      email: email.trim() || prev.email,
-      role: prev.role === 'guest' ? 'explorer' : prev.role,
-    }));
-    dismissAuthPrompt();
+    completeAuthSession({ name, email });
   };
 
-  const signOutDemo = () => {
-    setIsAuthenticated(false);
-  };
+  const logoutSession = useCallback(async () => {
+    let logoutError: unknown;
+    try {
+      await AuthService.logout();
+    } catch (error) {
+      logoutError = error;
+    } finally {
+      setIsAuthenticated(false);
+      setActiveRole('explorer');
+      setUser(DEMO_USER_PROFILE);
+      dismissAuthPrompt();
+    }
+    if (logoutError) throw logoutError;
+  }, [dismissAuthPrompt]);
+  const signOutDemo = () => void logoutSession();
 
   const toggleSaveVillage = (villageId: string) => {
     requireAuth('Đăng nhập để lưu làng nghề vào Bộ sưu tập yêu thích.', () => {
@@ -205,6 +285,8 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         requireAuth,
         signInDemo,
         signInWithAccount,
+        completeAuthSession,
+        logoutSession,
         signOutDemo,
         toggleSaveVillage,
         toggleSaveMedia,

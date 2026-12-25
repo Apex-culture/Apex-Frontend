@@ -22,7 +22,6 @@ import {
   useResponsive,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
-import { useLogoutMutation } from '@/hooks/queries/useApiQueries';
 
 const UI_STATES: UiDemoState[] = ['loaded', 'loading', 'empty', 'error'];
 
@@ -33,22 +32,20 @@ export default function ProfileScreen() {
     user,
     badges,
     signInDemo,
-    signOutDemo,
+    logoutSession,
     requireAuth,
     uiState,
     setUiState,
   } = useMobileStore();
   const { screenPadding, maxContentWidth } = useResponsive();
-  const logoutMutation = useLogoutMutation();
   const [logoutError, setLogoutError] = useState('');
 
   const handleLogout = async () => {
     setLogoutError('');
     try {
-      await logoutMutation.mutateAsync();
-      signOutDemo();
+      await logoutSession();
+      router.replace('/(tabs)');
     } catch (error) {
-      signOutDemo();
       setLogoutError(
         error instanceof Error ? error.message : 'Không thể kết thúc phiên đăng nhập.'
       );
@@ -282,7 +279,6 @@ export default function ProfileScreen() {
             {isAuthenticated && (
               <Pressable
                 onPress={() => void handleLogout()}
-                disabled={logoutMutation.isPending}
                 style={[styles.menuRow, { borderBottomWidth: 0 }]}
               >
                 <Ionicons

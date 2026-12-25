@@ -1,166 +1,269 @@
-import React, { useState } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
+﻿import React, { useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { colors, radii } from '@apex/shared';
-import { ApexBrandHeader } from '@/components/ui/ApexLogo';
-import { ApexHeader, PrimaryButton, SOFT_SHADOW, useResponsive } from '@/components/ui';
-import { useMobileStore } from '@/services/MobileStoreContext';
-import { AuthService } from '@/services/api';
+import { Ionicons } from '@expo/vector-icons';
+import { BRAND_INFO, colors, radii } from '@apex/shared';
+import {
+  ApexHeader,
+  ApexLotusMark,
+  HeritageScreen,
+  PrimaryButton,
+  SERIF_FONT,
+  SOFT_SHADOW,
+  SecondaryButton,
+} from '@/components/ui';
+import { useLoginMutation } from '@/hooks/queries';
+import { mapApiRoleToUserRole, useMobileStore } from '@/services/MobileStoreContext';
+import { isAppApiError } from '@/services/http/apiError';
 import { safeBack } from '@/utils/navigation';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { returnUrl } = useLocalSearchParams<{ returnUrl?: string }>();
-  const { signInWithAccount } = useMobileStore();
-  const { screenPadding, maxContentWidth } = useResponsive();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [name, setName] = useState('Nguyễn Mạnh');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const params = useLocalSearchParams<{
+    registered?: string;
+    email?: string;
+    accountType?: string;
+    returnUrl?: string;
+  }>();
+  const { completeAuthSession } = useMobileStore();
+  const loginMutation = useLoginMutation();
 
-  const handleSubmit = async () => {
-    if (submitting) return;
-    setSubmitting(true);
-    setErrorMessage('');
+  const [email, setEmail] = useState(
+    typeof params.email === 'string' ? params.email : ''
+  );
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const registeredNotice =
+    params.registered === '1'
+      ? params.accountType === 'artisan'
+        ? 'Đăng ký & gửi hồ sơ xác thực Nghệ nhân thành công! Vui lòng đăng nhập để sử dụng quyền Thành viên trong lúc chờ duyệt.'
+        : 'Đăng ký tài khoản thành công! Vui lòng đăng nhập để tiếp tục.'
+      : null;
+
+  const handleLogin = async () => {
+    const trimmedEmail = email.trim();
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Vui lòng nhập địa chỉ email hợp lệ.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Mật khẩu cần tối thiểu 8 ký tự.');
+      return;
+    }
+
+    setError(null);
     try {
-      const response =
-        mode === 'login'
-          ? await AuthService.login({ email, password })
-          : await AuthService.register({
-              fullName: name,
-              email,
-              password,
-              role: 'MEMBER',
-            });
-      signInWithAccount(
-        response.user.fullName ?? response.user.name ?? name,
-        response.user.email
-      );
-      const destination =
+      const response = await loginMutation.mutateAsync({
+        email: trimmedEmail,
+        password,
+      });
+      const mappedRole = mapApiRoleToUserRole(response.user.role);
+      completeAuthSession({
+        name: response.user.fullName ?? response.user.name,
+        email: response.user.email,
+        role: mappedRole,
+      });
+      const returnUrl = params.returnUrl;
+      const safeReturnUrl =
         typeof returnUrl === 'string' &&
         returnUrl.startsWith('/') &&
         !returnUrl.startsWith('//') &&
         !returnUrl.startsWith('/\\')
-          ? returnUrl
+          ? (returnUrl as Href)
           : '/(tabs)';
-      router.replace(destination as Href);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Không thể đăng nhập. Vui lòng thử lại.'
-      );
-    } finally {
-      setSubmitting(false);
+      router.replace(mappedRole === 'admin' ? '/admin' : safeReturnUrl);
+    } catch (err) {
+      const message = isAppApiError(err)
+        ? err.message
+        : 'Đăng nhập không thành công. Vui lòng thử lại.';
+      setError(message);
     }
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View
-        style={[
-          styles.container,
-          {
-            paddingHorizontal: screenPadding,
-            maxWidth: maxContentWidth,
-            width: '100%',
-            alignSelf: 'center',
-          },
-        ]}
+    <HeritageScreen showTopClouds showBottomWave>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboardWrap}
       >
-        <ApexHeader title="" onBack={() => safeBack(router)} />
+        <ApexHeader title="Đăng nhập" onBack={() => safeBack(router, '/')} />
 
-        <ApexBrandHeader />
+        {/* Brand Logo & Welcome Header */}
+        <View style={styles.brandHeader}>
+          <ApexLotusMark size={54} />
+          <Text style={styles.brandName}>{BRAND_INFO.name.toUpperCase()}</Text>
+          <Text style={styles.welcomeTitle}>Chào mừng trở lại</Text>
+          <Text style={styles.welcomeSubtitle}>
+            Đăng nhập để lưu làng nghề, chia sẻ trải nghiệm và lập lịch trình AI.
+          </Text>
+        </View>
 
+        {/* Login Form Card */}
         <View style={[styles.card, SOFT_SHADOW]}>
-          <View style={styles.tabs}>
-            <Pressable
-              onPress={() => setMode('login')}
-              style={[styles.tab, mode === 'login' && styles.tabActive]}
-            >
-              <Text style={[styles.tabText, mode === 'login' && styles.tabTextActive]}>
-                Đăng nhập
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setMode('register')}
-              style={[styles.tab, mode === 'register' && styles.tabActive]}
-            >
-              <Text style={[styles.tabText, mode === 'register' && styles.tabTextActive]}>
-                Đăng ký
-              </Text>
-            </Pressable>
-          </View>
-
-          {mode === 'register' && (
-            <View style={styles.field}>
-              <Text style={styles.label}>Họ và tên</Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Nhập họ tên của bạn"
-                style={styles.input}
+          {registeredNotice && (
+            <View style={styles.successBanner}>
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={18}
+                color={colors.brand.jadeGreen}
+                style={{ marginTop: 1 }}
               />
+              <Text style={styles.successText}>{registeredNotice}</Text>
             </View>
           )}
 
           <View style={styles.field}>
-            <Text style={styles.label}>Email hoặc Số điện thoại</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              placeholder="email@domain.vn"
-              style={styles.input}
-            />
+            <Text style={styles.label}>Email</Text>
+            <View style={styles.inputRow}>
+              <Ionicons name="mail-outline" size={18} color={colors.text.secondary} />
+              <TextInput
+                value={email}
+                onChangeText={(value) => {
+                  setEmail(value);
+                  if (error) setError(null);
+                }}
+                placeholder="minh.anh@apex-culture.vn"
+                placeholderTextColor={colors.text.secondary}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                textContentType="emailAddress"
+                style={styles.input}
+              />
+            </View>
           </View>
 
           <View style={styles.field}>
             <Text style={styles.label}>Mật khẩu</Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              placeholder="••••••••"
-              style={styles.input}
-            />
+            <View style={styles.inputRow}>
+              <Ionicons
+                name="lock-closed-outline"
+                size={18}
+                color={colors.text.secondary}
+              />
+              <TextInput
+                value={password}
+                onChangeText={(value) => {
+                  setPassword(value);
+                  if (error) setError(null);
+                }}
+                placeholder="••••••••••"
+                placeholderTextColor={colors.text.secondary}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                textContentType="password"
+                style={styles.input}
+              />
+              <Pressable
+                onPress={() => setShowPassword((prev) => !prev)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={20}
+                  color={colors.text.secondary}
+                />
+              </Pressable>
+            </View>
           </View>
 
-          {mode === 'login' && (
-            <Pressable
-              onPress={() => router.push('/(auth)/forgot-password')}
-              style={styles.forgotLink}
-            >
-              <Text style={styles.forgotText}>Quên mật khẩu? Nhận OTP qua email</Text>
-            </Pressable>
+          <Pressable
+            onPress={() => router.push('/(auth)/forgot-password')}
+            style={styles.forgotLink}
+            hitSlop={6}
+          >
+            <Text style={styles.forgotText}>Quên mật khẩu?</Text>
+          </Pressable>
+
+          {error && (
+            <View style={styles.errorBanner}>
+              <Ionicons
+                name="alert-circle-outline"
+                size={16}
+                color={colors.semantic.error}
+              />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
           )}
 
-          {errorMessage ? (
-            <Text accessibilityRole="alert" style={styles.errorMessage}>
-              {errorMessage}
-            </Text>
-          ) : null}
-
           <PrimaryButton
-            label={mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
-            onPress={handleSubmit}
-            disabled={submitting}
-            loading={submitting}
-            style={{ marginTop: 12 }}
+            label="Đăng nhập"
+            onPress={() => void handleLogin()}
+            loading={loginMutation.isPending}
+            style={styles.submitBtn}
           />
         </View>
-      </View>
-    </SafeAreaView>
+
+        {/* Footer Links */}
+        <View style={styles.footer}>
+          <Pressable
+            onPress={() => router.push('/(auth)/register')}
+            style={styles.registerLink}
+            hitSlop={6}
+          >
+            <Text style={styles.registerPrompt}>
+              Chưa có tài khoản? <Text style={styles.registerBold}>Đăng ký ngay</Text>
+            </Text>
+          </Pressable>
+
+          <SecondaryButton
+            label="Tiếp tục xem với tư cách Khách"
+            onPress={() => router.replace('/(tabs)')}
+            style={styles.guestBtn}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </HeritageScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.surface.cream },
-  container: {
+  keyboardWrap: {
     flex: 1,
-    paddingVertical: 14,
-    gap: 18,
+  },
+  brandHeader: {
+    alignItems: 'center',
+    marginTop: 4,
+    marginBottom: 20,
+  },
+  brandName: {
+    fontSize: 24,
+    fontWeight: '700',
+    fontFamily: SERIF_FONT,
+    color: colors.brand.deepGreen,
+    letterSpacing: 1.4,
+    marginTop: 4,
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    lineHeight: 32,
+    fontWeight: '700',
+    fontFamily: SERIF_FONT,
+    color: colors.brand.deepGreen,
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  welcomeSubtitle: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    marginTop: 6,
+    paddingHorizontal: 14,
   },
   card: {
     backgroundColor: colors.surface.white,
@@ -168,31 +271,97 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.subtle,
     padding: 20,
-    gap: 12,
+    gap: 14,
   },
-  tabs: {
+  field: {
+    gap: 6,
+  },
+  label: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+  },
+  inputRow: {
     flexDirection: 'row',
-    backgroundColor: colors.surface.cream,
-    borderRadius: radii.pill,
-    padding: 4,
-  },
-  tab: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: radii.pill },
-  tabActive: { backgroundColor: colors.brand.jadeGreen },
-  tabText: { fontSize: 13.5, fontWeight: '600', color: colors.brand.deepGreen },
-  tabTextActive: { color: colors.text.onPrimary },
-  field: { gap: 5 },
-  label: { fontSize: 12.5, fontWeight: '600', color: colors.brand.deepGreen },
-  input: {
+    alignItems: 'center',
+    gap: 10,
+    height: 48,
     backgroundColor: colors.surface.cream,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     borderRadius: radii.md,
     paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: colors.text.primary,
   },
-  forgotLink: { alignSelf: 'flex-end' },
-  forgotText: { fontSize: 12.5, fontWeight: '600', color: colors.brand.jadeGreen },
-  errorMessage: { color: colors.semantic.error, fontSize: 13, lineHeight: 18 },
+  input: {
+    flex: 1,
+    fontSize: 14.5,
+    color: colors.text.primary,
+    paddingVertical: 0,
+  },
+  forgotLink: {
+    alignSelf: 'flex-end',
+    marginTop: -2,
+  },
+  forgotText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.brand.jadeGreen,
+  },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: colors.surface.jadeTint,
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  successText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.brand.deepGreen,
+    lineHeight: 18,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.semantic.errorBg,
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.semantic.error,
+    lineHeight: 18,
+  },
+  submitBtn: {
+    width: '100%',
+    minHeight: 48,
+    marginTop: 4,
+  },
+  footer: {
+    alignItems: 'center',
+    marginTop: 20,
+    gap: 14,
+  },
+  registerLink: {
+    paddingVertical: 4,
+  },
+  registerPrompt: {
+    fontSize: 14,
+    color: colors.text.secondary,
+  },
+  registerBold: {
+    color: colors.brand.jadeGreen,
+    fontWeight: '700',
+  },
+  guestBtn: {
+    width: '100%',
+    minHeight: 46,
+    borderColor: colors.brand.gold,
+  },
 });

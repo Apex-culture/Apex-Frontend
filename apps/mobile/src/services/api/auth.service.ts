@@ -7,14 +7,25 @@ import {
   setAuthTokens,
 } from '../tokenStorage';
 
+export const AuthArtisanProfileSchema = z.object({
+  id: z.string(),
+  craftName: z.string(),
+  craftVillageId: z.string().nullable().optional(),
+  craftTypeId: z.string().nullable().optional(),
+  businessLicenseUrl: z.string().nullable().optional(),
+  verificationStatus: z.string(),
+});
+
 export const AuthUserSchema = z.object({
   id: z.string(),
   email: z.string().email(),
   fullName: z.string().optional(),
   name: z.string().optional(),
+  phoneNumber: z.string().nullable().optional(),
   role: z.string(),
   avatarUrl: z.string().nullable().optional(),
   bio: z.string().nullable().optional(),
+  artisanProfile: AuthArtisanProfileSchema.nullable().optional(),
 });
 
 export type AuthUserDto = z.infer<typeof AuthUserSchema>;
@@ -34,11 +45,19 @@ export interface LoginPayload {
 }
 
 export interface RegisterPayload {
-  fullName?: string;
-  name?: string;
+  fullName: string;
   email: string;
   password: string;
-  role?: string;
+  accountType?: 'MEMBER' | 'ARTISAN';
+  phoneNumber?: string;
+  craftVillageType?: string;
+  craftVillageId?: string;
+  craftVillageSlug?: string;
+  craftTypeId?: string;
+  artisanTitle?: string;
+  workshopAddress?: string;
+  businessLicenseNumber?: string;
+  businessLicenseUrl?: string;
 }
 
 export const AuthService = {
@@ -64,7 +83,7 @@ export const AuthService = {
   },
 
   async register(payload: RegisterPayload): Promise<AuthTokensPayload> {
-    const data = await requestData<AuthTokensPayload>({
+    return requestData<AuthTokensPayload>({
       url: '/auth/register',
       method: 'POST',
       data: payload,
@@ -72,16 +91,6 @@ export const AuthService = {
       skipRefresh: true,
       responseSchema: AuthTokensPayloadSchema,
     });
-
-    const accessToken = data.accessToken ?? data.token;
-    if (accessToken) {
-      await setAuthTokens({
-        accessToken,
-        refreshToken: data.refreshToken ?? '',
-      });
-    }
-
-    return data;
   },
 
   async refresh(refreshToken: string): Promise<AuthTokensPayload> {
@@ -106,13 +115,16 @@ export const AuthService = {
   },
 
   async logout(): Promise<{ revoked: boolean }> {
-    const refreshToken = await getRefreshToken();
+    const [accessToken, refreshToken] = await Promise.all([
+      getAccessToken(),
+      getRefreshToken(),
+    ]);
     try {
-      if (refreshToken) {
+      if (accessToken) {
         return await requestData<{ revoked: boolean }>({
           url: '/auth/logout',
           method: 'POST',
-          data: { refreshToken },
+          data: refreshToken ? { refreshToken } : {},
           requiresAuth: true,
           skipRefresh: true,
         });
