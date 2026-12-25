@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii } from '@apex/shared';
@@ -18,6 +18,7 @@ const WEB_ADMIN_URL =
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const {
     isAuthenticated,
     activeRole,
@@ -52,35 +53,96 @@ export default function AdminDashboardScreen() {
 
   return (
     <HeritageScreen showTopClouds showBottomWave>
-      {/* Top Bar with Username & Log Out */}
+      {/* Top Bar with Avatar + Username Dropdown */}
       <View style={styles.topBar}>
         <ApexBrandHeader compact />
-        <View style={styles.topActions}>
-          <View style={styles.userPill}>
-            <Ionicons
-              name="shield-checkmark"
-              size={14}
-              color={colors.brand.jadeGreen}
-            />
-            <Text style={styles.userPillText} numberOfLines={1}>
-              {user.name}
+        <Pressable
+          onPress={() => setUserMenuOpen((prev) => !prev)}
+          style={[
+            styles.userMenuTrigger,
+            SOFT_SHADOW,
+            userMenuOpen && styles.userMenuTriggerActive,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`Mở menu tài khoản ${user.name}`}
+        >
+          <View style={styles.userAvatarMini}>
+            <Text style={styles.userAvatarMiniText}>
+              {(user.avatar_initials || user.name.slice(0, 1) || 'A')
+                .slice(0, 2)
+                .toUpperCase()}
             </Text>
           </View>
-          <Pressable
-            onPress={() => void handleLogout()}
-            style={styles.logoutBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Đăng xuất"
-          >
-            <Ionicons
-              name="log-out-outline"
-              size={15}
-              color={colors.semantic.error}
-            />
-            <Text style={styles.logoutText}>Đăng xuất</Text>
-          </Pressable>
-        </View>
+          <Text style={styles.userPillText} numberOfLines={1}>
+            {user.name}
+          </Text>
+          <Ionicons
+            name={userMenuOpen ? 'chevron-up' : 'chevron-down'}
+            size={14}
+            color={colors.text.secondary}
+          />
+        </Pressable>
       </View>
+
+      <Modal
+        visible={userMenuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setUserMenuOpen(false)}
+      >
+        <Pressable
+          style={styles.menuBackdrop}
+          onPress={() => setUserMenuOpen(false)}
+        >
+          <View style={styles.menuContainer}>
+            <Pressable
+              onPress={(e) => e.stopPropagation()}
+              style={[styles.dropdownCard, SOFT_SHADOW]}
+            >
+              <View style={styles.dropdownHeader}>
+                <Text style={styles.dropdownName} numberOfLines={1}>
+                  {user.name}
+                </Text>
+                <Text style={styles.dropdownEmail} numberOfLines={1}>
+                  {user.email}
+                </Text>
+              </View>
+              <View style={styles.dropdownDivider} />
+              <Pressable
+                onPress={() => {
+                  setUserMenuOpen(false);
+                  router.replace('/(tabs)');
+                }}
+                style={styles.dropdownItem}
+              >
+                <Ionicons
+                  name="home-outline"
+                  size={17}
+                  color={colors.brand.jadeGreen}
+                />
+                <Text style={styles.dropdownItemText}>Trang chủ</Text>
+              </Pressable>
+              <View style={styles.dropdownDivider} />
+              <Pressable
+                onPress={() => {
+                  setUserMenuOpen(false);
+                  void handleLogout();
+                }}
+                style={styles.dropdownItem}
+                accessibilityRole="button"
+                accessibilityLabel="Đăng xuất"
+              >
+                <Ionicons
+                  name="log-out-outline"
+                  size={17}
+                  color={colors.semantic.error}
+                />
+                <Text style={styles.logoutText}>Đăng xuất</Text>
+              </Pressable>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
 
       {/* Dashboard Hero Card */}
       <View style={[styles.heroCard, SOFT_SHADOW]}>
@@ -145,43 +207,92 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 14,
   },
-  topActions: {
+  userMenuTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flexShrink: 1,
-  },
-  userPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    maxWidth: 130,
+    gap: 6,
+    maxWidth: 160,
+    height: 40,
     backgroundColor: colors.surface.white,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     borderRadius: radii.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 10,
+  },
+  userMenuTriggerActive: {
+    borderColor: colors.brand.gold,
+  },
+  userAvatarMini: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.brand.jadeGreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userAvatarMiniText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.surface.white,
   },
   userPillText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
     color: colors.brand.deepGreen,
     flexShrink: 1,
   },
-  logoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.semantic.errorBg,
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(24, 63, 50, 0.14)',
+  },
+  menuContainer: {
+    width: '100%',
+    alignItems: 'flex-end',
+    paddingHorizontal: 16,
+    paddingTop: 64,
+  },
+  dropdownCard: {
+    width: 220,
+    backgroundColor: colors.surface.white,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.semantic.error,
-    borderRadius: radii.pill,
-    paddingHorizontal: 10,
+    borderColor: colors.brand.gold,
+    paddingVertical: 8,
+  },
+  dropdownHeader: {
+    paddingHorizontal: 14,
     paddingVertical: 6,
   },
+  dropdownName: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  dropdownEmail: {
+    fontSize: 11.5,
+    color: colors.text.secondary,
+    marginTop: 1,
+  },
+  dropdownDivider: {
+    height: 1,
+    backgroundColor: colors.border.subtle,
+    marginVertical: 4,
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  dropdownItemText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+  },
   logoutText: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '700',
     color: colors.semantic.error,
   },
