@@ -10,4 +10,5 @@ export * from './HeritageLayout';
 export * from './Inputs';
 export * from './PostActionBar';
 export * from './TactilePressable';
+export * from './useFloatingTabBarSpacing';
 export * from './useResponsive';

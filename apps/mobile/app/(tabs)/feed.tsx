@@ -9,8 +9,8 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radii } from '@apex/shared';
+import { useFloatingTabBarSpacing } from '@/components/ui/useFloatingTabBarSpacing';
 import {
   HeritageMobileCanvas,
   SERIF_FONT,
@@ -21,21 +21,26 @@ import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function FeedTabScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const { bottomOffset, contentPaddingBottom } = useFloatingTabBarSpacing();
   const { requireAuth } = useMobileStore();
-  const fabBottom = Math.max(insets.bottom, 12) + 74;
+  const fabBottom = bottomOffset + 74;
 
   const handleCreatePost = () => {
     requireAuth(
       'Đăng nhập để chia sẻ câu chuyện, hình ảnh và kinh nghiệm tham quan làng nghề cùng cộng đồng Apex.',
-      () => router.push('/contribute/new'),
+      () => router.push('/contribute/new')
     );
   };
 
   return (
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: Math.max(152, contentPaddingBottom) },
+          ]}
+        >
           <View style={styles.titleBlock}>
             <Text style={styles.pageTitle}>Bảng tin cộng đồng</Text>
             <Text style={styles.pageSub}>

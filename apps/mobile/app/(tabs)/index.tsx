@@ -27,6 +27,7 @@ import {
   StateContainer,
   TactilePressable,
 } from '@/components/ui/Primitives';
+import { useFloatingTabBarSpacing } from '@/components/ui/useFloatingTabBarSpacing';
 import { CommunityPostCard } from '@/components/ui/CommunityPostCard';
 import { usePostsQuery } from '@/hooks/queries/useApiQueries';
 import { useMobileStore } from '@/services/MobileStoreContext';
@@ -58,6 +59,7 @@ export default function HomeScreen() {
   const [query, setQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
   const { isSmallPhone, isTablet, gridColumns, screenPadding, maxContentWidth } =
     useResponsive();
   const heroHeight = isTablet ? 210 : isSmallPhone ? 150 : 168;
@@ -90,6 +92,7 @@ export default function HomeScreen() {
             styles.scroll,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',

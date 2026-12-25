@@ -19,6 +19,7 @@ import {
   SOFT_SHADOW,
   SecondaryButton,
   TactilePressable,
+  useFloatingTabBarSpacing,
   useResponsive,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
@@ -38,6 +39,7 @@ export default function ProfileScreen() {
     setUiState,
   } = useMobileStore();
   const { screenPadding, maxContentWidth } = useResponsive();
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
   const [logoutError, setLogoutError] = useState('');
 
   const handleLogout = async () => {
@@ -60,6 +62,7 @@ export default function ProfileScreen() {
             styles.scroll,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
