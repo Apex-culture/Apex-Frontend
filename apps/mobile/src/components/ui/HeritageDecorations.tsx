@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { colors } from '@apex/shared';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 const TOP_CLOUDS_IMG = require('../../../assets/heritage/ai-top-clouds.jpg');
 const BOTTOM_WAVE_IMG = require('../../../assets/heritage/ai-bottom-wave.jpg');
@@ -203,12 +204,27 @@ export function HeritageMobileCanvas({
   showBottomWaves?: boolean;
   style?: ViewStyle;
 }) {
+  const theme = useAppTheme();
   return (
-    <View style={styles.outerBackdrop}>
-      <View style={[styles.phoneCanvas, style]}>
-        {showTopClouds && <TopCloudsOverlay />}
+    <View
+      style={[
+        styles.outerBackdrop,
+        {
+          backgroundColor:
+            Platform.OS === 'web' ? theme.webBackdrop : theme.surface,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.phoneCanvas,
+          { backgroundColor: theme.surface },
+          style,
+        ]}
+      >
+        {showTopClouds && !theme.isDark && <TopCloudsOverlay />}
         {children}
-        {showBottomWaves && <BottomHeritageWaves />}
+        {showBottomWaves && !theme.isDark && <BottomHeritageWaves />}
       </View>
     </View>
   );

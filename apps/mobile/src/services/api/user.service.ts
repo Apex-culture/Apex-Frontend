@@ -25,7 +25,109 @@ export interface ExplorerHistoryData {
   villages?: Village[];
 }
 
+export interface PersonalProfileData {
+  id: string;
+  email: string;
+  phoneNumber?: string | null;
+  fullName: string;
+  role: 'MEMBER' | 'ARTISAN' | 'ADMIN';
+  avatarUrl: string | null;
+  bio: string | null;
+  isActive: boolean;
+  isVerifiedArtisan: boolean;
+  craftTypeName?: string | null;
+  craftName: string | null;
+  artisanLabel?: string | null;
+  createdAt: string;
+}
+
+export interface UpdatePersonalProfilePayload {
+  fullName?: string;
+  email?: string;
+  phoneNumber?: string | null;
+  avatarUrl?: string | null;
+  bio?: string | null;
+  currentPassword?: string;
+  newPassword?: string;
+}
+
+export interface MyPostSummary {
+  id: string;
+  title: string;
+  content: string;
+  status: 'PUBLISHED' | 'PRIVATE';
+  isVerified: boolean;
+  isEdited: boolean;
+  likesCount: number;
+  commentsCount: number;
+  sharesCount: number;
+  rejectionOrHideReason: string | null;
+  createdAt: string;
+  village: {
+    id: string;
+    name: string;
+    slug: string;
+    province: string;
+    region: string;
+  } | null;
+}
+
+export interface MySavedSummary {
+  villages: Array<{
+    savedId: string;
+    id: string;
+    name: string;
+    slug: string;
+    province: string;
+    region: string;
+    thumbnailUrl: string | null;
+    isVerified: boolean;
+  }>;
+  posts: Array<{
+    bookmarkId: string;
+    id: string;
+    title: string;
+    likesCount: number;
+    commentsCount: number;
+  }>;
+}
+
 export const UserService = {
+  getMyProfile(): Promise<PersonalProfileData> {
+    return requestData<PersonalProfileData>({
+      url: '/users/me',
+      method: 'GET',
+      requiresAuth: true,
+    });
+  },
+
+  updateMyProfile(
+    payload: UpdatePersonalProfilePayload
+  ): Promise<PersonalProfileData> {
+    return requestData<PersonalProfileData>({
+      url: '/users/me',
+      method: 'PATCH',
+      data: payload,
+      requiresAuth: true,
+    });
+  },
+
+  getMyPosts(): Promise<MyPostSummary[]> {
+    return requestData<MyPostSummary[]>({
+      url: '/users/me/posts',
+      method: 'GET',
+      requiresAuth: true,
+    });
+  },
+
+  getMySaved(): Promise<MySavedSummary> {
+    return requestData<MySavedSummary>({
+      url: '/users/me/saved',
+      method: 'GET',
+      requiresAuth: true,
+    });
+  },
+
   getSaved(): Promise<ExplorerSavedData> {
     return requestData<ExplorerSavedData>({
       url: '/explorer/saved',

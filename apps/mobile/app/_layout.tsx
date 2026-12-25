@@ -4,10 +4,36 @@ import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { colors } from '@apex/shared';
 import { MobileStoreProvider } from '@/services/MobileStoreContext';
 import { QueryProvider } from '@/services/query/QueryProvider';
 import { AuthRequiredModal } from '@/components/ui/AuthRequiredModal';
+import { useAppTheme } from '@/theme/useAppTheme';
+
+function RootNavigator() {
+  const theme = useAppTheme();
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.body.style.backgroundColor = theme.webBackdrop;
+    const root = document.getElementById('root');
+    if (root) {
+      root.style.backgroundColor = theme.webBackdrop;
+    }
+  }, [theme.webBackdrop]);
+
+  return (
+    <>
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.surface },
+        }}
+      />
+      <AuthRequiredModal />
+    </>
+  );
+}
 
 export default function RootLayout() {
   useEffect(() => {
@@ -27,7 +53,7 @@ export default function RootLayout() {
       style.id = styleId;
       style.textContent = `
         html, body, #root {
-          background-color: #EDE6D3 !important;
+          background-color: #EDE6D3;
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
           -webkit-font-smoothing: antialiased;
         }
@@ -40,14 +66,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryProvider>
         <MobileStoreProvider>
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.surface.cream },
-            }}
-          />
-          <AuthRequiredModal />
+          <RootNavigator />
         </MobileStoreProvider>
       </QueryProvider>
     </SafeAreaProvider>

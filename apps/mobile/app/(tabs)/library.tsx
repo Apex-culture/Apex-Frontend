@@ -22,6 +22,7 @@ import {
   useResponsive,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 const TABS: Array<'Tất cả' | LibraryMediaType | 'Thuật ngữ'> = [
   'Tất cả',
@@ -41,6 +42,7 @@ export default function LibraryScreen() {
     uiState,
     setUiState,
   } = useMobileStore();
+  const theme = useAppTheme();
   const [activeTab, setActiveTab] = useState<
     'Tất cả' | LibraryMediaType | 'Thuật ngữ'
   >('Tất cả');
@@ -65,8 +67,10 @@ export default function LibraryScreen() {
           ]}
           showsVerticalScrollIndicator={false}
         >
-        <Text style={styles.title}>Thư viện & Kho Video</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
+          Thư viện & Kho Video
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Tư liệu văn hóa số chuẩn trích dẫn & video quy trình chế tác có phụ đề
         </Text>
 
@@ -89,13 +93,28 @@ export default function LibraryScreen() {
           {activeTab === 'Thuật ngữ' ? (
             <View style={{ gap: 10 }}>
               {glossary.map((g) => (
-                <View key={g.id} style={styles.termCard}>
+                <View
+                  key={g.id}
+                  style={[
+                    styles.termCard,
+                    {
+                      backgroundColor: theme.surfaceCard,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
                   <View style={styles.termHeader}>
-                    <Text style={styles.termTitle}>{g.term}</Text>
+                    <Text style={[styles.termTitle, { color: theme.textPrimary }]}>
+                      {g.term}
+                    </Text>
                     <Text style={styles.termCat}>{g.category}</Text>
                   </View>
-                  <Text style={styles.termDef}>{g.definition}</Text>
-                  <Text style={styles.termCtx}>Ví dụ: {g.example_context}</Text>
+                  <Text style={[styles.termDef, { color: theme.textPrimary }]}>
+                    {g.definition}
+                  </Text>
+                  <Text style={[styles.termCtx, { color: theme.textSecondary }]}>
+                    Ví dụ: {g.example_context}
+                  </Text>
                 </View>
               ))}
             </View>
