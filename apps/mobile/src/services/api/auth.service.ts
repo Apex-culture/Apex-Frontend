@@ -115,13 +115,16 @@ export const AuthService = {
   },
 
   async logout(): Promise<{ revoked: boolean }> {
-    const refreshToken = await getRefreshToken();
+    const [accessToken, refreshToken] = await Promise.all([
+      getAccessToken(),
+      getRefreshToken(),
+    ]);
     try {
-      if (refreshToken) {
+      if (accessToken) {
         return await requestData<{ revoked: boolean }>({
           url: '/auth/logout',
           method: 'POST',
-          data: { refreshToken },
+          data: refreshToken ? { refreshToken } : {},
           requiresAuth: true,
           skipRefresh: true,
         });
