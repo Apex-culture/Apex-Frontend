@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   colors,
   matchesVietnameseQuery,
@@ -105,7 +106,7 @@ export default function HomeScreen() {
     screenPadding,
     maxContentWidth,
   } = useResponsive();
-  const heroHeight = isTablet ? 236 : isSmallPhone ? 188 : 208;
+  const heroHeight = isTablet ? 252 : isSmallPhone ? 204 : 224;
   const activeSlide = HERO_SLIDES[heroIndex] ?? HERO_SLIDES[0];
 
   const filteredVillages = villages.filter((v) => {
@@ -145,52 +146,44 @@ export default function HomeScreen() {
           <View style={styles.header}>
             <ApexBrandHeader compact />
             <View style={styles.headerRight}>
+              <NotificationBellButton
+                count={3}
+                bare
+                onPress={() => router.push('/spotlight')}
+              />
               {isAuthenticated ? (
-                <Pressable
+                <TactilePressable
                   onPress={() => setUserMenuOpen((prev) => !prev)}
+                  scaleTo={0.92}
                   style={[
-                    styles.userMenuTrigger,
+                    styles.avatarCircleBtn,
                     SOFT_SHADOW,
-                    userMenuOpen && styles.userMenuTriggerActive,
+                    userMenuOpen && styles.avatarCircleBtnActive,
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Mở menu tài khoản ${user.name}`}
                 >
-                  <View style={styles.userAvatarMini}>
-                    <Text style={styles.userAvatarMiniText}>
-                      {(user.avatar_initials || user.name.slice(0, 1) || 'U')
-                        .slice(0, 2)
-                        .toUpperCase()}
-                    </Text>
-                  </View>
-                  <Text style={styles.userMenuName} numberOfLines={1}>
-                    {user.name}
+                  <Text style={styles.avatarCircleInitials}>
+                    {(user.avatar_initials || user.name.slice(0, 1) || 'U')
+                      .slice(0, 2)
+                      .toUpperCase()}
                   </Text>
-                  <Ionicons
-                    name={userMenuOpen ? 'chevron-up' : 'chevron-down'}
-                    size={14}
-                    color={colors.text.secondary}
-                  />
-                </Pressable>
+                </TactilePressable>
               ) : (
-                <Pressable
+                <TactilePressable
                   onPress={() => router.push('/(auth)/login')}
-                  style={[styles.loginChip, SOFT_SHADOW]}
+                  scaleTo={0.92}
+                  style={[styles.avatarCircleBtn, SOFT_SHADOW]}
                   accessibilityRole="button"
-                  accessibilityLabel="Đăng nhập"
+                  accessibilityLabel="Đăng nhập tài khoản"
                 >
                   <Ionicons
-                    name="log-in-outline"
-                    size={15}
-                    color={colors.surface.white}
+                    name="person"
+                    size={21}
+                    color={colors.brand.deepGreen}
                   />
-                  <Text style={styles.loginChipText}>Đăng nhập</Text>
-                </Pressable>
+                </TactilePressable>
               )}
-              <NotificationBellButton
-                count={2}
-                onPress={() => router.push('/spotlight')}
-              />
             </View>
           </View>
 
@@ -307,20 +300,39 @@ export default function HomeScreen() {
             value={query}
             onChangeText={setQuery}
             placeholder="Tìm làng nghề, nghệ nhân..."
+            showMic
+            style={styles.searchBarBright}
           />
 
           <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
-            {/* Hero Banner matching reference layout */}
+            {/* Hero Banner matching reference layout & bright left-fade scrim */}
             <TactilePressable
               onPress={() => router.push(activeSlide.route)}
               scaleTo={0.985}
               style={[styles.heroCard, { height: heroHeight }]}
             >
               <Image source={{ uri: activeSlide.image }} style={styles.heroBg} />
+              <Svg
+                style={StyleSheet.absoluteFill}
+                width="100%"
+                height="100%"
+                preserveAspectRatio="none"
+                pointerEvents="none"
+              >
+                <Defs>
+                  <LinearGradient id="heroScrim" x1="0" y1="0.5" x2="1" y2="0.5">
+                    <Stop offset="0%" stopColor="#102920" stopOpacity="0.62" />
+                    <Stop offset="42%" stopColor="#102920" stopOpacity="0.32" />
+                    <Stop offset="72%" stopColor="#102920" stopOpacity="0" />
+                    <Stop offset="100%" stopColor="#102920" stopOpacity="0" />
+                  </LinearGradient>
+                </Defs>
+                <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroScrim)" />
+              </Svg>
               <View style={styles.heroOverlay}>
                 <View style={styles.heroContent}>
                   <View style={styles.heroBadge}>
-                    <Ionicons name="star" size={11} color={colors.brand.gold} />
+                    <Ionicons name="star" size={12} color="#F7D154" />
                     <Text style={styles.heroBadgeText}>{activeSlide.badge}</Text>
                   </View>
                   <Text style={styles.heroTitle}>{activeSlide.title}</Text>
@@ -333,7 +345,7 @@ export default function HomeScreen() {
                     <Text style={styles.heroCtaText}>{activeSlide.cta}</Text>
                     <Ionicons
                       name="arrow-forward"
-                      size={14}
+                      size={15}
                       color={colors.brand.deepGreen}
                     />
                   </TactilePressable>
@@ -437,7 +449,7 @@ export default function HomeScreen() {
                         stripPrefix
                         isSaved={user.saved_village_ids.includes(village.id)}
                         onToggleSave={() => toggleSaveVillage(village.id)}
-                        imageHeight={isTablet ? 132 : 108}
+                        imageHeight={isTablet ? 140 : 118}
                         onPress={() => router.push(`/villages/${village.slug}`)}
                         style={{ flex: 1 }}
                       />
@@ -530,30 +542,32 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, zIndex: 2 },
   scroll: {
-    paddingHorizontal: 18,
-    paddingBottom: 108,
+    paddingHorizontal: 16,
+    paddingBottom: 112,
     paddingTop: 10,
-    gap: 16,
+    gap: 18,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  searchBarBright: {
+    height: 48,
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(230, 222, 197, 0.55)',
+  },
   heroCard: {
-    height: 208,
+    height: 224,
     borderRadius: 24,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(214, 184, 90, 0.35)',
     ...SOFT_SHADOW,
   },
   heroBg: { width: '100%', height: '100%', position: 'absolute' },
   heroOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(20, 52, 41, 0.46)',
     paddingHorizontal: 18,
-    paddingTop: 16,
+    paddingTop: 18,
     paddingBottom: 12,
     justifyContent: 'space-between',
   },
@@ -563,47 +577,45 @@ const styles = StyleSheet.create({
   heroBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(23, 99, 75, 0.88)',
-    borderWidth: 1,
-    borderColor: 'rgba(214, 184, 90, 0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    backgroundColor: '#4A8938',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: radii.pill,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   heroBadgeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.7,
-    color: colors.surface.white,
+    letterSpacing: 0.6,
+    color: '#FFFFFF',
   },
   heroTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: colors.surface.white,
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFFFFF',
     fontFamily: SERIF_FONT,
-    lineHeight: 31,
+    lineHeight: 35,
   },
   heroSubtitle: {
-    fontSize: 12.5,
-    color: 'rgba(255, 253, 245, 0.90)',
-    lineHeight: 17,
-    marginTop: 4,
+    fontSize: 13.5,
+    color: 'rgba(255, 255, 255, 0.94)',
+    lineHeight: 19,
+    marginTop: 6,
   },
   heroCtaBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.brand.goldSoft,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
+    backgroundColor: '#FEF3CF',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
     borderRadius: radii.pill,
-    marginTop: 10,
+    marginTop: 12,
   },
   heroCtaText: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -614,14 +626,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 253, 245, 0.48)',
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.52)',
   },
   heroDotActive: {
-    width: 16,
-    backgroundColor: colors.surface.white,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -632,60 +646,57 @@ const styles = StyleSheet.create({
   sectionTitleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
   },
   sectionAccentBar: {
-    width: 4,
-    height: 18,
-    borderRadius: 2,
+    width: 4.5,
+    height: 22,
+    borderRadius: 3,
     backgroundColor: colors.brand.jadeGreen,
   },
   sectionTitle: {
-    fontSize: 17.5,
+    fontSize: 19.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  seeAll: { fontSize: 12.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  seeAll: { fontSize: 13.5, fontWeight: '600', color: colors.brand.jadeGreen },
   catScrollRow: {
-    gap: 10,
+    gap: 12,
     paddingVertical: 4,
     paddingHorizontal: 2,
   },
   catCard: {
-    width: 82,
-    borderRadius: 20,
-    backgroundColor: colors.surface.white,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    paddingTop: 8,
-    paddingBottom: 9,
+    width: 86,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    paddingTop: 10,
+    paddingBottom: 11,
     paddingHorizontal: 8,
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
   },
   catCardActive: {
-    backgroundColor: colors.surface.jadeTint,
-    borderColor: colors.brand.jadeGreen,
+    backgroundColor: '#DCF0DD',
   },
   catImgFrame: {
-    width: 58,
-    height: 58,
-    borderRadius: 15,
+    width: 66,
+    height: 66,
+    borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: colors.surface.cream,
+    backgroundColor: 'transparent',
   },
   catImg: {
     width: '100%',
     height: '100%',
   },
   catLabel: {
-    fontSize: 12.5,
-    fontWeight: '600',
+    fontSize: 13.5,
+    fontWeight: '700',
     color: colors.brand.deepGreen,
   },
   catLabelActive: {
-    color: colors.brand.jadeGreen,
+    color: colors.brand.deepGreen,
     fontWeight: '700',
   },
   grid: {
@@ -768,57 +779,27 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     flexShrink: 1,
   },
-  loginChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.brand.jadeGreen,
-    borderRadius: radii.pill,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-  },
-  loginChipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: colors.surface.white,
-  },
-  userMenuTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    maxWidth: 152,
-    height: 40,
-    backgroundColor: colors.surface.white,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    borderRadius: radii.pill,
-    paddingLeft: 6,
-    paddingRight: 10,
-  },
-  userMenuTriggerActive: {
-    borderColor: colors.brand.gold,
-  },
-  userAvatarMini: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.brand.jadeGreen,
+  avatarCircleBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#CFDDD8',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  userAvatarMiniText: {
-    fontSize: 11,
+  avatarCircleBtnActive: {
+    borderColor: colors.brand.jadeGreen,
+  },
+  avatarCircleInitials: {
+    fontSize: 15,
     fontWeight: '700',
-    color: colors.surface.white,
-  },
-  userMenuName: {
-    fontSize: 12.5,
-    fontWeight: '600',
     color: colors.brand.deepGreen,
-    flexShrink: 1,
   },
   menuBackdrop: {
     flex: 1,

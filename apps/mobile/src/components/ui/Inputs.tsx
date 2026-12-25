@@ -11,12 +11,16 @@ export function SearchBar({
   onChangeText,
   placeholder = 'Tìm làng nghề, nghệ nhân...',
   onClear,
+  showMic = false,
+  onMicPress,
   style,
 }: {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
   onClear?: () => void;
+  showMic?: boolean;
+  onMicPress?: () => void;
   style?: ViewStyle;
 }) {
   const [focused, setFocused] = useState(false);
@@ -32,8 +36,8 @@ export function SearchBar({
     >
       <ApexIcon
         name="search"
-        size={18}
-        color={focused ? colors.brand.jadeGreen : colors.text.secondary}
+        size={20}
+        color={focused ? colors.brand.jadeGreen : '#4B5751'}
       />
       <TextInput
         value={value}
@@ -41,10 +45,10 @@ export function SearchBar({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         placeholder={placeholder}
-        placeholderTextColor={colors.text.secondary}
+        placeholderTextColor="#7A847E"
         style={styles.searchInput}
       />
-      {value.length > 0 && (
+      {value.length > 0 ? (
         <TactilePressable
           onPress={() => {
             onChangeText('');
@@ -55,11 +59,22 @@ export function SearchBar({
         >
           <Ionicons
             name="close-circle"
-            size={18}
+            size={19}
             color={colors.text.secondary}
           />
         </TactilePressable>
-      )}
+      ) : showMic ? (
+        <TactilePressable
+          onPress={onMicPress}
+          disabled={!onMicPress}
+          hitSlop={8}
+          scaleTo={0.9}
+          accessibilityRole="button"
+          accessibilityLabel="Tìm kiếm bằng giọng nói"
+        >
+          <Ionicons name="mic-outline" size={20} color="#4B5751" />
+        </TactilePressable>
+      ) : null}
     </View>
   );
 }
@@ -185,10 +200,12 @@ export function GoldTagBadge({
 export function NotificationBellButton({
   count = 0,
   onPress,
+  bare = false,
   style,
 }: {
   count?: number;
   onPress: () => void;
+  bare?: boolean;
   style?: ViewStyle;
 }) {
   return (
@@ -197,11 +214,11 @@ export function NotificationBellButton({
       scaleTo={0.92}
       accessibilityRole="button"
       accessibilityLabel={`Thông báo${count > 0 ? `, ${count} chưa đọc` : ''}`}
-      style={[styles.bellBtn, SOFT_SHADOW, style]}
+      style={[bare ? styles.bellBtnBare : [styles.bellBtn, SOFT_SHADOW], style]}
     >
-      <ApexIcon name="bell" size={20} color={colors.brand.deepGreen} />
+      <ApexIcon name="bell" size={bare ? 24 : 20} color={colors.brand.deepGreen} />
       {count > 0 && (
-        <View style={styles.bellBadge}>
+        <View style={[styles.bellBadge, bare && styles.bellBadgeBare]}>
           <Text style={styles.bellBadgeText}>{count > 9 ? '9+' : count}</Text>
         </View>
       )}
@@ -213,13 +230,13 @@ const styles = StyleSheet.create({
   searchBox: {
     height: 48,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface.white,
-    borderWidth: 1.25,
-    borderColor: colors.border.subtle,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: 'rgba(230, 222, 197, 0.5)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    gap: 10,
+    paddingHorizontal: 16,
+    gap: 11,
   },
   searchBoxFocused: {
     borderColor: colors.brand.jadeGreen,
@@ -227,7 +244,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.text.primary,
   },
   chip: {
@@ -298,6 +315,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bellBtnBare: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   bellBadge: {
     position: 'absolute',
     top: -2,
@@ -305,14 +328,21 @@ const styles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     borderRadius: radii.pill,
-    backgroundColor: colors.semantic.error,
+    backgroundColor: '#DC3535',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
+  bellBadgeBare: {
+    top: 2,
+    right: 1,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+  },
   bellBadgeText: {
-    color: colors.surface.white,
-    fontSize: 10,
+    color: '#FFFFFF',
+    fontSize: 11,
     fontWeight: '700',
   },
 });
