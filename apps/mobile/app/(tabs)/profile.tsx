@@ -32,7 +32,7 @@ export default function ProfileScreen() {
     user,
     badges,
     signInDemo,
-    signOutDemo,
+    logoutSession,
     requireAuth,
     uiState,
     setUiState,
@@ -331,7 +331,10 @@ export default function ProfileScreen() {
 
             {isAuthenticated && (
               <Pressable
-                onPress={signOutDemo}
+                onPress={async () => {
+                  await logoutSession();
+                  router.replace('/(tabs)');
+                }}
                 style={[styles.menuRow, { borderBottomWidth: 0 }]}
               >
                 <Ionicons

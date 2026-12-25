@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   ARTISANS_MOCK,
   CONTRIBUTIONS_MOCK,
@@ -22,6 +22,18 @@ import {
   type UserRole,
   type Village,
 } from '@apex/shared';
+import { AuthService } from './api/auth.service';
+import { clearAuthTokens } from './tokenStorage';
+
+export function mapApiRoleToUserRole(role?: string): UserRole {
+  const normalized = role?.trim().toLowerCase();
+  if (normalized === 'artisan' || normalized === 'contributor') {
+    return 'contributor';
+  }
+  if (normalized === 'teacher') return 'teacher';
+  if (normalized === 'admin') return 'admin';
+  return 'explorer';
+}
 
 interface AuthPromptState {
   visible: boolean;
@@ -55,6 +67,7 @@ interface MobileStoreValue {
   requireAuth: (reason: string, onAuthed: () => void, title?: string) => void;
   signInDemo: (name?: string, email?: string, role?: UserRole) => void;
   completeAuthSession: (payload: AuthSessionUserInput) => void;
+  logoutSession: () => Promise<void>;
   signOutDemo: () => void;
   toggleSaveVillage: (villageId: string) => void;
   toggleSaveMedia: (mediaId: string) => void;
@@ -103,14 +116,15 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     }
   };
 
-  const completeAuthSession = (payload: AuthSessionUserInput) => {
+  const completeAuthSession = useCallback((payload: AuthSessionUserInput) => {
     const nextName = payload.name?.trim();
     const nextEmail = payload.email?.trim();
-    const nextRole = payload.role ?? (user.role === 'guest' ? 'explorer' : user.role);
 
     setIsAuthenticated(true);
-    setActiveRole(nextRole);
     setUser((prev) => {
+      const nextRole =
+        payload.role ?? (prev.role === 'guest' ? 'explorer' : prev.role);
+      setActiveRole(nextRole);
       const resolvedName = nextName || prev.name;
       const initials = resolvedName
         .split(/\s+/)
@@ -127,14 +141,50 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       };
     });
     dismissAuthPrompt();
-  };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const restoreSession = async () => {
+      const hasToken = await AuthService.hasSession();
+      if (!hasToken || !active) return;
+      try {
+        const me = await AuthService.getMe();
+        if (!active) return;
+        completeAuthSession({
+          name: me.fullName ?? me.name,
+          email: me.email,
+          role: mapApiRoleToUserRole(me.role),
+        });
+      } catch {
+        await clearAuthTokens();
+      }
+    };
+    void restoreSession();
+    return () => {
+      active = false;
+    };
+  }, [completeAuthSession]);
 
   const signInDemo = (name?: string, email?: string, role?: UserRole) => {
     completeAuthSession({ name, email, role });
   };
 
+  const logoutSession = useCallback(async () => {
+    try {
+      await AuthService.logout();
+    } catch {
+      // Tokens are always cleared in AuthService.logout()'s finally block
+    } finally {
+      setIsAuthenticated(false);
+      setActiveRole('explorer');
+      setUser(DEMO_USER_PROFILE);
+      dismissAuthPrompt();
+    }
+  }, []);
+
   const signOutDemo = () => {
-    setIsAuthenticated(false);
+    void logoutSession();
   };
 
   const toggleSaveVillage = (villageId: string) => {
@@ -221,6 +271,7 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         requireAuth,
         signInDemo,
         completeAuthSession,
+        logoutSession,
         signOutDemo,
         toggleSaveVillage,
         toggleSaveMedia,

@@ -55,8 +55,10 @@ export default function HomeScreen() {
     uiState,
     setUiState,
     isAuthenticated,
+    activeRole,
     user,
     requireAuth,
+    logoutSession,
   } = useMobileStore();
   const [query, setQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
@@ -106,10 +108,65 @@ export default function HomeScreen() {
           {/* Top Header */}
           <View style={styles.header}>
             <ApexBrandHeader compact />
-            <NotificationBellButton
-              count={2}
-              onPress={() => router.push('/spotlight')}
-            />
+            <View style={styles.headerRight}>
+              {isAuthenticated ? (
+                <>
+                  <Pressable
+                    onPress={() =>
+                      router.push(
+                        activeRole === 'admin' ? '/admin' : '/(tabs)/profile'
+                      )
+                    }
+                    style={styles.userBadge}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Tài khoản ${user.name}`}
+                  >
+                    <Ionicons
+                      name="person-circle-outline"
+                      size={16}
+                      color={colors.brand.jadeGreen}
+                    />
+                    <Text style={styles.userBadgeText} numberOfLines={1}>
+                      {user.name}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={async () => {
+                      await logoutSession();
+                      router.replace('/(tabs)');
+                    }}
+                    style={styles.logoutChip}
+                    accessibilityRole="button"
+                    accessibilityLabel="Đăng xuất"
+                  >
+                    <Ionicons
+                      name="log-out-outline"
+                      size={14}
+                      color={colors.semantic.error}
+                    />
+                    <Text style={styles.logoutChipText}>Đăng xuất</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable
+                  onPress={() => router.push('/(auth)/login')}
+                  style={styles.loginChip}
+                  accessibilityRole="button"
+                  accessibilityLabel="Đăng nhập"
+                >
+                  <Ionicons
+                    name="log-in-outline"
+                    size={15}
+                    color={colors.surface.white}
+                  />
+                  <Text style={styles.loginChipText}>Đăng nhập</Text>
+                </Pressable>
+              )}
+              <NotificationBellButton
+                count={2}
+                onPress={() => router.push('/spotlight')}
+              />
+            </View>
           </View>
 
           {/* Greeting */}
@@ -488,5 +545,59 @@ const styles = StyleSheet.create({
     borderColor: colors.brand.gold,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+  },
+  loginChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.brand.jadeGreen,
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  loginChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.surface.white,
+  },
+  userBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: 120,
+    backgroundColor: colors.surface.white,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    borderRadius: radii.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  userBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+    flexShrink: 1,
+  },
+  logoutChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.semantic.errorBg,
+    borderWidth: 1,
+    borderColor: colors.semantic.error,
+    borderRadius: radii.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  logoutChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.semantic.error,
   },
 });

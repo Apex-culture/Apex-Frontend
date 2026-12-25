@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { BRAND_INFO, colors, radii, type UserRole } from '@apex/shared';
+import { BRAND_INFO, colors, radii } from '@apex/shared';
 import {
   ApexHeader,
   ApexLotusMark,
@@ -21,21 +21,14 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { useLoginMutation } from '@/hooks/queries';
-import { useMobileStore } from '@/services/MobileStoreContext';
+import {
+  mapApiRoleToUserRole,
+  useMobileStore,
+} from '@/services/MobileStoreContext';
 import { isAppApiError } from '@/services/http/apiError';
 import { safeBack } from '@/utils/navigation';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function mapApiRoleToUserRole(role?: string): UserRole {
-  const normalized = role?.trim().toLowerCase();
-  if (normalized === 'artisan' || normalized === 'contributor') {
-    return 'contributor';
-  }
-  if (normalized === 'teacher') return 'teacher';
-  if (normalized === 'admin') return 'admin';
-  return 'explorer';
-}
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -67,8 +60,8 @@ export default function LoginScreen() {
       setError('Vui lòng nhập địa chỉ email hợp lệ.');
       return;
     }
-    if (password.length < 6) {
-      setError('Mật khẩu cần tối thiểu 6 ký tự.');
+    if (password.length < 8) {
+      setError('Mật khẩu cần tối thiểu 8 ký tự.');
       return;
     }
 
@@ -78,26 +71,18 @@ export default function LoginScreen() {
         email: trimmedEmail,
         password,
       });
+      const mappedRole = mapApiRoleToUserRole(response.user.role);
       completeAuthSession({
         name: response.user.fullName ?? response.user.name,
         email: response.user.email,
-        role: mapApiRoleToUserRole(response.user.role),
+        role: mappedRole,
       });
-      router.replace('/(tabs)');
-    } catch (err) {
-      if (
-        isAppApiError(err) &&
-        (err.code === 'NETWORK_ERROR' || err.code === 'TIMEOUT')
-      ) {
-        // Offline / local preview fallback when backend server is not running
-        completeAuthSession({
-          email: trimmedEmail,
-          role: 'explorer',
-        });
+      if (mappedRole === 'admin') {
+        router.replace('/admin');
+      } else {
         router.replace('/(tabs)');
-        return;
       }
-
+    } catch (err) {
       const message = isAppApiError(err)
         ? err.message
         : 'Đăng nhập không thành công. Vui lòng thử lại.';
