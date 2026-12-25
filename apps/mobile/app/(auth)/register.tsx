@@ -61,7 +61,7 @@ function formatBytes(bytes: number): string {
 export default function RegisterScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ type?: string }>();
-  const { villages, completeAuthSession } = useMobileStore();
+  const { villages } = useMobileStore();
   const registerMutation = useRegisterMutation();
 
   const initialType: AccountType = params.type === 'artisan' ? 'artisan' : 'member';
@@ -177,7 +177,6 @@ export default function RegisterScreen() {
     }
 
     setError(null);
-    const targetRole = accountType === 'artisan' ? 'contributor' : 'explorer';
 
     try {
       await registerMutation.mutateAsync({
@@ -195,23 +194,27 @@ export default function RegisterScreen() {
           : {}),
       });
 
-      completeAuthSession({
-        name: trimmedName,
-        email: trimmedEmail,
-        role: targetRole,
+      router.replace({
+        pathname: '/(auth)/login',
+        params: {
+          registered: '1',
+          email: trimmedEmail,
+          accountType,
+        },
       });
-      router.replace('/(tabs)');
     } catch (err) {
       if (
         isAppApiError(err) &&
         (err.code === 'NETWORK_ERROR' || err.code === 'TIMEOUT')
       ) {
-        completeAuthSession({
-          name: trimmedName,
-          email: trimmedEmail,
-          role: targetRole,
+        router.replace({
+          pathname: '/(auth)/login',
+          params: {
+            registered: '1',
+            email: trimmedEmail,
+            accountType,
+          },
         });
-        router.replace('/(tabs)');
         return;
       }
 

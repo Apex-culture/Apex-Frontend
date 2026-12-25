@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii, type UserRole } from '@apex/shared';
 import {
@@ -39,13 +39,27 @@ function mapApiRoleToUserRole(role?: string): UserRole {
 
 export default function LoginScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    registered?: string;
+    email?: string;
+    accountType?: string;
+  }>();
   const { completeAuthSession } = useMobileStore();
   const loginMutation = useLoginMutation();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(
+    typeof params.email === 'string' ? params.email : ''
+  );
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const registeredNotice =
+    params.registered === '1'
+      ? params.accountType === 'artisan'
+        ? 'Đăng ký & gửi hồ sơ xác thực Nghệ nhân thành công! Vui lòng đăng nhập để sử dụng quyền Thành viên trong lúc chờ duyệt.'
+        : 'Đăng ký tài khoản thành công! Vui lòng đăng nhập để tiếp tục.'
+      : null;
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim();
@@ -111,6 +125,18 @@ export default function LoginScreen() {
 
         {/* Login Form Card */}
         <View style={[styles.card, SOFT_SHADOW]}>
+          {registeredNotice && (
+            <View style={styles.successBanner}>
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={18}
+                color={colors.brand.jadeGreen}
+                style={{ marginTop: 1 }}
+              />
+              <Text style={styles.successText}>{registeredNotice}</Text>
+            </View>
+          )}
+
           <View style={styles.field}>
             <Text style={styles.label}>Email</Text>
             <View style={styles.inputRow}>
@@ -293,6 +319,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: colors.brand.jadeGreen,
+  },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: colors.surface.jadeTint,
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  successText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.brand.deepGreen,
+    lineHeight: 18,
   },
   errorBanner: {
     flexDirection: 'row',

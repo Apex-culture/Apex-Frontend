@@ -82,7 +82,7 @@ export const AuthService = {
   },
 
   async register(payload: RegisterPayload): Promise<AuthTokensPayload> {
-    const data = await requestData<AuthTokensPayload>({
+    return requestData<AuthTokensPayload>({
       url: '/auth/register',
       method: 'POST',
       data: payload,
@@ -90,16 +90,6 @@ export const AuthService = {
       skipRefresh: true,
       responseSchema: AuthTokensPayloadSchema,
     });
-
-    const accessToken = data.accessToken ?? data.token;
-    if (accessToken) {
-      await setAuthTokens({
-        accessToken,
-        refreshToken: data.refreshToken ?? '',
-      });
-    }
-
-    return data;
   },
 
   async refresh(refreshToken: string): Promise<AuthTokensPayload> {
