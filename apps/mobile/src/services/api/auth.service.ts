@@ -50,6 +50,7 @@ export interface RegisterPayload {
   password: string;
   accountType?: 'MEMBER' | 'ARTISAN';
   phoneNumber?: string;
+  craftVillageType?: string;
   craftVillageId?: string;
   craftVillageSlug?: string;
   craftTypeId?: string;
