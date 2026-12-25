@@ -1,0 +1,698 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, radii } from '@apex/shared';
+import { SERIF_FONT, SOFT_SHADOW } from '@/components/ui';
+import {
+  FALLBACK_FEED_POSTS,
+  PostService,
+  REGION_LABELS,
+  type PostFeedItemDto,
+  type PostFeedSort,
+} from '@/services/api/post.service';
+
+const PAGE_LIMIT = 10;
+
+function formatRelativeDate(iso?: string | null): string {
+  if (!iso) return 'Vừa xong';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Vừa xong';
+  const diffMin = Math.max(1, Math.floor((Date.now() - date.getTime()) / 60000));
+  if (diffMin < 60) return `${diffMin} phút trước`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours} giờ trước`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) return `${diffDays} ngày trước`;
+  return date.toLocaleDateString('vi-VN');
+}
+
+function mergeUniquePosts(
+  existing: PostFeedItemDto[],
+  incoming: PostFeedItemDto[],
+): PostFeedItemDto[] {
+  const seen = new Set(existing.map((p) => p.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+export function SocialFeedSection() {
+  const router = useRouter();
+  const [sort, setSort] = useState<PostFeedSort>('latest');
+  const [posts, setPosts] = useState<PostFeedItemDto[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'empty' | 'error'>(
+    'loading',
+  );
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [shareToast, setShareToast] = useState<string | null>(null);
+
+  const fetchFeed = useCallback(
+    async (targetSort: PostFeedSort, targetPage: number, append: boolean) => {
+      if (append) {
+        setLoadingMore(true);
+        setLoadMoreError(null);
+      } else {
+        setStatus('loading');
+        setLoadMoreError(null);
+      }
+
+      try {
+        const res = await PostService.getFeed({
+          sort: targetSort,
+          page: targetPage,
+          limit: PAGE_LIMIT,
+        });
+
+        if (!append && res.items.length === 0) {
+          const sortedSamples = [...FALLBACK_FEED_POSTS].sort((a, b) =>
+            targetSort === 'popular'
+              ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
+              : new Date(b.publishedAt ?? 0).getTime() -
+                new Date(a.publishedAt ?? 0).getTime(),
+          );
+          setPosts(sortedSamples);
+          setHasMore(false);
+          setPage(1);
+          setStatus('loaded');
+          return;
+        }
+
+        setPosts((prev) =>
+          append ? mergeUniquePosts(prev, res.items) : res.items,
+        );
+        setHasMore(res.meta.hasMore);
+        setPage(targetPage);
+        setStatus('loaded');
+      } catch {
+        if (append) {
+          setLoadMoreError('Không thể tải thêm bài viết. Vui lòng thử lại.');
+        } else {
+          const sortedSamples = [...FALLBACK_FEED_POSTS].sort((a, b) =>
+            targetSort === 'popular'
+              ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
+              : new Date(b.publishedAt ?? 0).getTime() -
+                new Date(a.publishedAt ?? 0).getTime(),
+          );
+          setPosts(sortedSamples);
+          setHasMore(false);
+          setPage(1);
+          setStatus('loaded');
+        }
+      } finally {
+        setLoadingMore(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const res = await PostService.getFeed({
+          sort,
+          page: 1,
+          limit: PAGE_LIMIT,
+        });
+        if (!active) return;
+
+        if (res.items.length === 0) {
+          const sortedSamples = [...FALLBACK_FEED_POSTS].sort((a, b) =>
+            sort === 'popular'
+              ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
+              : new Date(b.publishedAt ?? 0).getTime() -
+                new Date(a.publishedAt ?? 0).getTime(),
+          );
+          setPosts(sortedSamples);
+          setHasMore(false);
+          setPage(1);
+          setStatus('loaded');
+          return;
+        }
+
+        setPosts(res.items);
+        setHasMore(res.meta.hasMore);
+        setPage(1);
+        setStatus('loaded');
+      } catch {
+        if (!active) return;
+        const sortedSamples = [...FALLBACK_FEED_POSTS].sort((a, b) =>
+          sort === 'popular'
+            ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
+            : new Date(b.publishedAt ?? 0).getTime() -
+              new Date(a.publishedAt ?? 0).getTime(),
+        );
+        setPosts(sortedSamples);
+        setHasMore(false);
+        setPage(1);
+        setStatus('loaded');
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [sort]);
+
+  const handleSortChange = (nextSort: PostFeedSort) => {
+    if (nextSort === sort) return;
+    setStatus('loading');
+    setLoadMoreError(null);
+    setSort(nextSort);
+  };
+
+  const handleLoadMore = () => {
+    if (loadingMore || !hasMore) return;
+    fetchFeed(sort, page + 1, true);
+  };
+
+  const handleSharePost = async (postId: string) => {
+    const url = `https://apex-culture.vn/posts/${encodeURIComponent(postId)}`;
+    if (
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard?.writeText
+    ) {
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        // Fallback notice still displayed
+      }
+    }
+    setShareToast('Đã sao chép liên kết');
+    setTimeout(() => setShareToast(null), 2400);
+  };
+
+  return (
+    <View style={styles.wrapper}>
+      <View style={styles.headerRow}>
+        <Text style={styles.heading}>Bảng tin làng nghề</Text>
+
+        <View style={styles.sortSwitch}>
+          {(
+            [
+              ['latest', 'Mới nhất'],
+              ['popular', 'Nổi bật'],
+            ] as const
+          ).map(([key, label]) => {
+            const active = sort === key;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => handleSortChange(key)}
+                style={[styles.sortPill, active && styles.sortPillActive]}
+              >
+                <Text
+                  style={[
+                    styles.sortPillText,
+                    active && styles.sortPillTextActive,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {shareToast && (
+        <View style={styles.toastBanner}>
+          <Ionicons
+            name="checkmark-circle"
+            size={15}
+            color={colors.brand.gold}
+          />
+          <Text style={styles.toastBannerText}>{shareToast}</Text>
+        </View>
+      )}
+
+      {status === 'loading' && (
+        <View style={styles.skeletonCard}>
+          <View style={styles.skeletonLineShort} />
+          <View style={styles.skeletonLineFull} />
+          <View style={styles.skeletonImage} />
+        </View>
+      )}
+
+      {status === 'empty' && (
+        <View style={styles.emptyCard}>
+          <Ionicons
+            name="newspaper-outline"
+            size={28}
+            color={colors.text.secondary}
+          />
+          <Text style={styles.emptyText}>
+            Chưa có bài viết cộng đồng nào được xuất bản.
+          </Text>
+        </View>
+      )}
+
+      {status === 'error' && (
+        <View style={styles.emptyCard}>
+          <Text style={styles.errorText}>Không thể tải bảng tin.</Text>
+          <Pressable
+            onPress={() => fetchFeed(sort, 1, false)}
+            style={styles.retryBtn}
+          >
+            <Text style={styles.retryBtnText}>Thử lại</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {status === 'loaded' && (
+        <View style={styles.list}>
+          {posts.map((post) => {
+            const mediaUrl = post.media?.[0]?.url;
+            const regionLabel = post.village?.region
+              ? REGION_LABELS[post.village.region]
+              : undefined;
+
+            return (
+              <Pressable
+                key={post.id}
+                onPress={() => router.push(`/posts/${post.id}` as never)}
+                style={styles.card}
+              >
+                {/* Author Header */}
+                <View style={styles.authorRow}>
+                  {post.author.avatarUrl ? (
+                    <Image
+                      source={{ uri: post.author.avatarUrl }}
+                      style={styles.avatar}
+                    />
+                  ) : (
+                    <View style={styles.avatarFallback}>
+                      <Ionicons
+                        name="person"
+                        size={16}
+                        color={colors.brand.jadeGreen}
+                      />
+                    </View>
+                  )}
+
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.authorNameRow}>
+                      <Text style={styles.authorName}>
+                        {post.author.fullName}
+                      </Text>
+                      {post.author.isVerifiedArtisan && (
+                        <View style={styles.artisanBadge}>
+                          <Ionicons
+                            name="star"
+                            size={11}
+                            color={colors.brand.gold}
+                          />
+                          <Text style={styles.artisanBadgeText}>
+                            Nghệ nhân xác thực
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={styles.timestamp}>
+                      {formatRelativeDate(post.publishedAt)}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Village & Region Tags */}
+                <View style={styles.tagRow}>
+                  {post.village && (
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        router.push(`/villages/${post.village!.slug}`);
+                      }}
+                      style={styles.locationTag}
+                    >
+                      <Ionicons
+                        name="location-outline"
+                        size={13}
+                        color={colors.brand.jadeGreen}
+                      />
+                      <Text style={styles.locationTagText} numberOfLines={1}>
+                        {post.village.name}
+                        {regionLabel ? ` • ${regionLabel}` : ''}
+                      </Text>
+                    </Pressable>
+                  )}
+
+                  {post.isVerified && (
+                    <View style={styles.verifiedTag}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={13}
+                        color={colors.brand.jadeGreen}
+                      />
+                      <Text style={styles.verifiedTagText}>
+                        Thông tin đã xác thực
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Title & Excerpt */}
+                <Text style={styles.postTitle}>{post.title}</Text>
+                <Text style={styles.postExcerpt} numberOfLines={2}>
+                  {post.content}
+                </Text>
+
+                {/* Media Preview */}
+                {mediaUrl && (
+                  <Image source={{ uri: mediaUrl }} style={styles.postImage} />
+                )}
+
+                {/* Action / Engagement Footer */}
+                <View style={styles.footerRow}>
+                  <View style={styles.footerLeft}>
+                    <View style={styles.statItem}>
+                      <Ionicons
+                        name="heart"
+                        size={15}
+                        color={colors.semantic.error}
+                      />
+                      <Text style={styles.statText}>{post.likesCount ?? 0}</Text>
+                    </View>
+
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        handleSharePost(post.id);
+                      }}
+                      style={styles.statItem}
+                    >
+                      <Ionicons
+                        name="share-social-outline"
+                        size={15}
+                        color={colors.text.secondary}
+                      />
+                      <Text style={styles.statText}>Chia sẻ</Text>
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.statItem}>
+                    <Ionicons
+                      name="chatbubble-outline"
+                      size={14}
+                      color={colors.text.secondary}
+                    />
+                    <Text style={styles.statText}>
+                      {post.commentsCount ?? 0} bình luận
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })}
+
+          {loadMoreError && (
+            <View style={styles.inlineErrorRow}>
+              <Text style={styles.errorText}>{loadMoreError}</Text>
+              <Pressable onPress={handleLoadMore} style={styles.retryBtn}>
+                <Text style={styles.retryBtnText}>Thử lại</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {hasMore ? (
+            <Pressable
+              disabled={loadingMore}
+              onPress={handleLoadMore}
+              style={[
+                styles.loadMoreBtn,
+                loadingMore && { opacity: 0.65 },
+              ]}
+            >
+              {loadingMore ? (
+                <ActivityIndicator
+                  size="small"
+                  color={colors.brand.jadeGreen}
+                />
+              ) : (
+                <Text style={styles.loadMoreText}>Xem thêm bài viết</Text>
+              )}
+            </Pressable>
+          ) : (
+            <Text style={styles.endOfFeed}>Đã hiển thị tất cả bài viết</Text>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrapper: { gap: 12, marginTop: 4 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  heading: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    fontFamily: SERIF_FONT,
+  },
+  sortSwitch: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface.parchment,
+    borderRadius: radii.pill,
+    padding: 3,
+    gap: 2,
+  },
+  sortPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  sortPillActive: {
+    backgroundColor: colors.surface.white,
+    ...SOFT_SHADOW,
+  },
+  sortPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text.secondary,
+  },
+  sortPillTextActive: {
+    color: colors.brand.deepGreen,
+    fontWeight: '700',
+  },
+  toastBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    backgroundColor: colors.brand.deepGreen,
+    borderRadius: radii.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  toastBannerText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.surface.white,
+  },
+  list: { gap: 12 },
+  card: {
+    backgroundColor: colors.surface.white,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E6DEC5',
+    padding: 14,
+    gap: 10,
+    ...SOFT_SHADOW,
+  },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  avatar: { width: 38, height: 38, borderRadius: 19 },
+  avatarFallback: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.surface.parchment,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authorNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  authorName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  artisanBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.brand.goldSoft,
+    borderRadius: radii.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  artisanBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  timestamp: { fontSize: 11.5, color: colors.text.secondary, marginTop: 1 },
+  tagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  locationTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 1,
+  },
+  locationTagText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.brand.jadeGreen,
+  },
+  verifiedTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#EAF3EE',
+    borderRadius: radii.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  verifiedTagText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.brand.jadeGreen,
+  },
+  postTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    fontFamily: SERIF_FONT,
+    lineHeight: 22,
+  },
+  postExcerpt: {
+    fontSize: 13.5,
+    color: colors.text.primary,
+    lineHeight: 20,
+  },
+  postImage: {
+    width: '100%',
+    height: 176,
+    borderRadius: 14,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: '#EFE9D6',
+    paddingTop: 10,
+  },
+  footerLeft: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  statItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  statText: { fontSize: 12.5, fontWeight: '600', color: colors.text.secondary },
+  loadMoreBtn: {
+    minHeight: 44,
+    borderRadius: radii.pill,
+    borderWidth: 1.5,
+    borderColor: colors.brand.jadeGreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface.white,
+  },
+  loadMoreText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.brand.jadeGreen,
+  },
+  endOfFeed: {
+    fontSize: 12.5,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    paddingVertical: 6,
+  },
+  skeletonCard: {
+    backgroundColor: colors.surface.white,
+    borderRadius: 18,
+    padding: 14,
+    gap: 10,
+  },
+  skeletonLineShort: {
+    height: 12,
+    width: '45%',
+    borderRadius: 6,
+    backgroundColor: colors.surface.parchment,
+  },
+  skeletonLineFull: {
+    height: 15,
+    width: '90%',
+    borderRadius: 7,
+    backgroundColor: colors.surface.parchment,
+  },
+  skeletonImage: {
+    height: 140,
+    borderRadius: 14,
+    backgroundColor: colors.surface.parchment,
+  },
+  emptyCard: {
+    backgroundColor: colors.surface.white,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E6DEC5',
+    padding: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyText: { fontSize: 13, color: colors.text.secondary, textAlign: 'center' },
+  errorText: { fontSize: 13, color: colors.semantic.error, fontWeight: '600' },
+  inlineErrorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: colors.surface.white,
+    borderRadius: 14,
+    padding: 12,
+  },
+  retryBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    backgroundColor: colors.brand.jadeGreen,
+  },
+  retryBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.surface.white,
+  },
+});

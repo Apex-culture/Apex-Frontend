@@ -1,0 +1,189 @@
+import { requestData } from '../http/httpClient';
+
+export type PostFeedSort = 'latest' | 'popular';
+
+export interface PostFeedAuthorDto {
+  id: string;
+  fullName: string;
+  avatarUrl?: string | null;
+  role: string;
+  isVerifiedArtisan?: boolean;
+}
+
+export interface PostFeedVillageDto {
+  id: string;
+  name: string;
+  slug: string;
+  province: string;
+  region?: 'NORTH' | 'CENTRAL' | 'SOUTH';
+}
+
+export interface PostFeedMediaDto {
+  id: string;
+  mediaType: 'IMAGE' | 'VIDEO';
+  url: string;
+  caption?: string | null;
+  sortOrder?: number;
+}
+
+export interface PostFeedItemDto {
+  id: string;
+  title: string;
+  content: string;
+  likesCount: number;
+  commentsCount: number;
+  sharesCount: number;
+  isVerified?: boolean;
+  verifiedLabel?: string | null;
+  publishedAt?: string | null;
+  author: PostFeedAuthorDto;
+  village?: PostFeedVillageDto | null;
+  media?: PostFeedMediaDto[];
+}
+
+export interface PostFeedMetaDto {
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+}
+
+export interface PostFeedResponseDto {
+  items: PostFeedItemDto[];
+  meta: PostFeedMetaDto;
+}
+
+export const REGION_LABELS: Record<string, string> = {
+  NORTH: 'Miền Bắc',
+  CENTRAL: 'Miền Trung',
+  SOUTH: 'Miền Nam',
+};
+
+export const FALLBACK_FEED_POSTS: PostFeedItemDto[] = [
+  {
+    id: 'sample-post-1',
+    title: 'Một buổi sáng chuốt gốm bên bờ sông Thu Bồn',
+    content:
+      'Từ 8h sáng các lò gốm tại khối Nam Diêu đã đỏ lửa. Du khách đến trải nghiệm nên mặc trang phục thoải mái để tự tay chuốt đất sét bên bàn xoay và nghe nghệ nhân kể chuyện 500 năm giữ lửa.',
+    likesCount: 128,
+    commentsCount: 24,
+    sharesCount: 18,
+    isVerified: true,
+    publishedAt: '2026-12-25T07:00:00.000Z',
+    author: {
+      id: 'sample-artisan-1',
+      fullName: 'Trần Văn Bảy',
+      avatarUrl:
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+      role: 'ARTISAN',
+      isVerifiedArtisan: true,
+    },
+    village: {
+      id: '32383b17-47cf-497b-be4d-0dab51965f32',
+      name: 'Làng chiếu Định Yên',
+      slug: 'lang-chieu-dinh-yen',
+      province: 'Đồng Tháp',
+      region: 'SOUTH',
+    },
+    media: [
+      {
+        id: 'sample-media-1',
+        mediaType: 'IMAGE',
+        url: 'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=900&q=80',
+      },
+    ],
+  },
+  {
+    id: 'sample-post-2',
+    title: 'Kinh nghiệm đi dệt lụa cuối tuần tại Hà Đông',
+    content:
+      'Chỉ mất hơn 30 phút từ trung tâm Hà Nội, bạn có thể dạo quanh phố lụa Vạn Phúc, xem khung cửi cổ hoạt động và tìm hiểu cách nhuộm lụa tự nhiên truyền thống.',
+    likesCount: 94,
+    commentsCount: 15,
+    sharesCount: 11,
+    isVerified: true,
+    publishedAt: '2026-12-24T10:30:00.000Z',
+    author: {
+      id: 'sample-member-1',
+      fullName: 'Lê Hoàng Nam',
+      avatarUrl:
+        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',
+      role: 'MEMBER',
+      isVerifiedArtisan: false,
+    },
+    village: {
+      id: 'e6bbdc7a-5dfb-492e-864a-bcdcb08e102c',
+      name: 'Làng lụa Vạn Phúc',
+      slug: 'lang-lua-van-phuc',
+      province: 'Hà Nội',
+      region: 'NORTH',
+    },
+    media: [
+      {
+        id: 'sample-media-2',
+        mediaType: 'IMAGE',
+        url: 'https://images.unsplash.com/photo-1610701596007-11502861dcfa?w=900&q=80',
+      },
+    ],
+  },
+  {
+    id: 'sample-post-3',
+    title: 'Khám phá nghề mộc Kim Bồng và kỹ thuật chạm khắc gỗ',
+    content:
+      'Những đường đục tinh xảo của người thợ mộc Kim Bồng mang dấu ấn hàng trăm năm bên dòng Thu Bồn. Buổi sáng là thời điểm lý tưởng để ghé thăm xưởng và trò chuyện cùng các nghệ nhân.',
+    likesCount: 72,
+    commentsCount: 9,
+    sharesCount: 6,
+    isVerified: false,
+    publishedAt: '2026-12-23T08:15:00.000Z',
+    author: {
+      id: 'sample-member-2',
+      fullName: 'Nguyễn Minh Anh',
+      avatarUrl:
+        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80',
+      role: 'MEMBER',
+      isVerifiedArtisan: false,
+    },
+    village: {
+      id: 'c94df991-db18-49f8-a8ef-c549d2610435',
+      name: 'Làng mộc Kim Bồng',
+      slug: 'lang-moc-kim-bong',
+      province: 'Quảng Nam',
+      region: 'CENTRAL',
+    },
+    media: [
+      {
+        id: 'sample-media-3',
+        mediaType: 'IMAGE',
+        url: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=900&q=80',
+      },
+    ],
+  },
+];
+
+export const PostService = {
+  getFeed(params?: {
+    sort?: PostFeedSort;
+    villageId?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PostFeedResponseDto> {
+    return requestData<PostFeedResponseDto>({
+      url: '/posts/feed',
+      method: 'GET',
+      params: {
+        sort: params?.sort ?? 'latest',
+        ...(params?.villageId ? { village_id: params.villageId } : {}),
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 10,
+      },
+    });
+  },
+
+  getPostById(postId: string): Promise<PostFeedItemDto | null> {
+    return requestData<PostFeedItemDto | null>({
+      url: `/posts/${encodeURIComponent(postId)}`,
+      method: 'GET',
+    });
+  },
+};
