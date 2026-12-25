@@ -374,17 +374,18 @@ export default function VillageDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Lên lịch trình với AI"
                 onPress={() => setAiModalVisible(true)}
-                style={({ pressed }) => [
-                  styles.aiActionBtn,
-                  pressed && styles.btnPressed,
-                ]}
+                style={styles.quickActionSlot}
               >
-                <Ionicons
-                  name="sparkles"
-                  size={17}
-                  color={colors.surface.white}
-                />
-                <Text style={styles.aiActionText}>Lên lịch trình với AI</Text>
+                <View style={styles.aiActionBtn}>
+                  <Ionicons
+                    name="sparkles"
+                    size={16}
+                    color={colors.surface.white}
+                  />
+                  <Text style={styles.aiActionText} numberOfLines={1}>
+                    Lên lịch trình với AI
+                  </Text>
+                </View>
               </Pressable>
 
               <Pressable
@@ -392,32 +393,35 @@ export default function VillageDetailScreen() {
                 accessibilityLabel={isSaved ? 'Đã lưu' : 'Lưu làng nghề'}
                 disabled={isSaving}
                 onPress={handleSaveToggle}
-                style={({ pressed }) => [
-                  styles.saveActionBtn,
-                  isSaved && styles.saveActionBtnActive,
-                  isSaving && styles.btnDisabled,
-                  pressed && styles.btnPressed,
-                ]}
+                style={styles.quickActionSlot}
               >
-                {isSaving ? (
-                  <ActivityIndicator
-                    size="small"
-                    color={colors.brand.jadeGreen}
-                  />
-                ) : (
-                  <Ionicons
-                    name={isSaved ? 'bookmark' : 'bookmark-outline'}
-                    size={17}
-                    color={
-                      isSaved
-                        ? colors.brand.jadeGreen
-                        : colors.brand.deepGreen
-                    }
-                  />
-                )}
-                <Text style={styles.saveActionText}>
-                  {isSaved ? 'Đã lưu' : 'Lưu làng nghề'}
-                </Text>
+                <View
+                  style={[
+                    styles.saveActionBtn,
+                    isSaved && styles.saveActionBtnActive,
+                    isSaving && styles.btnDisabled,
+                  ]}
+                >
+                  {isSaving ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={colors.brand.jadeGreen}
+                    />
+                  ) : (
+                    <Ionicons
+                      name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                      size={16}
+                      color={
+                        isSaved
+                          ? colors.brand.jadeGreen
+                          : colors.brand.deepGreen
+                      }
+                    />
+                  )}
+                  <Text style={styles.saveActionText} numberOfLines={1}>
+                    {isSaved ? 'Đã lưu' : 'Lưu làng nghề'}
+                  </Text>
+                </View>
               </Pressable>
             </View>
 
@@ -566,7 +570,7 @@ export default function VillageDetailScreen() {
                     <Pressable
                       key={post.id}
                       onPress={() =>
-                        showToast(`Mở bài viết: ${post.title}`)
+                        router.push(`/posts/${post.id}` as never)
                       }
                       style={styles.postCard}
                     >
@@ -1036,28 +1040,32 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 14 },
   quickActionRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     gap: 10,
   },
+  quickActionSlot: {
+    flex: 1,
+  },
   aiActionBtn: {
-    flex: 1.15,
-    minHeight: 46,
+    width: '100%',
+    height: 46,
     borderRadius: radii.pill,
     backgroundColor: colors.brand.jadeGreen,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 14,
+    gap: 6,
+    paddingHorizontal: 12,
     ...SOFT_SHADOW,
   },
   aiActionText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: colors.surface.white,
   },
   saveActionBtn: {
-    flex: 1,
-    minHeight: 46,
+    width: '100%',
+    height: 46,
     borderRadius: radii.pill,
     backgroundColor: colors.surface.white,
     borderWidth: 1.5,
@@ -1065,15 +1073,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 14,
+    gap: 6,
+    paddingHorizontal: 12,
   },
   saveActionBtnActive: {
     backgroundColor: colors.brand.goldSoft,
     borderColor: colors.brand.jadeGreen,
   },
   saveActionText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
