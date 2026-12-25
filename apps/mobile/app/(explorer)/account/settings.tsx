@@ -13,17 +13,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii } from '@apex/shared';
 import { ApexHeader, SOFT_SHADOW, useResponsive } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { clearAuthTokens } from '@/services/tokenStorage';
+import { useAppTheme } from '@/theme/useAppTheme';
 import { safeBack } from '@/utils/navigation';
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { user, isAuthenticated, signOutDemo } = useMobileStore();
+  const { user, isAuthenticated, signOutDemo, darkMode, toggleDarkMode } =
+    useMobileStore();
+  const theme = useAppTheme();
   const { screenPadding, maxContentWidth } = useResponsive();
   const [notifications, setNotifications] = useState(true);
-  const [darkPreview, setDarkPreview] = useState(false);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.surface }]}>
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
@@ -41,56 +44,103 @@ export default function SettingsScreen() {
           onBack={() => safeBack(router, '/(tabs)/profile')}
         />
 
-        <View style={[styles.accountCard, SOFT_SHADOW]}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
+        <View
+          style={[
+            styles.accountCard,
+            SOFT_SHADOW,
+            {
+              backgroundColor: theme.surfaceCard,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.avatar,
+              {
+                backgroundColor: theme.isDark
+                  ? theme.surfaceMuted
+                  : colors.surface.jadeTint,
+              },
+            ]}
+          >
+            <Text style={[styles.avatarText, { color: theme.textPrimary }]}>
               {isAuthenticated ? user.avatar_initials : 'KH'}
             </Text>
           </View>
-          <View>
-            <Text style={styles.accName}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.accName, { color: theme.textPrimary }]}>
               {isAuthenticated ? user.name : 'Khách khám phá'}
             </Text>
-            <Text style={styles.accHandle}>
-              {isAuthenticated ? user.handle : 'Chế độ xem tự do'}
+            <Text
+              style={[styles.accHandle, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              {isAuthenticated ? user.email : 'Chế độ xem tự do'}
             </Text>
           </View>
         </View>
 
-        <View style={styles.listCard}>
-          <View style={styles.row}>
-            <Ionicons name="notifications-outline" size={20} color={colors.brand.jadeGreen} />
-            <Text style={styles.rowLabel}>Thông báo</Text>
+        <View
+          style={[
+            styles.listCard,
+            {
+              backgroundColor: theme.surfaceCard,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <View style={[styles.row, { borderBottomColor: theme.border }]}>
+            <Ionicons
+              name="notifications-outline"
+              size={20}
+              color={theme.accent}
+            />
+            <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>
+              Thông báo
+            </Text>
             <Switch
               value={notifications}
               onValueChange={setNotifications}
-              trackColor={{ false: colors.border.subtle, true: colors.brand.jadeGreen }}
+              trackColor={{ false: theme.border, true: theme.accent }}
               thumbColor={colors.surface.white}
             />
           </View>
 
-          <View style={styles.row}>
-            <Ionicons name="globe-outline" size={20} color={colors.brand.jadeGreen} />
-            <Text style={styles.rowLabel}>Ngôn ngữ</Text>
-            <Text style={styles.rowValue}>Tiếng Việt</Text>
+          <View style={[styles.row, { borderBottomColor: theme.border }]}>
+            <Ionicons name="globe-outline" size={20} color={theme.accent} />
+            <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>
+              Ngôn ngữ
+            </Text>
+            <Text style={[styles.rowValue, { color: theme.textSecondary }]}>
+              Tiếng Việt
+            </Text>
           </View>
 
-          <View style={styles.row}>
-            <Ionicons name="moon-outline" size={20} color={colors.brand.jadeGreen} />
-            <Text style={styles.rowLabel}>Chế độ tối (Phase 2)</Text>
+          <View style={[styles.row, { borderBottomColor: theme.border }]}>
+            <Ionicons name="moon-outline" size={20} color={theme.accent} />
+            <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>
+              Chế độ tối
+            </Text>
             <Switch
-              value={darkPreview}
-              onValueChange={setDarkPreview}
-              trackColor={{ false: colors.border.subtle, true: colors.brand.jadeGreen }}
+              value={darkMode}
+              onValueChange={toggleDarkMode}
+              trackColor={{ false: theme.border, true: theme.accent }}
               thumbColor={colors.surface.white}
             />
           </View>
 
           <View style={[styles.row, { borderBottomWidth: 0 }]}>
-            <Ionicons name="information-circle-outline" size={20} color={colors.brand.jadeGreen} />
+            <Ionicons
+              name="information-circle-outline"
+              size={20}
+              color={theme.accent}
+            />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Giới thiệu {BRAND_INFO.name}</Text>
-              <Text style={styles.aboutSub}>
+              <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>
+                Giới thiệu {BRAND_INFO.name}
+              </Text>
+              <Text style={[styles.aboutSub, { color: theme.textSecondary }]}>
                 {BRAND_INFO.slogan} · {BRAND_INFO.tagline}
               </Text>
             </View>
@@ -99,13 +149,24 @@ export default function SettingsScreen() {
 
         {isAuthenticated && (
           <Pressable
-            onPress={() => {
+            onPress={async () => {
+              await clearAuthTokens();
               signOutDemo();
               router.replace('/(tabs)');
             }}
-            style={styles.logoutBtn}
+            style={[
+              styles.logoutBtn,
+              theme.isDark && {
+                backgroundColor: 'rgba(192, 57, 43, 0.16)',
+                borderColor: 'rgba(231, 76, 60, 0.45)',
+              },
+            ]}
           >
-            <Ionicons name="log-out-outline" size={18} color={colors.semantic.error} />
+            <Ionicons
+              name="log-out-outline"
+              size={18}
+              color={colors.semantic.error}
+            />
             <Text style={styles.logoutText}>Đăng xuất</Text>
           </Pressable>
         )}

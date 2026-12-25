@@ -79,25 +79,16 @@ export default function LoginScreen() {
         password,
       });
       completeAuthSession({
+        id: response.user.id,
         name: response.user.fullName ?? response.user.name,
         email: response.user.email,
+        phone_number: response.user.phoneNumber ?? null,
+        avatar_url: response.user.avatarUrl ?? null,
+        bio: response.user.bio ?? null,
         role: mapApiRoleToUserRole(response.user.role),
       });
       router.replace('/(tabs)');
     } catch (err) {
-      if (
-        isAppApiError(err) &&
-        (err.code === 'NETWORK_ERROR' || err.code === 'TIMEOUT')
-      ) {
-        // Offline / local preview fallback when backend server is not running
-        completeAuthSession({
-          email: trimmedEmail,
-          role: 'explorer',
-        });
-        router.replace('/(tabs)');
-        return;
-      }
-
       const message = isAppApiError(err)
         ? err.message
         : 'Đăng nhập không thành công. Vui lòng thử lại.';

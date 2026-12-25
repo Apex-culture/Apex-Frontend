@@ -26,7 +26,10 @@ import {
   VillageListItem,
   useResponsive,
 } from '@/components/ui';
-import { EditProfileModal } from '@/components/profile/EditProfileModal';
+import {
+  EditProfileModal,
+  type EditProfileValues,
+} from '@/components/profile/EditProfileModal';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import {
   UserService,
@@ -34,6 +37,7 @@ import {
   type MySavedSummary,
 } from '@/services/api/user.service';
 import { clearAuthTokens, getAccessToken } from '@/services/tokenStorage';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -45,6 +49,7 @@ export default function ProfileScreen() {
     signOutDemo,
     updateProfile,
   } = useMobileStore();
+  const theme = useAppTheme();
   const { screenPadding, maxContentWidth } = useResponsive();
   const [activeTab, setActiveTab] = useState<'posts' | 'saved'>('posts');
   const [editOpen, setEditOpen] = useState(false);
@@ -74,8 +79,12 @@ export default function ProfileScreen() {
         if (!active) return;
         updateProfile({
           name: me.fullName,
+          email: me.email,
+          phone_number: me.phoneNumber ?? null,
           bio: me.bio,
           avatar_url: me.avatarUrl,
+          is_verified_artisan: me.isVerifiedArtisan,
+          artisan_label: me.artisanLabel ?? null,
         });
         setApiPosts(posts);
         setApiSaved(saved);
@@ -113,31 +122,41 @@ export default function ProfileScreen() {
     ? 'error'
     : 'loaded';
 
-  const handleSaveProfile = async (values: {
-    name: string;
-    bio: string;
-    avatar_url: string;
-  }) => {
+  const handleSaveProfile = async (values: EditProfileValues) => {
     const token = await getAccessToken();
     if (token) {
       const updated = await UserService.updateMyProfile({
         fullName: values.name,
+        email: values.email,
+        phoneNumber: values.phone_number || null,
         bio: values.bio || null,
         avatarUrl: values.avatar_url || null,
+        ...(values.newPassword
+          ? {
+              currentPassword: values.currentPassword,
+              newPassword: values.newPassword,
+            }
+          : {}),
       });
       updateProfile({
         name: updated.fullName,
+        email: updated.email,
+        phone_number: updated.phoneNumber ?? null,
         bio: updated.bio,
         avatar_url: updated.avatarUrl,
       });
     } else {
       updateProfile({
         name: values.name,
+        email: values.email,
+        phone_number: values.phone_number || null,
         bio: values.bio || null,
         avatar_url: values.avatar_url || null,
       });
     }
-    const successMsg = 'Lưu thay đổi hồ sơ thành công!';
+    const successMsg = values.newPassword
+      ? 'Đã cập nhật hồ sơ và mật khẩu thành công!'
+      : 'Lưu thay đổi hồ sơ thành công!';
     setSaveNotice(successMsg);
     if (Platform.OS !== 'web') {
       Alert.alert('Thành công', successMsg);
@@ -166,37 +185,66 @@ export default function ProfileScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.topRow}>
-            <Text style={styles.screenTitle}>Hồ sơ cá nhân</Text>
+            <Text style={[styles.screenTitle, { color: theme.textPrimary }]}>
+              Hồ sơ cá nhân
+            </Text>
             <TactilePressable
               onPress={() => router.push('/account/settings')}
               scaleTo={0.92}
               hitSlop={8}
-              style={[styles.settingsBtn, SOFT_SHADOW]}
+              style={[
+                styles.settingsBtn,
+                SOFT_SHADOW,
+                {
+                  backgroundColor: theme.surfaceCard,
+                  borderColor: theme.border,
+                },
+              ]}
             >
               <ApexIcon
                 name="settings"
                 size={20}
-                color={colors.brand.deepGreen}
+                color={theme.textPrimary}
               />
             </TactilePressable>
           </View>
 
-          <View style={styles.profileCard}>
-            <View style={styles.avatar}>
+          <View
+            style={[
+              styles.profileCard,
+              {
+                backgroundColor: theme.surfaceCardAlpha,
+                borderColor: theme.border,
+                borderWidth: theme.isDark ? 1 : 0,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.avatar,
+                theme.isDark && { backgroundColor: theme.surfaceMuted },
+              ]}
+            >
               {isAuthenticated && user.avatar_url ? (
                 <Image
                   source={{ uri: user.avatar_url }}
                   style={styles.avatarImage}
                 />
               ) : (
-                <Text style={styles.avatarText}>
+                <Text style={[styles.avatarText, { color: theme.textPrimary }]}>
                   {isAuthenticated ? user.avatar_initials : 'KH'}
                 </Text>
               )}
             </View>
-            <Text style={styles.name}>
+            <Text style={[styles.name, { color: theme.textPrimary }]}>
               {isAuthenticated ? user.name : 'Khách khám phá'}
             </Text>
+            {isAuthenticated && user.email ? (
+              <Text style={[styles.emailText, { color: theme.textSecondary }]}>
+                {user.email}
+                {user.phone_number ? ` · ${user.phone_number}` : ''}
+              </Text>
+            ) : null}
             {isAuthenticated && isVerifiedArtisan ? (
               <View style={{ marginTop: 4 }}>
                 <GoldTagBadge
@@ -205,7 +253,7 @@ export default function ProfileScreen() {
                 />
               </View>
             ) : null}
-            <Text style={styles.sub}>
+            <Text style={[styles.sub, { color: theme.textSecondary }]}>
               {isAuthenticated && user.bio ? user.bio : BRAND_INFO.slogan}
             </Text>
 
@@ -246,17 +294,28 @@ export default function ProfileScreen() {
 
           {isAuthenticated && (
             <View style={styles.tabsSection}>
-              <View style={styles.tabBar}>
+              <View
+                style={[
+                  styles.tabBar,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
                 <Pressable
                   onPress={() => setActiveTab('posts')}
                   style={[
                     styles.tabBtn,
-                    activeTab === 'posts' && styles.tabBtnActive,
+                    activeTab === 'posts' && {
+                      backgroundColor: theme.accent,
+                    },
                   ]}
                 >
                   <Text
                     style={[
                       styles.tabText,
+                      { color: theme.textSecondary },
                       activeTab === 'posts' && styles.tabTextActive,
                     ]}
                   >
@@ -267,12 +326,15 @@ export default function ProfileScreen() {
                   onPress={() => setActiveTab('saved')}
                   style={[
                     styles.tabBtn,
-                    activeTab === 'saved' && styles.tabBtnActive,
+                    activeTab === 'saved' && {
+                      backgroundColor: theme.accent,
+                    },
                   ]}
                 >
                   <Text
                     style={[
                       styles.tabText,
+                      { color: theme.textSecondary },
                       activeTab === 'saved' && styles.tabTextActive,
                     ]}
                   >
@@ -376,6 +438,45 @@ export default function ProfileScreen() {
                       ))}
                     </View>
                   )
+                ) : apiSaved ? (
+                  apiSaved.villages.length === 0 &&
+                  apiSaved.posts.length === 0 ? (
+                    <View style={styles.emptyCard}>
+                      <Text style={styles.emptyText}>
+                        Chưa có làng nghề hoặc bài viết nào trong mục Đã lưu.
+                      </Text>
+                      <PrimaryButton
+                        label="Khám phá làng nghề"
+                        onPress={() => router.push('/(tabs)/map')}
+                      />
+                    </View>
+                  ) : (
+                    <View style={{ gap: 10 }}>
+                      {apiSaved.villages.map((v) => (
+                        <VillageListItem
+                          key={v.id}
+                          title={v.name}
+                          subtitle={`${v.region} · ${v.province}`}
+                          imageUrl={v.thumbnailUrl ?? ''}
+                          onPress={() => router.push(`/villages/${v.slug}`)}
+                        />
+                      ))}
+                      {apiSaved.posts.map((post) => (
+                        <View
+                          key={post.bookmarkId}
+                          style={[styles.myPostCard, SOFT_SHADOW]}
+                        >
+                          <Text style={styles.myPostTitle} numberOfLines={1}>
+                            {post.title}
+                          </Text>
+                          <Text style={styles.myPostMeta} numberOfLines={1}>
+                            {post.likesCount} lượt thích · {post.commentsCount}{' '}
+                            bình luận
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )
                 ) : savedVillages.length === 0 ? (
                   <View style={styles.emptyCard}>
                     <Text style={styles.emptyText}>
@@ -403,38 +504,51 @@ export default function ProfileScreen() {
             </View>
           )}
 
-          <View style={styles.menuCard}>
+          <View
+            style={[
+              styles.menuCard,
+              {
+                backgroundColor: theme.surfaceCard,
+                borderColor: theme.border,
+                borderWidth: theme.isDark ? 1 : 0,
+              },
+            ]}
+          >
             <Pressable
               onPress={() => router.push('/contribute/new')}
-              style={styles.menuRow}
+              style={[styles.menuRow, { borderBottomColor: theme.border }]}
             >
               <Ionicons
                 name="create-outline"
                 size={20}
-                color={colors.brand.jadeGreen}
+                color={theme.accent}
               />
-              <Text style={styles.menuLabel}>Tạo bài viết chia sẻ mới</Text>
+              <Text style={[styles.menuLabel, { color: theme.textPrimary }]}>
+                Tạo bài viết chia sẻ mới
+              </Text>
               <Ionicons
                 name="chevron-forward"
                 size={18}
-                color={colors.text.secondary}
+                color={theme.textSecondary}
               />
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/account/support')}
-              style={styles.menuRow}
+              style={[styles.menuRow, { borderBottomColor: theme.border }]}
             >
               <Ionicons
                 name="help-circle-outline"
                 size={20}
-                color={colors.brand.jadeGreen}
+                color={theme.accent}
               />
-              <Text style={styles.menuLabel}>Trợ giúp & Phản hồi</Text>
+              <Text style={[styles.menuLabel, { color: theme.textPrimary }]}>
+                Trợ giúp & Phản hồi
+              </Text>
               <Ionicons
                 name="chevron-forward"
                 size={18}
-                color={colors.text.secondary}
+                color={theme.textSecondary}
               />
             </Pressable>
 
@@ -442,19 +556,22 @@ export default function ProfileScreen() {
               onPress={() => router.push('/account/settings')}
               style={[
                 styles.menuRow,
+                { borderBottomColor: theme.border },
                 !isAuthenticated && { borderBottomWidth: 0 },
               ]}
             >
               <Ionicons
                 name="settings-outline"
                 size={20}
-                color={colors.brand.jadeGreen}
+                color={theme.accent}
               />
-              <Text style={styles.menuLabel}>Cài đặt tài khoản</Text>
+              <Text style={[styles.menuLabel, { color: theme.textPrimary }]}>
+                Cài đặt tài khoản
+              </Text>
               <Ionicons
                 name="chevron-forward"
                 size={18}
-                color={colors.text.secondary}
+                color={theme.textSecondary}
               />
             </Pressable>
 
@@ -482,6 +599,8 @@ export default function ProfileScreen() {
         <EditProfileModal
           visible={editOpen}
           initialName={user.name}
+          initialEmail={user.email}
+          initialPhone={user.phone_number ?? ''}
           initialBio={user.bio ?? ''}
           initialAvatarUrl={user.avatar_url ?? ''}
           initialInitials={user.avatar_initials}
@@ -556,6 +675,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
+  },
+  emailText: {
+    fontSize: 12.5,
+    color: colors.text.secondary,
   },
   sub: {
     fontSize: 13,

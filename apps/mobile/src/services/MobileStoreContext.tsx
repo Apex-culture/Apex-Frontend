@@ -30,8 +30,12 @@ interface AuthPromptState {
 }
 
 export interface AuthSessionUserInput {
+  id?: string;
   name?: string;
   email?: string;
+  phone_number?: string | null;
+  avatar_url?: string | null;
+  bio?: string | null;
   role?: UserRole;
 }
 
@@ -50,6 +54,9 @@ interface MobileStoreValue {
   selectRole: (role: UserRole) => void;
   uiState: UiDemoState;
   setUiState: (s: UiDemoState) => void;
+  darkMode: boolean;
+  setDarkMode: (value: boolean) => void;
+  toggleDarkMode: () => void;
   authPrompt: AuthPromptState;
   dismissAuthPrompt: () => void;
   requireAuth: (reason: string, onAuthed: () => void, title?: string) => void;
@@ -58,8 +65,12 @@ interface MobileStoreValue {
   signOutDemo: () => void;
   updateProfile: (payload: {
     name: string;
+    email?: string;
+    phone_number?: string | null;
     bio?: string | null;
     avatar_url?: string | null;
+    is_verified_artisan?: boolean;
+    artisan_label?: string | null;
   }) => void;
   toggleSaveVillage: (villageId: string) => void;
   toggleSaveMedia: (mediaId: string) => void;
@@ -77,6 +88,8 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
   const [user, setUser] = useState<UserProfile>(DEMO_USER_PROFILE);
   const [activeRole, setActiveRole] = useState<UserRole>('explorer');
   const [uiState, setUiState] = useState<UiDemoState>('loaded');
+  const [darkMode, setDarkMode] = useState(false);
+  const toggleDarkMode = () => setDarkMode((prev) => !prev);
   const [contributions, setContributions] =
     useState<ContributionSubmission[]>(CONTRIBUTIONS_MOCK);
   const [authPrompt, setAuthPrompt] = useState<AuthPromptState>({
@@ -105,6 +118,14 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     }));
   };
 
+  const computeInitials = (value: string): string => {
+    const parts = value.trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return (value.trim().slice(0, 2) || 'AP').toUpperCase();
+  };
+
   const completeAuthSession = (payload: AuthSessionUserInput) => {
     const nextName = payload.name?.trim();
     const nextEmail = payload.email?.trim();
@@ -112,20 +133,32 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
 
     setIsAuthenticated(true);
     setActiveRole(nextRole);
+    setContributions([]);
     setUser((prev) => {
-      const resolvedName = nextName || prev.name;
-      const initials = resolvedName
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(-2)
-        .map((part) => part[0]?.toUpperCase() ?? '')
-        .join('');
+      const resolvedName =
+        nextName ||
+        (nextEmail ? nextEmail.split('@')[0] : '') ||
+        prev.name;
       return {
         ...prev,
+        id: payload.id || prev.id,
         name: resolvedName,
         email: nextEmail || prev.email,
+        phone_number:
+          payload.phone_number !== undefined
+            ? payload.phone_number
+            : prev.phone_number,
+        avatar_url:
+          payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+        bio: payload.bio !== undefined ? payload.bio : prev.bio,
         role: nextRole,
-        avatar_initials: initials || prev.avatar_initials,
+        avatar_initials: computeInitials(resolvedName),
+        points: 0,
+        completed_lessons: [],
+        unlocked_badges: [],
+        saved_village_ids: [],
+        saved_media_ids: [],
+        visited_village_ids: [],
       };
     });
     dismissAuthPrompt();
@@ -137,27 +170,34 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
 
   const signOutDemo = () => {
     setIsAuthenticated(false);
+    setUser(DEMO_USER_PROFILE);
+    setContributions(CONTRIBUTIONS_MOCK);
   };
 
-  const updateProfile = (payload: {
-    name: string;
-    bio?: string | null;
-    avatar_url?: string | null;
-  }) => {
+  const updateProfile: MobileStoreValue['updateProfile'] = (payload) => {
     const trimmedName = payload.name.trim();
-    const parts = trimmedName.split(/\s+/).filter(Boolean);
-    const initials =
-      parts.length >= 2
-        ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-        : (trimmedName.slice(0, 2) || 'AP').toUpperCase();
+    const nextName = trimmedName || user.name;
 
     setUser((prev) => ({
       ...prev,
-      name: trimmedName || prev.name,
-      avatar_initials: initials,
+      name: nextName,
+      email: payload.email !== undefined ? payload.email.trim() : prev.email,
+      phone_number:
+        payload.phone_number !== undefined
+          ? payload.phone_number
+          : prev.phone_number,
+      avatar_initials: computeInitials(nextName),
       bio: payload.bio !== undefined ? payload.bio : prev.bio,
       avatar_url:
         payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+      is_verified_artisan:
+        payload.is_verified_artisan !== undefined
+          ? payload.is_verified_artisan
+          : prev.is_verified_artisan,
+      artisan_label:
+        payload.artisan_label !== undefined
+          ? payload.artisan_label
+          : prev.artisan_label,
     }));
   };
 
@@ -240,6 +280,9 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         selectRole,
         uiState,
         setUiState,
+        darkMode,
+        setDarkMode,
+        toggleDarkMode,
         authPrompt,
         dismissAuthPrompt,
         requireAuth,

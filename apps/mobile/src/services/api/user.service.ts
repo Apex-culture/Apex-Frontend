@@ -28,6 +28,7 @@ export interface ExplorerHistoryData {
 export interface PersonalProfileData {
   id: string;
   email: string;
+  phoneNumber?: string | null;
   fullName: string;
   role: 'MEMBER' | 'ARTISAN' | 'ADMIN';
   avatarUrl: string | null;
@@ -42,8 +43,12 @@ export interface PersonalProfileData {
 
 export interface UpdatePersonalProfilePayload {
   fullName?: string;
+  email?: string;
+  phoneNumber?: string | null;
   avatarUrl?: string | null;
   bio?: string | null;
+  currentPassword?: string;
+  newPassword?: string;
 }
 
 export interface MyPostSummary {
