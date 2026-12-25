@@ -25,7 +25,14 @@ import {
 
 interface AuthPromptState {
   visible: boolean;
+  title?: string;
   reason: string;
+}
+
+export interface AuthSessionUserInput {
+  name?: string;
+  email?: string;
+  role?: UserRole;
 }
 
 interface MobileStoreValue {
@@ -45,8 +52,9 @@ interface MobileStoreValue {
   setUiState: (s: UiDemoState) => void;
   authPrompt: AuthPromptState;
   dismissAuthPrompt: () => void;
-  requireAuth: (reason: string, onAuthed: () => void) => void;
-  signInDemo: (name?: string, email?: string) => void;
+  requireAuth: (reason: string, onAuthed: () => void, title?: string) => void;
+  signInDemo: (name?: string, email?: string, role?: UserRole) => void;
+  completeAuthSession: (payload: AuthSessionUserInput) => void;
   signOutDemo: () => void;
   updateProfile: (payload: {
     name: string;
@@ -64,11 +72,7 @@ interface MobileStoreValue {
 
 const MobileStoreContext = createContext<MobileStoreValue | null>(null);
 
-export function MobileStoreProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function MobileStoreProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<UserProfile>(DEMO_USER_PROFILE);
   const [activeRole, setActiveRole] = useState<UserRole>('explorer');
@@ -83,11 +87,11 @@ export function MobileStoreProvider({
   const publicArtisans = ARTISANS_MOCK.filter(isPubliclyVisibleArtisan);
 
   const dismissAuthPrompt = () =>
-    setAuthPrompt({ visible: false, reason: '' });
+    setAuthPrompt({ visible: false, title: undefined, reason: '' });
 
-  const requireAuth = (reason: string, onAuthed: () => void) => {
+  const requireAuth = (reason: string, onAuthed: () => void, title?: string) => {
     if (!isAuthenticated) {
-      setAuthPrompt({ visible: true, reason });
+      setAuthPrompt({ visible: true, title, reason });
       return;
     }
     onAuthed();
@@ -101,15 +105,34 @@ export function MobileStoreProvider({
     }));
   };
 
-  const signInDemo = (name?: string, email?: string) => {
+  const completeAuthSession = (payload: AuthSessionUserInput) => {
+    const nextName = payload.name?.trim();
+    const nextEmail = payload.email?.trim();
+    const nextRole = payload.role ?? (user.role === 'guest' ? 'explorer' : user.role);
+
     setIsAuthenticated(true);
-    setUser((prev) => ({
-      ...prev,
-      name: name?.trim() || prev.name,
-      email: email?.trim() || prev.email,
-      role: prev.role === 'guest' ? 'explorer' : prev.role,
-    }));
+    setActiveRole(nextRole);
+    setUser((prev) => {
+      const resolvedName = nextName || prev.name;
+      const initials = resolvedName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(-2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('');
+      return {
+        ...prev,
+        name: resolvedName,
+        email: nextEmail || prev.email,
+        role: nextRole,
+        avatar_initials: initials || prev.avatar_initials,
+      };
+    });
     dismissAuthPrompt();
+  };
+
+  const signInDemo = (name?: string, email?: string, role?: UserRole) => {
+    completeAuthSession({ name, email, role });
   };
 
   const signOutDemo = () => {
@@ -221,6 +244,7 @@ export function MobileStoreProvider({
         dismissAuthPrompt,
         requireAuth,
         signInDemo,
+        completeAuthSession,
         signOutDemo,
         updateProfile,
         toggleSaveVillage,
