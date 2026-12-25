@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Alert,
   Image,
@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii, type UiDemoState } from '@apex/shared';
 import {
@@ -59,52 +59,54 @@ export default function ProfileScreen() {
   const [apiPosts, setApiPosts] = useState<MyPostSummary[] | null>(null);
   const [apiSaved, setApiSaved] = useState<MySavedSummary | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    async function loadRealProfile() {
-      const token = await getAccessToken();
-      if (!token || !isAuthenticated) {
-        setApiPosts(null);
-        setApiSaved(null);
-        return;
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      async function loadRealProfile() {
+        const token = await getAccessToken();
+        if (!token || !isAuthenticated) {
+          setApiPosts(null);
+          setApiSaved(null);
+          return;
+        }
+        setApiLoading(true);
+        setApiError(null);
+        try {
+          const [me, posts, saved] = await Promise.all([
+            UserService.getMyProfile(),
+            UserService.getMyPosts(),
+            UserService.getMySaved(),
+          ]);
+          if (!active) return;
+          updateProfile({
+            name: me.fullName,
+            email: me.email,
+            phone_number: me.phoneNumber ?? null,
+            bio: me.bio,
+            avatar_url: me.avatarUrl,
+            is_verified_artisan: me.isVerifiedArtisan,
+            artisan_label: me.artisanLabel ?? null,
+          });
+          setApiPosts(posts);
+          setApiSaved(saved);
+        } catch (err) {
+          if (!active) return;
+          setApiError(
+            err instanceof Error
+              ? err.message
+              : 'Không thể tải dữ liệu hồ sơ từ máy chủ.'
+          );
+        } finally {
+          if (active) setApiLoading(false);
+        }
       }
-      setApiLoading(true);
-      setApiError(null);
-      try {
-        const [me, posts, saved] = await Promise.all([
-          UserService.getMyProfile(),
-          UserService.getMyPosts(),
-          UserService.getMySaved(),
-        ]);
-        if (!active) return;
-        updateProfile({
-          name: me.fullName,
-          email: me.email,
-          phone_number: me.phoneNumber ?? null,
-          bio: me.bio,
-          avatar_url: me.avatarUrl,
-          is_verified_artisan: me.isVerifiedArtisan,
-          artisan_label: me.artisanLabel ?? null,
-        });
-        setApiPosts(posts);
-        setApiSaved(saved);
-      } catch (err) {
-        if (!active) return;
-        setApiError(
-          err instanceof Error
-            ? err.message
-            : 'Không thể tải dữ liệu hồ sơ từ máy chủ.'
-        );
-      } finally {
-        if (active) setApiLoading(false);
-      }
-    }
-    void loadRealProfile();
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
+      void loadRealProfile();
+      return () => {
+        active = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isAuthenticated])
+  );
 
   const savedVillages = villages.filter((v) =>
     user.saved_village_ids.includes(v.id)
