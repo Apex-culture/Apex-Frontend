@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import { useMobileStore } from '@/services/MobileStoreContext';
-import { PrimaryButton, SecondaryButton } from './Buttons';
+import { PrimaryButton } from './Buttons';
 
 /**
  * Popup nhắc đăng nhập khi Khách bấm Lưu bài viết / Lưu địa điểm / Đóng góp câu chuyện
@@ -12,7 +12,7 @@ import { PrimaryButton, SecondaryButton } from './Buttons';
  */
 export function AuthRequiredModal() {
   const router = useRouter();
-  const { authPrompt, dismissAuthPrompt, signInDemo } = useMobileStore();
+  const { authPrompt, dismissAuthPrompt } = useMobileStore();
 
   return (
     <Modal
@@ -39,12 +39,7 @@ export function AuthRequiredModal() {
             }}
             style={{ width: '100%', marginTop: 12 }}
           />
-          <SecondaryButton
-            label="Vào nhanh tài khoản Demo (Nguyễn Mạnh)"
-            onPress={() => signInDemo()}
-            style={{ width: '100%', marginTop: 8 }}
-          />
-          <Pressable onPress={dismissAuthPrompt} style={{ marginTop: 10 }}>
+          <Pressable onPress={dismissAuthPrompt} style={{ marginTop: 12 }}>
             <Text style={styles.cancelText}>Để sau, tiếp tục xem tự do</Text>
           </Pressable>
         </View>
