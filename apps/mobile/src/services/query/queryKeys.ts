@@ -2,14 +2,22 @@ import type { VillagesQueryParams } from '../api/village.service';
 
 export const queryKeys = {
   health: ['health'] as const,
+  posts: {
+    all: ['posts'] as const,
+    list: () => ['posts', 'list'] as const,
+    detail: (postId: string) => ['posts', 'detail', postId] as const,
+  },
+  bookmarks: {
+    all: ['bookmarks'] as const,
+    list: (type?: string) => ['bookmarks', 'list', type ?? 'all'] as const,
+  },
   auth: {
     all: ['auth'] as const,
     me: () => ['auth', 'me'] as const,
   },
   villages: {
     all: ['villages'] as const,
-    list: (params?: VillagesQueryParams) =>
-      ['villages', 'list', params ?? {}] as const,
+    list: (params?: VillagesQueryParams) => ['villages', 'list', params ?? {}] as const,
     detail: (slug: string) => ['villages', 'detail', slug] as const,
   },
   artisans: {
@@ -20,8 +28,7 @@ export const queryKeys = {
   },
   quizzes: {
     all: ['quizzes'] as const,
-    list: (villageId?: string) =>
-      ['quizzes', 'list', villageId ?? 'all'] as const,
+    list: (villageId?: string) => ['quizzes', 'list', villageId ?? 'all'] as const,
     learningPacks: () => ['quizzes', 'learning-packs'] as const,
     learningPack: (slug: string) => ['quizzes', 'learning-pack', slug] as const,
     badges: () => ['quizzes', 'badges'] as const,

@@ -47,6 +47,7 @@ interface MobileStoreValue {
   dismissAuthPrompt: () => void;
   requireAuth: (reason: string, onAuthed: () => void) => void;
   signInDemo: (name?: string, email?: string) => void;
+  signInWithAccount: (name: string, email: string) => void;
   signOutDemo: () => void;
   toggleSaveVillage: (villageId: string) => void;
   toggleSaveMedia: (mediaId: string) => void;
@@ -59,11 +60,7 @@ interface MobileStoreValue {
 
 const MobileStoreContext = createContext<MobileStoreValue | null>(null);
 
-export function MobileStoreProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function MobileStoreProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<UserProfile>(DEMO_USER_PROFILE);
   const [activeRole, setActiveRole] = useState<UserRole>('explorer');
@@ -77,8 +74,7 @@ export function MobileStoreProvider({
 
   const publicArtisans = ARTISANS_MOCK.filter(isPubliclyVisibleArtisan);
 
-  const dismissAuthPrompt = () =>
-    setAuthPrompt({ visible: false, reason: '' });
+  const dismissAuthPrompt = () => setAuthPrompt({ visible: false, reason: '' });
 
   const requireAuth = (reason: string, onAuthed: () => void) => {
     if (!isAuthenticated) {
@@ -105,6 +101,17 @@ export function MobileStoreProvider({
       ...prev,
       name: name?.trim() || prev.name,
       email: email?.trim() || prev.email,
+      role: prev.role === 'guest' ? 'explorer' : prev.role,
+    }));
+    dismissAuthPrompt();
+  };
+
+  const signInWithAccount = (name: string, email: string) => {
+    setIsAuthenticated(true);
+    setUser((prev) => ({
+      ...prev,
+      name: name.trim() || prev.name,
+      email: email.trim() || prev.email,
       role: prev.role === 'guest' ? 'explorer' : prev.role,
     }));
     dismissAuthPrompt();
@@ -197,6 +204,7 @@ export function MobileStoreProvider({
         dismissAuthPrompt,
         requireAuth,
         signInDemo,
+        signInWithAccount,
         signOutDemo,
         toggleSaveVillage,
         toggleSaveMedia,

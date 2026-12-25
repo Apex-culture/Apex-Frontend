@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   SafeAreaView,
@@ -10,18 +11,9 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  colors,
-  matchesVietnameseQuery,
-  radii,
-  type CraftCategory,
-} from '@apex/shared';
+import { colors, matchesVietnameseQuery, radii, type CraftCategory } from '@apex/shared';
 import { ApexBrandHeader } from '@/components/ui/ApexLogo';
-import {
-  CraftVillageCard,
-  NotificationBellButton,
-  SearchBar,
-} from '@/components/ui';
+import { CraftVillageCard, NotificationBellButton, SearchBar } from '@/components/ui';
 import { useResponsive } from '@/components/ui/useResponsive';
 import {
   CraftCategorySvg,
@@ -34,6 +26,8 @@ import {
   StateContainer,
   TactilePressable,
 } from '@/components/ui/Primitives';
+import { CommunityPostCard } from '@/components/ui/CommunityPostCard';
+import { usePostsQuery } from '@/hooks/queries/useApiQueries';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
 
@@ -60,15 +54,11 @@ export default function HomeScreen() {
   } = useMobileStore();
   const [query, setQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
-  const {
-    isSmallPhone,
-    isTablet,
-    gridColumns,
-    screenPadding,
-    maxContentWidth,
-  } = useResponsive();
+  const { isSmallPhone, isTablet, gridColumns, screenPadding, maxContentWidth } =
+    useResponsive();
   const heroHeight = isTablet ? 210 : isSmallPhone ? 150 : 168;
   const catSize = isSmallPhone ? 52 : 60;
+  const postsQuery = usePostsQuery();
 
   const filteredVillages = villages.filter((v) => {
     const matchCat = !selectedCat || v.category === selectedCat;
@@ -106,10 +96,7 @@ export default function HomeScreen() {
           {/* Top Header */}
           <View style={styles.header}>
             <ApexBrandHeader compact />
-            <NotificationBellButton
-              count={2}
-              onPress={() => router.push('/spotlight')}
-            />
+            <NotificationBellButton count={2} onPress={() => router.push('/spotlight')} />
           </View>
 
           {/* Greeting */}
@@ -157,6 +144,36 @@ export default function HomeScreen() {
               </View>
             </TactilePressable>
 
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Bảng tin làng nghề</Text>
+              <Text style={styles.seeAll}>Mới nhất</Text>
+            </View>
+            {postsQuery.isLoading ? (
+              <View style={styles.feedState}>
+                <ActivityIndicator color={colors.brand.jadeGreen} />
+                <Text style={styles.feedStateText}>Đang tải bài viết...</Text>
+              </View>
+            ) : postsQuery.isError ? (
+              <View style={styles.feedState}>
+                <Text style={styles.feedStateText}>
+                  Không thể tải bảng tin. Vui lòng thử lại.
+                </Text>
+                <Pressable onPress={() => void postsQuery.refetch()}>
+                  <Text style={styles.seeAll}>Thử lại</Text>
+                </Pressable>
+              </View>
+            ) : postsQuery.data?.length ? (
+              <View style={{ gap: 12 }}>
+                {postsQuery.data.map((post) => (
+                  <CommunityPostCard key={post.id} post={post} />
+                ))}
+              </View>
+            ) : (
+              <View style={styles.feedState}>
+                <Text style={styles.feedStateText}>Chưa có bài viết cộng đồng nào.</Text>
+              </View>
+            )}
+
             {/* Danh mục nổi bật (4 custom craft SVG circles) */}
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Danh mục nổi bật</Text>
@@ -190,11 +207,7 @@ export default function HomeScreen() {
                     >
                       <CraftCategorySvg
                         category={cat.key}
-                        color={
-                          active
-                            ? colors.text.onPrimary
-                            : colors.brand.jadeGreen
-                        }
+                        color={active ? colors.text.onPrimary : colors.brand.jadeGreen}
                       />
                     </View>
                     <Text
@@ -266,10 +279,7 @@ export default function HomeScreen() {
                   scaleTo={0.97}
                   style={styles.packCard}
                 >
-                  <Image
-                    source={CRAFT_ASSETS_IMG}
-                    style={styles.packThumb}
-                  />
+                  <Image source={CRAFT_ASSETS_IMG} style={styles.packThumb} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={styles.packTag}>
                       GÓI BÀI HỌC · {pack.estimated_minutes} PHÚT
@@ -297,19 +307,13 @@ export default function HomeScreen() {
               <Image source={LANDSCAPE_IMG} style={styles.contribBg} />
               <View style={styles.contribOverlay}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.contribTitle}>
-                    Đóng góp câu chuyện làng nghề
-                  </Text>
+                  <Text style={styles.contribTitle}>Đóng góp câu chuyện làng nghề</Text>
                   <Text style={styles.contribSub}>
                     Dành cho Nghệ nhân & Cộng tác viên lưu giữ di sản
                   </Text>
                 </View>
                 <View style={styles.contribIconCircle}>
-                  <Ionicons
-                    name="add"
-                    size={22}
-                    color={colors.surface.white}
-                  />
+                  <Ionicons name="add" size={22} color={colors.surface.white} />
                 </View>
               </View>
             </TactilePressable>
@@ -395,6 +399,19 @@ const styles = StyleSheet.create({
     fontFamily: SERIF_FONT,
   },
   seeAll: { fontSize: 12.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  feedState: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.surface.white,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+  },
+  feedStateText: { color: colors.text.secondary, fontSize: 13 },
   catRow: { flexDirection: 'row', justifyContent: 'space-between' },
   catItem: { alignItems: 'center', gap: 6, flex: 1 },
   catCircle: {

@@ -19,6 +19,7 @@ export type ApexIconName =
   | 'calendar'
   | 'helpCircle'
   | 'share'
+  | 'bookmark'
   | 'star';
 
 export interface ApexIconProps {
@@ -48,9 +49,7 @@ export function ApexIcon({
 }: ApexIconProps) {
   const resolvedColor =
     color ??
-    (name === 'trophy' || name === 'star'
-      ? colors.brand.gold
-      : colors.brand.jadeGreen);
+    (name === 'trophy' || name === 'star' ? colors.brand.gold : colors.brand.jadeGreen);
   const isFilled = variant === 'filled';
   const strokeWidth = 1.9;
 
@@ -374,6 +373,18 @@ export function ApexIcon({
             />
           </Svg>
         );
+      case 'bookmark':
+        return (
+          <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M6.5 4.5C6.5 3.95 6.95 3.5 7.5 3.5H16.5C17.05 3.5 17.5 3.95 17.5 4.5V20.5L12 16.5L6.5 20.5V4.5Z"
+              fill={isFilled ? resolvedColor : 'none'}
+              stroke={resolvedColor}
+              strokeWidth={strokeWidth}
+              strokeLinejoin="round"
+            />
+          </Svg>
+        );
       case 'star':
         return (
           <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -395,12 +406,7 @@ export function ApexIcon({
 
   return (
     <View
-      style={[
-        styles.tile,
-        SOFT_SHADOW,
-        { width: tileSize, height: tileSize },
-        style,
-      ]}
+      style={[styles.tile, SOFT_SHADOW, { width: tileSize, height: tileSize }, style]}
     >
       {renderSvg()}
     </View>

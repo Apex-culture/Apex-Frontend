@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import { useMobileStore } from '@/services/MobileStoreContext';
@@ -12,6 +12,7 @@ import { PrimaryButton, SecondaryButton } from './Buttons';
  */
 export function AuthRequiredModal() {
   const router = useRouter();
+  const pathname = usePathname();
   const { authPrompt, dismissAuthPrompt, signInDemo } = useMobileStore();
 
   return (
@@ -24,7 +25,11 @@ export function AuthRequiredModal() {
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <View style={styles.iconCircle}>
-            <Ionicons name="person-circle-outline" size={34} color={colors.brand.jadeGreen} />
+            <Ionicons
+              name="person-circle-outline"
+              size={34}
+              color={colors.brand.jadeGreen}
+            />
           </View>
           <Text style={styles.title}>Đăng nhập để tiếp tục</Text>
           <Text style={styles.body}>
@@ -35,7 +40,10 @@ export function AuthRequiredModal() {
             label="Đăng nhập / Đăng ký"
             onPress={() => {
               dismissAuthPrompt();
-              router.push('/(auth)/login');
+              router.push({
+                pathname: '/(auth)/login',
+                params: { returnUrl: pathname },
+              });
             }}
             style={{ width: '100%', marginTop: 12 }}
           />

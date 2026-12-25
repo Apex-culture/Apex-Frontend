@@ -1,37 +1,58 @@
 import React, { useState } from 'react';
-import {
-  Pressable,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { colors, radii } from '@apex/shared';
 import { ApexBrandHeader } from '@/components/ui/ApexLogo';
-import {
-  ApexHeader,
-  PrimaryButton,
-  SOFT_SHADOW,
-  useResponsive,
-} from '@/components/ui';
+import { ApexHeader, PrimaryButton, SOFT_SHADOW, useResponsive } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { AuthService } from '@/services/api';
 import { safeBack } from '@/utils/navigation';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { signInDemo } = useMobileStore();
+  const { returnUrl } = useLocalSearchParams<{ returnUrl?: string }>();
+  const { signInWithAccount } = useMobileStore();
   const { screenPadding, maxContentWidth } = useResponsive();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('Nguyễn Mạnh');
-  const [email, setEmail] = useState('nguyen.manh@apex-heritage.vn');
-  const [password, setPassword] = useState('123456');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const handleSubmit = () => {
-    signInDemo(mode === 'register' ? name : undefined, email);
-    router.replace('/(tabs)');
+  const handleSubmit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setErrorMessage('');
+    try {
+      const response =
+        mode === 'login'
+          ? await AuthService.login({ email, password })
+          : await AuthService.register({
+              fullName: name,
+              email,
+              password,
+              role: 'MEMBER',
+            });
+      signInWithAccount(
+        response.user.fullName ?? response.user.name ?? name,
+        response.user.email
+      );
+      const destination =
+        typeof returnUrl === 'string' &&
+        returnUrl.startsWith('/') &&
+        !returnUrl.startsWith('//') &&
+        !returnUrl.startsWith('/\\')
+          ? returnUrl
+          : '/(tabs)';
+      router.replace(destination as Href);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Không thể đăng nhập. Vui lòng thử lại.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -57,12 +78,7 @@ export default function LoginScreen() {
               onPress={() => setMode('login')}
               style={[styles.tab, mode === 'login' && styles.tabActive]}
             >
-              <Text
-                style={[
-                  styles.tabText,
-                  mode === 'login' && styles.tabTextActive,
-                ]}
-              >
+              <Text style={[styles.tabText, mode === 'login' && styles.tabTextActive]}>
                 Đăng nhập
               </Text>
             </Pressable>
@@ -70,12 +86,7 @@ export default function LoginScreen() {
               onPress={() => setMode('register')}
               style={[styles.tab, mode === 'register' && styles.tabActive]}
             >
-              <Text
-                style={[
-                  styles.tabText,
-                  mode === 'register' && styles.tabTextActive,
-                ]}
-              >
+              <Text style={[styles.tabText, mode === 'register' && styles.tabTextActive]}>
                 Đăng ký
               </Text>
             </Pressable>
@@ -99,6 +110,7 @@ export default function LoginScreen() {
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
+              autoCapitalize="none"
               placeholder="email@domain.vn"
               style={styles.input}
             />
@@ -124,9 +136,17 @@ export default function LoginScreen() {
             </Pressable>
           )}
 
+          {errorMessage ? (
+            <Text accessibilityRole="alert" style={styles.errorMessage}>
+              {errorMessage}
+            </Text>
+          ) : null}
+
           <PrimaryButton
             label={mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
             onPress={handleSubmit}
+            disabled={submitting}
+            loading={submitting}
             style={{ marginTop: 12 }}
           />
         </View>
@@ -174,4 +194,5 @@ const styles = StyleSheet.create({
   },
   forgotLink: { alignSelf: 'flex-end' },
   forgotText: { fontSize: 12.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  errorMessage: { color: colors.semantic.error, fontSize: 13, lineHeight: 18 },
 });
