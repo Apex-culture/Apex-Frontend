@@ -56,6 +56,11 @@ interface MobileStoreValue {
   signInDemo: (name?: string, email?: string, role?: UserRole) => void;
   completeAuthSession: (payload: AuthSessionUserInput) => void;
   signOutDemo: () => void;
+  updateProfile: (payload: {
+    name: string;
+    bio?: string | null;
+    avatar_url?: string | null;
+  }) => void;
   toggleSaveVillage: (villageId: string) => void;
   toggleSaveMedia: (mediaId: string) => void;
   completeLearningPack: (packId: string) => void;
@@ -98,9 +103,6 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       ...prev,
       role,
     }));
-    if (role === 'contributor' || role === 'teacher') {
-      setIsAuthenticated(true);
-    }
   };
 
   const completeAuthSession = (payload: AuthSessionUserInput) => {
@@ -135,6 +137,28 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
 
   const signOutDemo = () => {
     setIsAuthenticated(false);
+  };
+
+  const updateProfile = (payload: {
+    name: string;
+    bio?: string | null;
+    avatar_url?: string | null;
+  }) => {
+    const trimmedName = payload.name.trim();
+    const parts = trimmedName.split(/\s+/).filter(Boolean);
+    const initials =
+      parts.length >= 2
+        ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+        : (trimmedName.slice(0, 2) || 'AP').toUpperCase();
+
+    setUser((prev) => ({
+      ...prev,
+      name: trimmedName || prev.name,
+      avatar_initials: initials,
+      bio: payload.bio !== undefined ? payload.bio : prev.bio,
+      avatar_url:
+        payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+    }));
   };
 
   const toggleSaveVillage = (villageId: string) => {
@@ -222,6 +246,7 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         signInDemo,
         completeAuthSession,
         signOutDemo,
+        updateProfile,
         toggleSaveVillage,
         toggleSaveMedia,
         completeLearningPack,

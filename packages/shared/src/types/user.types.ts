@@ -9,6 +9,10 @@ export interface UserProfile {
   email: string;
   role: UserRole;
   avatar_initials: string;
+  avatar_url?: string | null;
+  bio?: string | null;
+  is_verified_artisan?: boolean;
+  artisan_label?: string | null;
   points: number;
   completed_lessons: string[];
   unlocked_badges: string[];
