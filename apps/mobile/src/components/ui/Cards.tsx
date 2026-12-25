@@ -107,16 +107,25 @@ export function CraftVillageCard({
         <Text style={styles.villageName} numberOfLines={1}>
           {displayName}
         </Text>
-        <View style={styles.villageMetaRow}>
-          <ApexIcon
-            name="mapPin"
-            size={12}
-            variant="filled"
-            color={colors.brand.jadeGreen}
-          />
-          <Text style={styles.villageLoc} numberOfLines={1}>
-            {village.district}, {village.province}
-          </Text>
+        <View style={styles.villageFooterRow}>
+          <View style={styles.villageMetaRow}>
+            <ApexIcon
+              name="mapPin"
+              size={12}
+              variant="filled"
+              color={colors.brand.jadeGreen}
+            />
+            <Text style={styles.villageLoc} numberOfLines={1}>
+              {village.province}
+            </Text>
+          </View>
+          <View style={styles.villageArrowBtn}>
+            <Ionicons
+              name="arrow-forward"
+              size={13}
+              color={colors.brand.jadeGreen}
+            />
+          </View>
         </View>
       </View>
     </TactilePressable>
@@ -269,22 +278,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  villageBody: { padding: 10 },
+  villageBody: { padding: 11, gap: 6 },
   villageName: {
     fontSize: 14,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
+  villageFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
   villageMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 4,
+    flex: 1,
   },
   villageLoc: {
     fontSize: 12,
     color: colors.text.secondary,
     flex: 1,
+  },
+  villageArrowBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.surface.jadeTint,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quizOption: {
     flexDirection: 'row',

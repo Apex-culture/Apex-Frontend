@@ -25,27 +25,59 @@ import {
 } from '@/components/ui';
 import { useResponsive } from '@/components/ui/useResponsive';
 import {
-  CraftCategorySvg,
   HeritageMobileCanvas,
   SERIF_FONT,
   SOFT_SHADOW,
 } from '@/components/ui/HeritageDecorations';
 import {
-  GoldPillButton,
   StateContainer,
   TactilePressable,
 } from '@/components/ui/Primitives';
 import { useMobileStore } from '@/services/MobileStoreContext';
-import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
+import { CATEGORY_ASSETS, HERITAGE_ASSETS } from '@/constants/heritageAssets';
 
 const LANDSCAPE_IMG = HERITAGE_ASSETS.bottomWave;
 const CRAFT_ASSETS_IMG = HERITAGE_ASSETS.onboardingPottery;
 
-const CATEGORIES: Array<{ key: 'Gốm' | 'Mộc' | 'Dệt' | 'Tranh'; label: string }> = [
+const CATEGORIES: Array<{ key: CraftCategory; label: string }> = [
   { key: 'Gốm', label: 'Gốm' },
   { key: 'Mộc', label: 'Mộc' },
   { key: 'Dệt', label: 'Dệt' },
   { key: 'Tranh', label: 'Tranh' },
+  { key: 'Đá', label: 'Đá' },
+];
+
+const HERO_SLIDES = [
+  {
+    id: 'heritage',
+    badge: 'DI SẢN VIỆT NAM',
+    title: 'Tinh hoa\nnghề Việt',
+    subtitle: 'Khám phá vẻ đẹp\nlàng nghề truyền thống',
+    cta: 'Khám phá ngay',
+    image:
+      'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1000&q=80',
+    route: '/(tabs)/map' as const,
+  },
+  {
+    id: 'pottery',
+    badge: 'LÀNG NGHỀ 500+ NĂM',
+    title: 'Đất nung\nThanh Hà',
+    subtitle: 'Hơi thở đất và lửa\nbên dòng sông Thu Bồn',
+    cta: 'Xem làng nghề',
+    image:
+      'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=1000&q=80',
+    route: '/villages/gom-thanh-ha' as const,
+  },
+  {
+    id: 'spotlight',
+    badge: 'CHUYỆN NGHỆ NHÂN',
+    title: 'Giữ lửa\nnghề xưa',
+    subtitle: 'Lắng nghe câu chuyện\ntừ những người giữ nghề',
+    cta: 'Đọc ngay',
+    image:
+      'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=1000&q=80',
+    route: '/spotlight' as const,
+  },
 ];
 
 export default function HomeScreen() {
@@ -58,11 +90,13 @@ export default function HomeScreen() {
     isAuthenticated,
     activeRole,
     user,
+    toggleSaveVillage,
     requireAuth,
     logoutSession,
   } = useMobileStore();
   const [query, setQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
+  const [heroIndex, setHeroIndex] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const {
     isSmallPhone,
@@ -71,8 +105,8 @@ export default function HomeScreen() {
     screenPadding,
     maxContentWidth,
   } = useResponsive();
-  const heroHeight = isTablet ? 210 : isSmallPhone ? 150 : 168;
-  const catSize = isSmallPhone ? 52 : 60;
+  const heroHeight = isTablet ? 236 : isSmallPhone ? 188 : 208;
+  const activeSlide = HERO_SLIDES[heroIndex] ?? HERO_SLIDES[0];
 
   const filteredVillages = villages.filter((v) => {
     const matchCat = !selectedCat || v.category === selectedCat;
@@ -93,7 +127,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <HeritageMobileCanvas showTopClouds>
+    <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
           contentContainerStyle={[
@@ -268,16 +302,6 @@ export default function HomeScreen() {
             </Pressable>
           </Modal>
 
-          {/* Greeting */}
-          <View style={styles.greeting}>
-            <Text style={styles.greetTitle}>
-              Xin chào{isAuthenticated ? `, ${user.name}` : '!'}
-            </Text>
-            <Text style={styles.greetSub}>
-              Cùng khám phá vẻ đẹp làng nghề Việt Nam nhé!
-            </Text>
-          </View>
-
           {/* Search Input */}
           <SearchBar
             value={query}
@@ -286,77 +310,96 @@ export default function HomeScreen() {
           />
 
           <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
-            {/* Hero Banner matching 2. Trang chủ */}
+            {/* Hero Banner matching reference layout */}
             <TactilePressable
-              onPress={() => router.push('/spotlight')}
-              scaleTo={0.98}
+              onPress={() => router.push(activeSlide.route)}
+              scaleTo={0.985}
               style={[styles.heroCard, { height: heroHeight }]}
             >
-              <Image
-                source={{
-                  uri: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1000&q=80',
-                }}
-                style={styles.heroBg}
-              />
+              <Image source={{ uri: activeSlide.image }} style={styles.heroBg} />
               <View style={styles.heroOverlay}>
-                <View style={styles.heroBadge}>
-                  <Ionicons name="sparkles" size={11} color={colors.brand.gold} />
-                  <Text style={styles.heroBadgeText}>DI SẢN VIỆT NAM</Text>
+                <View style={styles.heroContent}>
+                  <View style={styles.heroBadge}>
+                    <Ionicons name="star" size={11} color={colors.brand.gold} />
+                    <Text style={styles.heroBadgeText}>{activeSlide.badge}</Text>
+                  </View>
+                  <Text style={styles.heroTitle}>{activeSlide.title}</Text>
+                  <Text style={styles.heroSubtitle}>{activeSlide.subtitle}</Text>
+                  <TactilePressable
+                    onPress={() => router.push(activeSlide.route)}
+                    scaleTo={0.95}
+                    style={styles.heroCtaBtn}
+                  >
+                    <Text style={styles.heroCtaText}>{activeSlide.cta}</Text>
+                    <Ionicons
+                      name="arrow-forward"
+                      size={14}
+                      color={colors.brand.deepGreen}
+                    />
+                  </TactilePressable>
                 </View>
-                <Text style={styles.heroTitle}>Tinh hoa{'\n'}nghề Việt</Text>
-                <GoldPillButton
-                  label="Khám phá"
-                  iconRight="arrow-forward"
-                  onPress={() => router.push('/(tabs)/map')}
-                  style={{ alignSelf: 'flex-start', marginTop: 10 }}
-                />
+
+                {/* Carousel Pagination Dots */}
+                <View style={styles.heroDotsRow}>
+                  {HERO_SLIDES.map((slide, idx) => {
+                    const active = idx === heroIndex;
+                    return (
+                      <Pressable
+                        key={slide.id}
+                        onPress={() => setHeroIndex(idx)}
+                        hitSlop={8}
+                        style={[
+                          styles.heroDot,
+                          active && styles.heroDotActive,
+                        ]}
+                      />
+                    );
+                  })}
+                </View>
               </View>
             </TactilePressable>
 
-            {/* Danh mục nổi bật (4 custom craft SVG circles) */}
+            {/* Danh mục nổi bật (Illustrated rounded-square cards) */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Danh mục nổi bật</Text>
+              <View style={styles.sectionTitleWrap}>
+                <View style={styles.sectionAccentBar} />
+                <Text style={styles.sectionTitle}>Danh mục nổi bật</Text>
+              </View>
               <Pressable onPress={() => setSelectedCat(null)}>
                 <Text style={styles.seeAll}>
                   {selectedCat ? 'Bỏ lọc' : 'Xem tất cả ›'}
                 </Text>
               </Pressable>
             </View>
-            <View style={styles.catRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.catScrollRow}
+            >
               {CATEGORIES.map((cat) => {
                 const active = selectedCat === cat.key;
                 return (
                   <TactilePressable
                     key={cat.key}
                     onPress={() => setSelectedCat(active ? null : cat.key)}
-                    scaleTo={0.92}
-                    style={styles.catItem}
+                    scaleTo={0.94}
+                    style={[
+                      styles.catCard,
+                      SOFT_SHADOW,
+                      active && styles.catCardActive,
+                    ]}
                   >
-                    <View
-                      style={[
-                        styles.catCircle,
-                        {
-                          width: catSize,
-                          height: catSize,
-                          borderRadius: catSize / 2,
-                        },
-                        SOFT_SHADOW,
-                        active && styles.catCircleActive,
-                      ]}
-                    >
-                      <CraftCategorySvg
-                        category={cat.key}
-                        color={
-                          active
-                            ? colors.text.onPrimary
-                            : colors.brand.jadeGreen
-                        }
+                    <View style={styles.catImgFrame}>
+                      <Image
+                        source={CATEGORY_ASSETS[cat.key]}
+                        style={styles.catImg}
+                        resizeMode="cover"
                       />
                     </View>
                     <Text
                       style={[
                         styles.catLabel,
-                        active && { color: colors.brand.jadeGreen, fontWeight: '700' },
+                        active && styles.catLabelActive,
                       ]}
                     >
                       {cat.label}
@@ -364,11 +407,14 @@ export default function HomeScreen() {
                   </TactilePressable>
                 );
               })}
-            </View>
+            </ScrollView>
 
-            {/* Làng nghề tiêu biểu (2-col grid matching 2. Trang chủ) */}
+            {/* Làng nghề tiêu biểu (2-col grid with heart & mint arrow button) */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Làng nghề tiêu biểu</Text>
+              <View style={styles.sectionTitleWrap}>
+                <View style={styles.sectionAccentBar} />
+                <Text style={styles.sectionTitle}>Làng nghề tiêu biểu</Text>
+              </View>
               <Pressable onPress={() => router.push('/(tabs)/map')}>
                 <Text style={styles.seeAll}>Xem tất cả ›</Text>
               </Pressable>
@@ -389,7 +435,9 @@ export default function HomeScreen() {
                         key={village.id}
                         village={village}
                         stripPrefix
-                        imageHeight={isTablet ? 128 : 104}
+                        isSaved={user.saved_village_ids.includes(village.id)}
+                        onToggleSave={() => toggleSaveVillage(village.id)}
+                        imageHeight={isTablet ? 132 : 108}
                         onPress={() => router.push(`/villages/${village.slug}`)}
                         style={{ flex: 1 }}
                       />
@@ -407,7 +455,10 @@ export default function HomeScreen() {
 
             {/* Learning Packs Carousel */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Học tập & Khám phá</Text>
+              <View style={styles.sectionTitleWrap}>
+                <View style={styles.sectionAccentBar} />
+                <Text style={styles.sectionTitle}>Học tập & Khám phá</Text>
+              </View>
               <Text style={styles.seeAll}>{learningPacks.length} gói</Text>
             </View>
             <ScrollView
@@ -480,25 +531,17 @@ const styles = StyleSheet.create({
   safe: { flex: 1, zIndex: 2 },
   scroll: {
     paddingHorizontal: 18,
-    paddingBottom: 24,
-    paddingTop: 12,
-    gap: 14,
+    paddingBottom: 108,
+    paddingTop: 10,
+    gap: 16,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  greeting: { gap: 2 },
-  greetTitle: {
-    fontSize: 25,
-    fontWeight: '700',
-    color: colors.brand.deepGreen,
-    fontFamily: SERIF_FONT,
-  },
-  greetSub: { fontSize: 13, color: colors.text.secondary },
   heroCard: {
-    height: 168,
+    height: 208,
     borderRadius: 24,
     overflow: 'hidden',
     borderWidth: 1,
@@ -508,35 +551,77 @@ const styles = StyleSheet.create({
   heroBg: { width: '100%', height: '100%', position: 'absolute' },
   heroOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(24, 63, 50, 0.50)',
-    padding: 18,
-    justifyContent: 'center',
+    backgroundColor: 'rgba(20, 52, 41, 0.46)',
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 12,
+    justifyContent: 'space-between',
+  },
+  heroContent: {
+    alignItems: 'flex-start',
   },
   heroBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(24, 63, 50, 0.72)',
+    backgroundColor: 'rgba(23, 99, 75, 0.88)',
     borderWidth: 1,
     borderColor: 'rgba(214, 184, 90, 0.55)',
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: radii.pill,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   heroBadgeText: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.7,
-    color: colors.brand.gold,
+    color: colors.surface.white,
   },
   heroTitle: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '700',
     color: colors.surface.white,
     fontFamily: SERIF_FONT,
-    lineHeight: 30,
+    lineHeight: 31,
+  },
+  heroSubtitle: {
+    fontSize: 12.5,
+    color: 'rgba(255, 253, 245, 0.90)',
+    lineHeight: 17,
+    marginTop: 4,
+  },
+  heroCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.brand.goldSoft,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: radii.pill,
+    marginTop: 10,
+  },
+  heroCtaText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  heroDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  heroDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 253, 245, 0.48)',
+  },
+  heroDotActive: {
+    width: 16,
+    backgroundColor: colors.surface.white,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -544,30 +629,65 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 2,
   },
+  sectionTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sectionAccentBar: {
+    width: 4,
+    height: 18,
+    borderRadius: 2,
+    backgroundColor: colors.brand.jadeGreen,
+  },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 17.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
   seeAll: { fontSize: 12.5, fontWeight: '600', color: colors.brand.jadeGreen },
-  catRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  catItem: { alignItems: 'center', gap: 6, flex: 1 },
-  catCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: colors.brand.goldSoft,
-    borderWidth: 1.5,
-    borderColor: 'rgba(214, 184, 90, 0.45)',
+  catScrollRow: {
+    gap: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+  },
+  catCard: {
+    width: 82,
+    borderRadius: 20,
+    backgroundColor: colors.surface.white,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    paddingTop: 8,
+    paddingBottom: 9,
+    paddingHorizontal: 8,
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
   },
-  catCircleActive: {
-    backgroundColor: colors.brand.jadeGreen,
-    borderColor: colors.brand.gold,
+  catCardActive: {
+    backgroundColor: colors.surface.jadeTint,
+    borderColor: colors.brand.jadeGreen,
   },
-  catLabel: { fontSize: 12.5, fontWeight: '600', color: colors.brand.deepGreen },
+  catImgFrame: {
+    width: 58,
+    height: 58,
+    borderRadius: 15,
+    overflow: 'hidden',
+    backgroundColor: colors.surface.cream,
+  },
+  catImg: {
+    width: '100%',
+    height: '100%',
+  },
+  catLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+  },
+  catLabelActive: {
+    color: colors.brand.jadeGreen,
+    fontWeight: '700',
+  },
   grid: {
     gap: 12,
   },

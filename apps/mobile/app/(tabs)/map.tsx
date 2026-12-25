@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -21,9 +21,12 @@ import {
   TactilePressable,
   useResponsive,
 } from '@/components/ui';
+import {
+  HERITAGE_ASSETS,
+  PROVINCE_MAP_ASSETS,
+  REGION_MAP_ASSETS,
+} from '@/constants/heritageAssets';
 import { useMobileStore } from '@/services/MobileStoreContext';
-
-const VIETNAM_MAP_IMG = require('../../assets/heritage/ai-vietnam-map.jpg');
 
 const REGIONS: Array<'Tất cả' | Region> = [
   'Tất cả',
@@ -32,19 +35,83 @@ const REGIONS: Array<'Tất cả' | Region> = [
   'Miền Nam',
 ];
 
+type MapCoord = { x: number; y: number };
+
+const REGION_PIN_POSITIONS: Record<string, MapCoord> = {
+  'v-bat-trang': { x: 60, y: 45 },
+  'v-dong-ho': { x: 67, y: 41 },
+  'v-cam-ne': { x: 52, y: 47 },
+  'v-non-nuoc': { x: 58, y: 48 },
+  'v-thanh-ha': { x: 58, y: 53 },
+  'v-kim-bong': { x: 62, y: 56 },
+};
+
+const PROVINCE_PIN_POSITIONS: Record<string, MapCoord> = {
+  'v-bat-trang': { x: 78, y: 50 },
+  'v-dong-ho': { x: 52, y: 57 },
+  'v-cam-ne': { x: 54, y: 63 },
+  'v-non-nuoc': { x: 71, y: 65 },
+  'v-thanh-ha': { x: 56, y: 40 },
+  'v-kim-bong': { x: 59, y: 44 },
+};
+
 export default function HeritageMapScreen() {
   const router = useRouter();
   const { villages, user, toggleSaveVillage, uiState, setUiState } =
     useMobileStore();
   const [region, setRegion] = useState<'Tất cả' | Region>('Tất cả');
+  const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>(villages[0]?.id ?? '');
   const { screenPadding, maxContentWidth } = useResponsive();
 
-  const visibleVillages = villages.filter(
-    (v) => region === 'Tất cả' || v.region === region
+  const regionVillages = useMemo(
+    () =>
+      villages.filter((v) => region === 'Tất cả' || v.region === region),
+    [villages, region]
   );
+
+  const availableProvinces = useMemo(() => {
+    const unique = Array.from(new Set(regionVillages.map((v) => v.province)));
+    return unique.filter((p) => Boolean(PROVINCE_MAP_ASSETS[p]));
+  }, [regionVillages]);
+
+  const visibleVillages = useMemo(
+    () =>
+      selectedProvince
+        ? regionVillages.filter((v) => v.province === selectedProvince)
+        : regionVillages,
+    [regionVillages, selectedProvince]
+  );
+
   const selectedVillage =
     visibleVillages.find((v) => v.id === selectedId) ?? visibleVillages[0];
+
+  const activeMapSource = selectedProvince && PROVINCE_MAP_ASSETS[selectedProvince]
+    ? PROVINCE_MAP_ASSETS[selectedProvince]
+    : region !== 'Tất cả'
+      ? REGION_MAP_ASSETS[region]
+      : HERITAGE_ASSETS.vietnamMap;
+
+  const activeMapLabel = selectedProvince
+    ? selectedProvince
+    : region !== 'Tất cả'
+      ? region
+      : 'Việt Nam';
+
+  const getPinPosition = (villageId: string, fallback: MapCoord): MapCoord => {
+    if (selectedProvince && PROVINCE_PIN_POSITIONS[villageId]) {
+      return PROVINCE_PIN_POSITIONS[villageId];
+    }
+    if (region !== 'Tất cả' && REGION_PIN_POSITIONS[villageId]) {
+      return REGION_PIN_POSITIONS[villageId];
+    }
+    return fallback;
+  };
+
+  const handleSelectRegion = (nextRegion: 'Tất cả' | Region) => {
+    setRegion(nextRegion);
+    setSelectedProvince(null);
+  };
 
   const isSaved = selectedVillage
     ? user.saved_village_ids.includes(selectedVillage.id)
@@ -85,22 +152,66 @@ export default function HeritageMapScreen() {
                 key={r}
                 label={r}
                 active={region === r}
-                onPress={() => setRegion(r)}
+                onPress={() => handleSelectRegion(r)}
               />
             ))}
           </ScrollView>
 
+          {region !== 'Tất cả' && availableProvinces.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterRow}
+              style={{ flexGrow: 0 }}
+            >
+              <FilterChip
+                label={`Toàn ${region}`}
+                active={selectedProvince === null}
+                onPress={() => setSelectedProvince(null)}
+              />
+              {availableProvinces.map((province) => (
+                <FilterChip
+                  key={province}
+                  label={province}
+                  active={selectedProvince === province}
+                  onPress={() => setSelectedProvince(province)}
+                />
+              ))}
+            </ScrollView>
+          )}
+
           <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
-            {/* Full AI Watercolor Vietnam Map (no crude SVG polygon, no harsh box border!) */}
+            {/* Full AI Watercolor Vietnam / Region / Province Map */}
             <View style={styles.mapCanvas}>
               <Image
-                source={VIETNAM_MAP_IMG}
+                source={activeMapSource}
                 style={styles.mapImg}
                 resizeMode="cover"
               />
 
+              <View style={styles.mapOverlayBar}>
+                <View style={[styles.scopeBadge, SOFT_SHADOW]}>
+                  <Text style={styles.scopeBadgeText}>{activeMapLabel}</Text>
+                </View>
+                {(selectedProvince !== null || region !== 'Tất cả') && (
+                  <Pressable
+                    onPress={() =>
+                      selectedProvince
+                        ? setSelectedProvince(null)
+                        : handleSelectRegion('Tất cả')
+                    }
+                    style={[styles.backScopeBtn, SOFT_SHADOW]}
+                  >
+                    <Text style={styles.backScopeText}>
+                      {selectedProvince ? `← ${region}` : '← Toàn quốc'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+
               {visibleVillages.map((v) => {
                 const active = selectedVillage?.id === v.id;
+                const pos = getPinPosition(v.id, v.map_pos);
                 return (
                   <Pressable
                     key={v.id}
@@ -108,8 +219,8 @@ export default function HeritageMapScreen() {
                     style={[
                       styles.pinWrap,
                       {
-                        left: `${v.map_pos.x}%`,
-                        top: `${v.map_pos.y}%`,
+                        left: `${pos.x}%`,
+                        top: `${pos.y}%`,
                         zIndex: active ? 20 : 1,
                       },
                     ]}
@@ -245,6 +356,39 @@ const styles = StyleSheet.create({
     left: 0,
     width: '100%',
     height: '100%',
+  },
+  mapOverlayBar: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    right: 12,
+    zIndex: 30,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  scopeBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  scopeBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    fontFamily: SERIF_FONT,
+  },
+  backScopeBtn: {
+    backgroundColor: colors.brand.deepGreen,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  backScopeText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: colors.surface.white,
   },
   pinWrap: {
     position: 'absolute',
