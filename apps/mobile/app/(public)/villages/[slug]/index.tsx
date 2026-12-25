@@ -163,7 +163,14 @@ export default function VillageDetailScreen() {
 
     (async () => {
       try {
-        const detail = await VillageService.getCraftVillageDetail(targetSlug);
+        let detail = await VillageService.getCraftVillageDetail(targetSlug).catch(
+          () => null
+        );
+        if (!detail && !targetSlug.startsWith('lang-')) {
+          detail = await VillageService.getCraftVillageDetail(
+            `lang-${targetSlug}`
+          ).catch(() => null);
+        }
         if (!active) return;
 
         if (detail) {
