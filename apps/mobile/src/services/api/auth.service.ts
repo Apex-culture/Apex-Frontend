@@ -7,14 +7,25 @@ import {
   setAuthTokens,
 } from '../tokenStorage';
 
+export const AuthArtisanProfileSchema = z.object({
+  id: z.string(),
+  craftName: z.string(),
+  craftVillageId: z.string().nullable().optional(),
+  craftTypeId: z.string().nullable().optional(),
+  businessLicenseUrl: z.string().nullable().optional(),
+  verificationStatus: z.string(),
+});
+
 export const AuthUserSchema = z.object({
   id: z.string(),
   email: z.string().email(),
   fullName: z.string().optional(),
   name: z.string().optional(),
+  phoneNumber: z.string().nullable().optional(),
   role: z.string(),
   avatarUrl: z.string().nullable().optional(),
   bio: z.string().nullable().optional(),
+  artisanProfile: AuthArtisanProfileSchema.nullable().optional(),
 });
 
 export type AuthUserDto = z.infer<typeof AuthUserSchema>;
@@ -34,11 +45,18 @@ export interface LoginPayload {
 }
 
 export interface RegisterPayload {
-  fullName?: string;
-  name?: string;
+  fullName: string;
   email: string;
   password: string;
-  role?: string;
+  accountType?: 'MEMBER' | 'ARTISAN';
+  phoneNumber?: string;
+  craftVillageId?: string;
+  craftVillageSlug?: string;
+  craftTypeId?: string;
+  artisanTitle?: string;
+  workshopAddress?: string;
+  businessLicenseNumber?: string;
+  businessLicenseUrl?: string;
 }
 
 export const AuthService = {
