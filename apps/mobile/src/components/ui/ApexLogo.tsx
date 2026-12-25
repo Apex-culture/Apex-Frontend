@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { BRAND_INFO, colors } from '@apex/shared';
 import { SERIF_FONT } from './HeritageDecorations';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 export function ApexLotusMark({ size = 36 }: { size?: number }) {
   return (
@@ -42,13 +43,18 @@ export function ApexLotusMark({ size = 36 }: { size?: number }) {
 }
 
 export function ApexBrandHeader({ compact = false }: { compact?: boolean }) {
+  const theme = useAppTheme();
   if (compact) {
     return (
       <View style={styles.compactRow}>
         <ApexLotusMark size={30} />
         <View>
-          <Text style={styles.compactTitle}>{BRAND_INFO.name}</Text>
-          <Text style={styles.compactSlogan}>{BRAND_INFO.slogan}</Text>
+          <Text style={[styles.compactTitle, { color: theme.textPrimary }]}>
+            {BRAND_INFO.name}
+          </Text>
+          <Text style={[styles.compactSlogan, { color: theme.textSecondary }]}>
+            {BRAND_INFO.slogan}
+          </Text>
         </View>
       </View>
     );
@@ -56,8 +62,12 @@ export function ApexBrandHeader({ compact = false }: { compact?: boolean }) {
   return (
     <View style={styles.centered}>
       <ApexLotusMark size={54} />
-      <Text style={styles.largeTitle}>{BRAND_INFO.name}</Text>
-      <Text style={styles.subtitle}>Làng nghề Việt Nam</Text>
+      <Text style={[styles.largeTitle, { color: theme.textPrimary }]}>
+        {BRAND_INFO.name}
+      </Text>
+      <Text style={[styles.subtitle, { color: theme.accent }]}>
+        Làng nghề Việt Nam
+      </Text>
     </View>
   );
 }
