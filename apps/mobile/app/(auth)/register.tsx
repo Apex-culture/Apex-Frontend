@@ -1,11 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -24,7 +22,6 @@ import {
   TactilePressable,
 } from '@/components/ui';
 import { useRegisterMutation } from '@/hooks/queries';
-import { useMobileStore } from '@/services/MobileStoreContext';
 import { isAppApiError } from '@/services/http/apiError';
 import { safeBack } from '@/utils/navigation';
 
@@ -61,7 +58,6 @@ function formatBytes(bytes: number): string {
 export default function RegisterScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ type?: string }>();
-  const { villages } = useMobileStore();
   const registerMutation = useRegisterMutation();
 
   const initialType: AccountType = params.type === 'artisan' ? 'artisan' : 'member';
@@ -77,29 +73,12 @@ export default function RegisterScreen() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Artisan-specific fields
-  const villageOptions = useMemo(
-    () =>
-      villages.map((v) => ({
-        id: v.id,
-        slug: v.slug,
-        category: v.category,
-        label: `Nghề ${v.category} — ${v.name} (${v.province})`,
-      })),
-    [villages]
-  );
-
   const [phone, setPhone] = useState('');
-  const [selectedVillageId, setSelectedVillageId] = useState<string>(
-    villageOptions[0]?.id ?? ''
-  );
-  const [villagePickerOpen, setVillagePickerOpen] = useState(false);
+  const [craftVillageType, setCraftVillageType] = useState('');
   const [artisanTitle, setArtisanTitle] = useState('');
   const [proofDoc, setProofDoc] = useState<ProofDocument | null>(null);
 
   const [error, setError] = useState<string | null>(null);
-
-  const selectedVillage =
-    villageOptions.find((item) => item.id === selectedVillageId) ?? villageOptions[0];
 
   const clearError = () => {
     if (error) setError(null);
@@ -160,8 +139,8 @@ export default function RegisterScreen() {
         setError('Vui lòng nhập số điện thoại hợp lệ.');
         return;
       }
-      if (!selectedVillage) {
-        setError('Vui lòng chọn loại hình nghề & làng nghề của bạn.');
+      if (craftVillageType.trim().length < 2) {
+        setError('Vui lòng nhập loại hình nghề & làng nghề của bạn.');
         return;
       }
       if (artisanTitle.trim().length < 2) {
@@ -187,7 +166,7 @@ export default function RegisterScreen() {
         ...(accountType === 'artisan'
           ? {
               phoneNumber: phone.trim(),
-              craftVillageSlug: selectedVillage?.slug,
+              craftVillageType: craftVillageType.trim(),
               artisanTitle: artisanTitle.trim(),
               businessLicenseUrl: proofDoc?.name,
             }
@@ -672,20 +651,21 @@ export default function RegisterScreen() {
             </View>
           </View>
 
-          {/* Craft Type & Village Dropdown */}
+          {/* Craft Type & Village Free-text Input */}
           <View style={styles.field}>
             <Text style={styles.label}>Loại hình nghề & Làng nghề</Text>
-            <Pressable
-              onPress={() => setVillagePickerOpen(true)}
-              style={styles.selectRow}
-              accessibilityRole="button"
-              accessibilityLabel="Chọn loại hình nghề và làng nghề"
-            >
-              <Text style={styles.selectText} numberOfLines={1}>
-                {selectedVillage?.label ?? 'Chọn làng nghề truyền thống'}
-              </Text>
-              <Ionicons name="chevron-down" size={18} color={colors.brand.deepGreen} />
-            </Pressable>
+            <View style={styles.plainInputWrap}>
+              <TextInput
+                value={craftVillageType}
+                onChangeText={(value) => {
+                  setCraftVillageType(value);
+                  clearError();
+                }}
+                placeholder="VD: Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)"
+                placeholderTextColor={colors.text.secondary}
+                style={styles.input}
+              />
+            </View>
           </View>
 
           {/* Artisan Title */}
@@ -812,64 +792,6 @@ export default function RegisterScreen() {
           loading={registerMutation.isPending}
           style={styles.artisanSubmitBtn}
         />
-
-        {/* Village Picker Modal */}
-        <Modal
-          transparent
-          visible={villagePickerOpen}
-          animationType="fade"
-          onRequestClose={() => setVillagePickerOpen(false)}
-        >
-          <Pressable
-            style={styles.modalBackdrop}
-            onPress={() => setVillagePickerOpen(false)}
-          >
-            <Pressable
-              style={[styles.modalSheet, SOFT_SHADOW]}
-              onPress={(e) => e.stopPropagation()}
-            >
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Chọn loại hình nghề & Làng nghề</Text>
-                <Pressable onPress={() => setVillagePickerOpen(false)} hitSlop={8}>
-                  <Ionicons name="close" size={22} color={colors.brand.deepGreen} />
-                </Pressable>
-              </View>
-
-              <ScrollView style={styles.modalList}>
-                {villageOptions.map((option) => {
-                  const active = option.id === selectedVillage?.id;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      onPress={() => {
-                        setSelectedVillageId(option.id);
-                        setVillagePickerOpen(false);
-                        clearError();
-                      }}
-                      style={[styles.modalOption, active && styles.modalOptionActive]}
-                    >
-                      <Text
-                        style={[
-                          styles.modalOptionText,
-                          active && styles.modalOptionTextActive,
-                        ]}
-                      >
-                        {option.label}
-                      </Text>
-                      {active && (
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={18}
-                          color={colors.brand.jadeGreen}
-                        />
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </Pressable>
-          </Pressable>
-        </Modal>
       </KeyboardAvoidingView>
     </HeritageScreen>
   );
@@ -1105,23 +1027,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  selectRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    height: 44,
-    backgroundColor: colors.surface.cream,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    borderRadius: radii.md,
-    paddingHorizontal: 12,
-  },
-  selectText: {
-    flex: 1,
-    fontSize: 13.5,
-    color: colors.text.primary,
-  },
   proofBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1259,55 +1164,5 @@ const styles = StyleSheet.create({
   switchBold: {
     color: colors.brand.jadeGreen,
     fontWeight: '700',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay.modalBackdrop,
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalSheet: {
-    backgroundColor: colors.surface.white,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    padding: 18,
-    maxHeight: '70%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  modalTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: SERIF_FONT,
-    color: colors.brand.deepGreen,
-  },
-  modalList: {
-    maxHeight: 320,
-  },
-  modalOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: radii.md,
-  },
-  modalOptionActive: {
-    backgroundColor: colors.surface.jadeTint,
-  },
-  modalOptionText: {
-    flex: 1,
-    fontSize: 13.5,
-    color: colors.text.primary,
-  },
-  modalOptionTextActive: {
-    fontWeight: '600',
-    color: colors.brand.deepGreen,
   },
 });

@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import {
   Alert,
   Image,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,25 +22,36 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 
+export interface EditProfileValues {
+  name: string;
+  email: string;
+  phone_number: string;
+  bio: string;
+  avatar_url: string;
+  currentPassword?: string;
+  newPassword?: string;
+}
+
 interface EditProfileModalProps {
   visible: boolean;
   initialName: string;
+  initialEmail: string;
+  initialPhone: string;
   initialBio: string;
   initialAvatarUrl: string;
   initialInitials: string;
   onClose: () => void;
-  onSave: (values: {
-    name: string;
-    bio: string;
-    avatar_url: string;
-  }) => Promise<void> | void;
+  onSave: (values: EditProfileValues) => Promise<void> | void;
 }
 
 const BIO_MAX_LENGTH = 300;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function EditProfileModal({
   visible,
   initialName,
+  initialEmail,
+  initialPhone,
   initialBio,
   initialAvatarUrl,
   initialInitials,
@@ -46,18 +59,32 @@ export function EditProfileModal({
   onSave,
 }: EditProfileModalProps) {
   const [name, setName] = useState(initialName);
+  const [email, setEmail] = useState(initialEmail);
+  const [phoneNumber, setPhoneNumber] = useState(initialPhone);
   const [bio, setBio] = useState(initialBio);
   const [avatarUrl, setAvatarUrl] = useState(initialAvatarUrl);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const trimmedName = name.trim();
+  const trimmedEmail = email.trim().toLowerCase();
+  const trimmedPhone = phoneNumber.trim();
   const trimmedBio = bio.trim();
   const trimmedAvatar = avatarUrl.trim();
+  const wantsPasswordChange = Boolean(
+    currentPassword || newPassword || confirmPassword
+  );
   const hasChanges =
     trimmedName !== initialName.trim() ||
+    trimmedEmail !== initialEmail.trim().toLowerCase() ||
+    trimmedPhone !== initialPhone.trim() ||
     trimmedBio !== initialBio.trim() ||
-    trimmedAvatar !== initialAvatarUrl.trim();
+    trimmedAvatar !== initialAvatarUrl.trim() ||
+    wantsPasswordChange;
 
   const handlePickAvatar = async () => {
     try {
@@ -72,7 +99,7 @@ export function EditProfileModal({
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.6,
+        quality: 0.4,
         base64: true,
       });
 
@@ -98,9 +125,31 @@ export function EditProfileModal({
       setError('Tên hiển thị phải từ 2 đến 80 ký tự.');
       return;
     }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Email không đúng định dạng.');
+      return;
+    }
+    if (trimmedPhone && !/^[0-9+\s()-]{8,20}$/.test(trimmedPhone)) {
+      setError('Số điện thoại phải từ 8–20 ký tự số hợp lệ.');
+      return;
+    }
     if (trimmedBio.length > BIO_MAX_LENGTH) {
       setError(`Tiểu sử ngắn tối đa ${BIO_MAX_LENGTH} ký tự.`);
       return;
+    }
+    if (wantsPasswordChange) {
+      if (!currentPassword) {
+        setError('Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu.');
+        return;
+      }
+      if (newPassword.length < 8) {
+        setError('Mật khẩu mới phải có ít nhất 8 ký tự.');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setError('Xác nhận mật khẩu mới chưa khớp.');
+        return;
+      }
     }
 
     setError(null);
@@ -108,8 +157,13 @@ export function EditProfileModal({
     try {
       await onSave({
         name: trimmedName,
+        email: trimmedEmail,
+        phone_number: trimmedPhone,
         bio: trimmedBio,
         avatar_url: trimmedAvatar,
+        ...(wantsPasswordChange
+          ? { currentPassword, newPassword }
+          : {}),
       });
       onClose();
     } catch (err) {
@@ -133,7 +187,10 @@ export function EditProfileModal({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.backdrop}
+      >
         <View style={[styles.card, SOFT_SHADOW]}>
           <View style={styles.headerRow}>
             <Text style={styles.title}>Chỉnh sửa hồ sơ</Text>
@@ -146,69 +203,137 @@ export function EditProfileModal({
             </Pressable>
           </View>
 
-          <View style={styles.avatarSection}>
-            <Pressable onPress={handlePickAvatar} style={styles.avatarBtn}>
-              {trimmedAvatar ? (
-                <Image
-                  source={{ uri: trimmedAvatar }}
-                  style={styles.avatarImg}
-                />
-              ) : (
-                <View style={styles.avatarFallback}>
-                  <Text style={styles.avatarFallbackText}>
-                    {initialInitials}
-                  </Text>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.formScroll}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.avatarSection}>
+              <Pressable onPress={handlePickAvatar} style={styles.avatarBtn}>
+                {trimmedAvatar ? (
+                  <Image
+                    source={{ uri: trimmedAvatar }}
+                    style={styles.avatarImg}
+                  />
+                ) : (
+                  <View style={styles.avatarFallback}>
+                    <Text style={styles.avatarFallbackText}>
+                      {initialInitials}
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.cameraBadge}>
+                  <Ionicons
+                    name="camera"
+                    size={14}
+                    color={colors.text.onPrimary}
+                  />
                 </View>
-              )}
-              <View style={styles.cameraBadge}>
-                <Ionicons
-                  name="camera"
-                  size={14}
-                  color={colors.text.onPrimary}
-                />
-              </View>
-            </Pressable>
-            <View style={styles.avatarActionRow}>
-              <Pressable onPress={handlePickAvatar}>
-                <Text style={styles.pickLink}>Chọn ảnh từ điện thoại</Text>
               </Pressable>
-              {trimmedAvatar ? (
-                <Pressable onPress={() => setAvatarUrl('')}>
-                  <Text style={styles.removeLink}>Xóa ảnh</Text>
+              <View style={styles.avatarActionRow}>
+                <Pressable onPress={handlePickAvatar}>
+                  <Text style={styles.pickLink}>Chọn ảnh từ điện thoại</Text>
                 </Pressable>
-              ) : null}
+                {trimmedAvatar ? (
+                  <Pressable onPress={() => setAvatarUrl('')}>
+                    <Text style={styles.removeLink}>Xóa ảnh</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
-          </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Tên hiển thị *</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Nhập tên hiển thị"
-              placeholderTextColor={colors.text.secondary}
-              maxLength={80}
-              style={styles.input}
-            />
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <View style={styles.labelRow}>
-              <Text style={styles.label}>Tiểu sử ngắn</Text>
-              <Text style={styles.counter}>
-                {bio.length}/{BIO_MAX_LENGTH}
-              </Text>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Tên hiển thị *</Text>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="Nhập tên hiển thị"
+                placeholderTextColor={colors.text.secondary}
+                maxLength={80}
+                style={styles.input}
+              />
             </View>
-            <TextInput
-              value={bio}
-              onChangeText={setBio}
-              placeholder="Chia sẻ đôi nét về niềm đam mê làng nghề..."
-              placeholderTextColor={colors.text.secondary}
-              multiline
-              maxLength={BIO_MAX_LENGTH}
-              style={[styles.input, styles.textArea]}
-            />
-          </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Email *</Text>
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="email@domain.vn"
+                placeholderTextColor={colors.text.secondary}
+                style={styles.input}
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Số điện thoại</Text>
+              <TextInput
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                keyboardType="phone-pad"
+                placeholder="Nhập số điện thoại liên hệ"
+                placeholderTextColor={colors.text.secondary}
+                maxLength={20}
+                style={styles.input}
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>Tiểu sử ngắn</Text>
+                <Text style={styles.counter}>
+                  {bio.length}/{BIO_MAX_LENGTH}
+                </Text>
+              </View>
+              <TextInput
+                value={bio}
+                onChangeText={setBio}
+                placeholder="Chia sẻ đôi nét về niềm đam mê làng nghề..."
+                placeholderTextColor={colors.text.secondary}
+                multiline
+                maxLength={BIO_MAX_LENGTH}
+                style={[styles.input, styles.textArea]}
+              />
+            </View>
+
+            <View style={styles.passwordSection}>
+              <View style={styles.labelRow}>
+                <Text style={styles.sectionLabel}>Đổi mật khẩu (tùy chọn)</Text>
+                <Pressable onPress={() => setShowPasswords((v) => !v)}>
+                  <Text style={styles.pickLink}>
+                    {showPasswords ? 'Ẩn' : 'Hiện'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <TextInput
+                value={currentPassword}
+                onChangeText={setCurrentPassword}
+                secureTextEntry={!showPasswords}
+                placeholder="Mật khẩu hiện tại"
+                placeholderTextColor={colors.text.secondary}
+                style={styles.input}
+              />
+              <TextInput
+                value={newPassword}
+                onChangeText={setNewPassword}
+                secureTextEntry={!showPasswords}
+                placeholder="Mật khẩu mới (ít nhất 8 ký tự)"
+                placeholderTextColor={colors.text.secondary}
+                style={styles.input}
+              />
+              <TextInput
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                secureTextEntry={!showPasswords}
+                placeholder="Xác nhận mật khẩu mới"
+                placeholderTextColor={colors.text.secondary}
+                style={styles.input}
+              />
+            </View>
+          </ScrollView>
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -226,7 +351,7 @@ export function EditProfileModal({
             />
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -241,13 +366,29 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 400,
+    maxHeight: '88%',
     backgroundColor: colors.surface.white,
     borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     padding: 20,
     gap: 12,
+  },
+  formScroll: {
+    gap: 12,
+    paddingBottom: 4,
+  },
+  passwordSection: {
+    gap: 8,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.border.subtle,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
   },
   headerRow: {
     flexDirection: 'row',

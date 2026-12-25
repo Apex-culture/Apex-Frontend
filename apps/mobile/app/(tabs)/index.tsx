@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Image,
+  Modal,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -36,6 +37,7 @@ import {
 } from '@/components/ui/Primitives';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 const LANDSCAPE_IMG = HERITAGE_ASSETS.bottomWave;
 const CRAFT_ASSETS_IMG = HERITAGE_ASSETS.onboardingPottery;
@@ -55,11 +57,15 @@ export default function HomeScreen() {
     uiState,
     setUiState,
     isAuthenticated,
+    activeRole,
     user,
     requireAuth,
+    logoutSession,
   } = useMobileStore();
+  const theme = useAppTheme();
   const [query, setQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const {
     isSmallPhone,
     isTablet,
@@ -106,18 +112,170 @@ export default function HomeScreen() {
           {/* Top Header */}
           <View style={styles.header}>
             <ApexBrandHeader compact />
-            <NotificationBellButton
-              count={2}
-              onPress={() => router.push('/spotlight')}
-            />
+            <View style={styles.headerRight}>
+              {isAuthenticated ? (
+                <Pressable
+                  onPress={() => setUserMenuOpen((prev) => !prev)}
+                  style={[
+                    styles.userMenuTrigger,
+                    SOFT_SHADOW,
+                    userMenuOpen && styles.userMenuTriggerActive,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Mở menu tài khoản ${user.name}`}
+                >
+                  <View style={styles.userAvatarMini}>
+                    <Text style={styles.userAvatarMiniText}>
+                      {(user.avatar_initials || user.name.slice(0, 1) || 'U')
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </Text>
+                  </View>
+                  <Text style={styles.userMenuName} numberOfLines={1}>
+                    {user.name}
+                  </Text>
+                  <Ionicons
+                    name={userMenuOpen ? 'chevron-up' : 'chevron-down'}
+                    size={14}
+                    color={colors.text.secondary}
+                  />
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => router.push('/(auth)/login')}
+                  style={[styles.loginChip, SOFT_SHADOW]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Đăng nhập"
+                >
+                  <Ionicons
+                    name="log-in-outline"
+                    size={15}
+                    color={colors.surface.white}
+                  />
+                  <Text style={styles.loginChipText}>Đăng nhập</Text>
+                </Pressable>
+              )}
+              <NotificationBellButton
+                count={2}
+                onPress={() => router.push('/spotlight')}
+              />
+            </View>
           </View>
+
+          {/* User Dropdown Popover */}
+          <Modal
+            visible={userMenuOpen}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setUserMenuOpen(false)}
+          >
+            <Pressable
+              style={styles.menuBackdrop}
+              onPress={() => setUserMenuOpen(false)}
+            >
+              <View
+                style={[
+                  styles.menuContainer,
+                  {
+                    maxWidth: maxContentWidth,
+                    paddingHorizontal: screenPadding,
+                  },
+                ]}
+              >
+                <Pressable
+                  onPress={(e) => e.stopPropagation()}
+                  style={[styles.dropdownCard, SOFT_SHADOW]}
+                >
+                  <View style={styles.dropdownHeader}>
+                    <View style={styles.dropdownAvatar}>
+                      <Text style={styles.dropdownAvatarText}>
+                        {(user.avatar_initials || user.name.slice(0, 1) || 'U')
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.dropdownIdentity}>
+                      <Text style={styles.dropdownName} numberOfLines={1}>
+                        {user.name}
+                      </Text>
+                      <Text style={styles.dropdownEmail} numberOfLines={1}>
+                        {user.email}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.dropdownDivider} />
+
+                  <Pressable
+                    onPress={() => {
+                      setUserMenuOpen(false);
+                      router.push(
+                        activeRole === 'admin' ? '/admin' : '/(tabs)/profile'
+                      );
+                    }}
+                    style={styles.dropdownItem}
+                  >
+                    <Ionicons
+                      name={
+                        activeRole === 'admin'
+                          ? 'shield-checkmark-outline'
+                          : 'person-outline'
+                      }
+                      size={17}
+                      color={colors.brand.jadeGreen}
+                    />
+                    <Text style={styles.dropdownItemText}>
+                      {activeRole === 'admin'
+                        ? 'Admin Dashboard'
+                        : 'Hồ sơ cá nhân'}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      setUserMenuOpen(false);
+                      router.push('/account/settings');
+                    }}
+                    style={styles.dropdownItem}
+                  >
+                    <Ionicons
+                      name="settings-outline"
+                      size={17}
+                      color={colors.brand.jadeGreen}
+                    />
+                    <Text style={styles.dropdownItemText}>Cài đặt</Text>
+                  </Pressable>
+
+                  <View style={styles.dropdownDivider} />
+
+                  <Pressable
+                    onPress={async () => {
+                      setUserMenuOpen(false);
+                      await logoutSession();
+                      router.replace('/(tabs)');
+                    }}
+                    style={styles.dropdownItem}
+                    accessibilityRole="button"
+                    accessibilityLabel="Đăng xuất"
+                  >
+                    <Ionicons
+                      name="log-out-outline"
+                      size={17}
+                      color={colors.semantic.error}
+                    />
+                    <Text style={styles.dropdownLogoutText}>Đăng xuất</Text>
+                  </Pressable>
+                </Pressable>
+              </View>
+            </Pressable>
+          </Modal>
 
           {/* Greeting */}
           <View style={styles.greeting}>
-            <Text style={styles.greetTitle}>
+            <Text style={[styles.greetTitle, { color: theme.textPrimary }]}>
               Xin chào{isAuthenticated ? `, ${user.name}` : '!'}
             </Text>
-            <Text style={styles.greetSub}>
+            <Text style={[styles.greetSub, { color: theme.textSecondary }]}>
               Cùng khám phá vẻ đẹp làng nghề Việt Nam nhé!
             </Text>
           </View>
@@ -159,9 +317,11 @@ export default function HomeScreen() {
 
             {/* Danh mục nổi bật (4 custom craft SVG circles) */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Danh mục nổi bật</Text>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                Danh mục nổi bật
+              </Text>
               <Pressable onPress={() => setSelectedCat(null)}>
-                <Text style={styles.seeAll}>
+                <Text style={[styles.seeAll, { color: theme.accent }]}>
                   {selectedCat ? 'Bỏ lọc' : 'Xem tất cả ›'}
                 </Text>
               </Pressable>
@@ -200,7 +360,8 @@ export default function HomeScreen() {
                     <Text
                       style={[
                         styles.catLabel,
-                        active && { color: colors.brand.jadeGreen, fontWeight: '700' },
+                        { color: theme.textPrimary },
+                        active && { color: theme.accent, fontWeight: '700' },
                       ]}
                     >
                       {cat.label}
@@ -212,15 +373,33 @@ export default function HomeScreen() {
 
             {/* Làng nghề tiêu biểu (2-col grid matching 2. Trang chủ) */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Làng nghề tiêu biểu</Text>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                Làng nghề tiêu biểu
+              </Text>
               <Pressable onPress={() => router.push('/(tabs)/map')}>
-                <Text style={styles.seeAll}>Xem tất cả ›</Text>
+                <Text style={[styles.seeAll, { color: theme.accent }]}>
+                  Xem tất cả ›
+                </Text>
               </Pressable>
             </View>
 
             {filteredVillages.length === 0 ? (
-              <View style={[styles.emptyInline, SOFT_SHADOW]}>
-                <Text style={styles.emptyInlineText}>
+              <View
+                style={[
+                  styles.emptyInline,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.emptyInlineText,
+                    { color: theme.textSecondary },
+                  ]}
+                >
                   Không tìm thấy làng nghề khớp với “{query}”.
                 </Text>
               </View>
@@ -251,8 +430,12 @@ export default function HomeScreen() {
 
             {/* Learning Packs Carousel */}
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Học tập & Khám phá</Text>
-              <Text style={styles.seeAll}>{learningPacks.length} gói</Text>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                Học tập & Khám phá
+              </Text>
+              <Text style={[styles.seeAll, { color: theme.accent }]}>
+                {learningPacks.length} gói
+              </Text>
             </View>
             <ScrollView
               horizontal
@@ -264,7 +447,13 @@ export default function HomeScreen() {
                   key={pack.id}
                   onPress={() => router.push(`/learning/${pack.village_slug}`)}
                   scaleTo={0.97}
-                  style={styles.packCard}
+                  style={[
+                    styles.packCard,
+                    {
+                      backgroundColor: theme.surfaceCard,
+                      borderColor: theme.border,
+                    },
+                  ]}
                 >
                   <Image
                     source={CRAFT_ASSETS_IMG}
@@ -274,10 +463,15 @@ export default function HomeScreen() {
                     <Text style={styles.packTag}>
                       GÓI BÀI HỌC · {pack.estimated_minutes} PHÚT
                     </Text>
-                    <Text numberOfLines={2} style={styles.packTitle}>
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.packTitle, { color: theme.textPrimary }]}
+                    >
                       {pack.title}
                     </Text>
-                    <Text style={styles.packAction}>Học & làm Quiz →</Text>
+                    <Text style={[styles.packAction, { color: theme.accent }]}>
+                      Học & làm Quiz →
+                    </Text>
                   </View>
                 </TactilePressable>
               ))}
@@ -488,5 +682,135 @@ const styles = StyleSheet.create({
     borderColor: colors.brand.gold,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+  },
+  loginChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.brand.jadeGreen,
+    borderRadius: radii.pill,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+  },
+  loginChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.surface.white,
+  },
+  userMenuTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: 152,
+    height: 40,
+    backgroundColor: colors.surface.white,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    borderRadius: radii.pill,
+    paddingLeft: 6,
+    paddingRight: 10,
+  },
+  userMenuTriggerActive: {
+    borderColor: colors.brand.gold,
+  },
+  userAvatarMini: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.brand.jadeGreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userAvatarMiniText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.surface.white,
+  },
+  userMenuName: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+    flexShrink: 1,
+  },
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(24, 63, 50, 0.14)',
+  },
+  menuContainer: {
+    width: '100%',
+    alignSelf: 'center',
+    alignItems: 'flex-end',
+    paddingTop: 64,
+  },
+  dropdownCard: {
+    width: 228,
+    backgroundColor: colors.surface.white,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.brand.gold,
+    paddingVertical: 8,
+  },
+  dropdownHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  dropdownAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.surface.jadeTint,
+    borderWidth: 1,
+    borderColor: colors.brand.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropdownAvatarText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  dropdownIdentity: {
+    flex: 1,
+  },
+  dropdownName: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  dropdownEmail: {
+    fontSize: 11.5,
+    color: colors.text.secondary,
+    marginTop: 1,
+  },
+  dropdownDivider: {
+    height: 1,
+    backgroundColor: colors.border.subtle,
+    marginVertical: 4,
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  dropdownItemText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+  },
+  dropdownLogoutText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.semantic.error,
   },
 });

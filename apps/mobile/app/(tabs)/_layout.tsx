@@ -5,6 +5,7 @@ import { colors, radii } from '@apex/shared';
 import { ApexIcon, type ApexIconName } from '@/components/ui/ApexIcon';
 import { SOFT_SHADOW } from '@/components/ui/HeritageDecorations';
 import { useResponsive } from '@/components/ui/useResponsive';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 function TabIconPill({
   name,
@@ -35,16 +36,17 @@ function TabIconPill({
 
 export default function TabsLayout() {
   const { maxContentWidth } = useResponsive();
+  const theme = useAppTheme();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.brand.jadeGreen,
-        tabBarInactiveTintColor: colors.text.secondary,
+        tabBarActiveTintColor: theme.accent,
+        tabBarInactiveTintColor: theme.textSecondary,
         tabBarStyle: {
-          backgroundColor: colors.surface.white,
+          backgroundColor: theme.tabBarBg,
           borderTopWidth: 1,
-          borderTopColor: colors.border.subtle,
+          borderTopColor: theme.border,
           height: 68,
           paddingBottom: 8,
           paddingTop: 6,

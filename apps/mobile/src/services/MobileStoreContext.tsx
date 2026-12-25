@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   ARTISANS_MOCK,
   CONTRIBUTIONS_MOCK,
@@ -22,6 +22,18 @@ import {
   type UserRole,
   type Village,
 } from '@apex/shared';
+import { AuthService } from './api/auth.service';
+import { clearAuthTokens } from './tokenStorage';
+
+export function mapApiRoleToUserRole(role?: string): UserRole {
+  const normalized = role?.trim().toLowerCase();
+  if (normalized === 'artisan' || normalized === 'contributor') {
+    return 'contributor';
+  }
+  if (normalized === 'teacher') return 'teacher';
+  if (normalized === 'admin') return 'admin';
+  return 'explorer';
+}
 
 interface AuthPromptState {
   visible: boolean;
@@ -30,8 +42,12 @@ interface AuthPromptState {
 }
 
 export interface AuthSessionUserInput {
+  id?: string;
   name?: string;
   email?: string;
+  phone_number?: string | null;
+  avatar_url?: string | null;
+  bio?: string | null;
   role?: UserRole;
 }
 
@@ -50,16 +66,24 @@ interface MobileStoreValue {
   selectRole: (role: UserRole) => void;
   uiState: UiDemoState;
   setUiState: (s: UiDemoState) => void;
+  darkMode: boolean;
+  setDarkMode: (value: boolean) => void;
+  toggleDarkMode: () => void;
   authPrompt: AuthPromptState;
   dismissAuthPrompt: () => void;
   requireAuth: (reason: string, onAuthed: () => void, title?: string) => void;
   signInDemo: (name?: string, email?: string, role?: UserRole) => void;
   completeAuthSession: (payload: AuthSessionUserInput) => void;
+  logoutSession: () => Promise<void>;
   signOutDemo: () => void;
   updateProfile: (payload: {
     name: string;
+    email?: string;
+    phone_number?: string | null;
     bio?: string | null;
     avatar_url?: string | null;
+    is_verified_artisan?: boolean;
+    artisan_label?: string | null;
   }) => void;
   toggleSaveVillage: (villageId: string) => void;
   toggleSaveMedia: (mediaId: string) => void;
@@ -77,6 +101,8 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
   const [user, setUser] = useState<UserProfile>(DEMO_USER_PROFILE);
   const [activeRole, setActiveRole] = useState<UserRole>('explorer');
   const [uiState, setUiState] = useState<UiDemoState>('loaded');
+  const [darkMode, setDarkMode] = useState(false);
+  const toggleDarkMode = () => setDarkMode((prev) => !prev);
   const [contributions, setContributions] =
     useState<ContributionSubmission[]>(CONTRIBUTIONS_MOCK);
   const [authPrompt, setAuthPrompt] = useState<AuthPromptState>({
@@ -105,59 +131,126 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     }));
   };
 
-  const completeAuthSession = (payload: AuthSessionUserInput) => {
+  const computeInitials = (value: string): string => {
+    const parts = value.trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return (value.trim().slice(0, 2) || 'AP').toUpperCase();
+  };
+
+  const completeAuthSession = useCallback((payload: AuthSessionUserInput) => {
     const nextName = payload.name?.trim();
     const nextEmail = payload.email?.trim();
-    const nextRole = payload.role ?? (user.role === 'guest' ? 'explorer' : user.role);
 
     setIsAuthenticated(true);
-    setActiveRole(nextRole);
+    setContributions([]);
     setUser((prev) => {
-      const resolvedName = nextName || prev.name;
-      const initials = resolvedName
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(-2)
-        .map((part) => part[0]?.toUpperCase() ?? '')
-        .join('');
+      const nextRole =
+        payload.role ?? (prev.role === 'guest' ? 'explorer' : prev.role);
+      setActiveRole(nextRole);
+      const resolvedName =
+        nextName ||
+        (nextEmail ? nextEmail.split('@')[0] : '') ||
+        prev.name;
       return {
         ...prev,
+        id: payload.id || prev.id,
         name: resolvedName,
         email: nextEmail || prev.email,
+        phone_number:
+          payload.phone_number !== undefined
+            ? payload.phone_number
+            : prev.phone_number,
+        avatar_url:
+          payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+        bio: payload.bio !== undefined ? payload.bio : prev.bio,
         role: nextRole,
-        avatar_initials: initials || prev.avatar_initials,
+        avatar_initials: computeInitials(resolvedName),
+        points: 0,
+        completed_lessons: [],
+        unlocked_badges: [],
+        saved_village_ids: [],
+        saved_media_ids: [],
+        visited_village_ids: [],
       };
     });
     dismissAuthPrompt();
-  };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const restoreSession = async () => {
+      const hasToken = await AuthService.hasSession();
+      if (!hasToken || !active) return;
+      try {
+        const me = await AuthService.getMe();
+        if (!active) return;
+        completeAuthSession({
+          id: me.id,
+          name: me.fullName ?? me.name,
+          email: me.email,
+          phone_number: me.phoneNumber ?? null,
+          avatar_url: me.avatarUrl ?? null,
+          bio: me.bio ?? null,
+          role: mapApiRoleToUserRole(me.role),
+        });
+      } catch {
+        await clearAuthTokens();
+      }
+    };
+    void restoreSession();
+    return () => {
+      active = false;
+    };
+  }, [completeAuthSession]);
 
   const signInDemo = (name?: string, email?: string, role?: UserRole) => {
     completeAuthSession({ name, email, role });
   };
 
+  const logoutSession = useCallback(async () => {
+    try {
+      await AuthService.logout();
+    } catch {
+      // Tokens are always cleared in AuthService.logout()'s finally block
+    } finally {
+      setIsAuthenticated(false);
+      setActiveRole('explorer');
+      setUser(DEMO_USER_PROFILE);
+      setContributions(CONTRIBUTIONS_MOCK);
+      dismissAuthPrompt();
+    }
+  }, []);
+
   const signOutDemo = () => {
-    setIsAuthenticated(false);
+    void logoutSession();
   };
 
-  const updateProfile = (payload: {
-    name: string;
-    bio?: string | null;
-    avatar_url?: string | null;
-  }) => {
+  const updateProfile: MobileStoreValue['updateProfile'] = (payload) => {
     const trimmedName = payload.name.trim();
-    const parts = trimmedName.split(/\s+/).filter(Boolean);
-    const initials =
-      parts.length >= 2
-        ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-        : (trimmedName.slice(0, 2) || 'AP').toUpperCase();
+    const nextName = trimmedName || user.name;
 
     setUser((prev) => ({
       ...prev,
-      name: trimmedName || prev.name,
-      avatar_initials: initials,
+      name: nextName,
+      email: payload.email !== undefined ? payload.email.trim() : prev.email,
+      phone_number:
+        payload.phone_number !== undefined
+          ? payload.phone_number
+          : prev.phone_number,
+      avatar_initials: computeInitials(nextName),
       bio: payload.bio !== undefined ? payload.bio : prev.bio,
       avatar_url:
         payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+      is_verified_artisan:
+        payload.is_verified_artisan !== undefined
+          ? payload.is_verified_artisan
+          : prev.is_verified_artisan,
+      artisan_label:
+        payload.artisan_label !== undefined
+          ? payload.artisan_label
+          : prev.artisan_label,
     }));
   };
 
@@ -240,11 +333,15 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         selectRole,
         uiState,
         setUiState,
+        darkMode,
+        setDarkMode,
+        toggleDarkMode,
         authPrompt,
         dismissAuthPrompt,
         requireAuth,
         signInDemo,
         completeAuthSession,
+        logoutSession,
         signOutDemo,
         updateProfile,
         toggleSaveVillage,

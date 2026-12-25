@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   ARTISANS_MOCK,
   CONTRIBUTIONS_MOCK,
@@ -17,17 +17,30 @@ import {
   type UiDemoState,
   type Village,
 } from '@apex/shared';
+import { getMeApi, loginAdminApi, logoutAdminApi } from './authApi';
 
-interface AdminSession {
+const ADMIN_SESSION_STORAGE_KEY = 'apex_admin_auth_session';
+
+export interface AdminSession {
+  id: string;
   email: string;
   name: string;
   role: string;
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface AdminLoginResult {
+  ok: boolean;
+  role?: string;
+  error?: string;
 }
 
 interface AdminStoreValue {
   session: AdminSession | null;
-  loginAdmin: (email: string) => void;
-  logoutAdmin: () => void;
+  isHydrating: boolean;
+  loginAdmin: (email: string, password: string) => Promise<AdminLoginResult>;
+  logoutAdmin: () => Promise<void>;
   uiState: UiDemoState;
   setUiState: (state: UiDemoState) => void;
   villages: Village[];
@@ -51,11 +64,8 @@ interface AdminStoreValue {
 const AdminStoreContext = createContext<AdminStoreValue | null>(null);
 
 export function AdminStoreProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<AdminSession | null>({
-    email: 'admin@apex-heritage.vn',
-    name: 'Biên tập viên Di sản Apex',
-    role: 'Quản trị viên CMS',
-  });
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const [isHydrating, setIsHydrating] = useState(true);
   const [uiState, setUiState] = useState<UiDemoState>('loaded');
   const [villages, setVillages] = useState<Village[]>(VILLAGES_MOCK);
   const [artisans, setArtisans] = useState<Artisan[]>(ARTISANS_MOCK);
@@ -64,15 +74,113 @@ export function AdminStoreProvider({ children }: { children: React.ReactNode }) 
   const [glossary, setGlossary] = useState<GlossaryTerm[]>(GLOSSARY_TERMS_MOCK);
   const [quizzes, setQuizzes] = useState<QuizQuestion[]>(QUIZ_QUESTIONS_MOCK);
 
-  const loginAdmin = (email: string) => {
-    setSession({
-      email,
-      name: 'Biên tập viên Di sản Apex',
-      role: 'Quản trị viên CMS',
-    });
-  };
+  useEffect(() => {
+    let active = true;
+    const restoreSession = async () => {
+      if (typeof window === 'undefined') {
+        if (active) setIsHydrating(false);
+        return;
+      }
+      try {
+        const raw = window.sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+        if (!raw) {
+          if (active) setIsHydrating(false);
+          return;
+        }
+        const parsed = JSON.parse(raw) as AdminSession;
+        if (!parsed?.accessToken) {
+          window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+          if (active) setIsHydrating(false);
+          return;
+        }
+        const me = await getMeApi(parsed.accessToken);
+        if (!active) return;
+        if (me.role.toUpperCase() !== 'ADMIN') {
+          window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+          setSession(null);
+        } else {
+          const verified: AdminSession = {
+            id: me.id,
+            email: me.email,
+            name: me.fullName,
+            role: me.role,
+            accessToken: parsed.accessToken,
+            refreshToken: parsed.refreshToken,
+          };
+          window.sessionStorage.setItem(
+            ADMIN_SESSION_STORAGE_KEY,
+            JSON.stringify(verified)
+          );
+          setSession(verified);
+        }
+      } catch {
+        if (typeof window !== 'undefined') {
+          window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+        }
+        if (active) setSession(null);
+      } finally {
+        if (active) setIsHydrating(false);
+      }
+    };
+    void restoreSession();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const logoutAdmin = () => setSession(null);
+  const loginAdmin = useCallback(
+    async (email: string, password: string): Promise<AdminLoginResult> => {
+      try {
+        const data = await loginAdminApi(email.trim(), password);
+        const normalizedRole = data.user.role.toUpperCase();
+        if (normalizedRole !== 'ADMIN') {
+          await logoutAdminApi(data.accessToken, data.refreshToken);
+          return {
+            ok: false,
+            role: normalizedRole,
+            error:
+              'Tài khoản này không có quyền Quản trị viên (Admin). Vui lòng truy cập Trang chủ người dùng.',
+          };
+        }
+
+        const nextSession: AdminSession = {
+          id: data.user.id,
+          email: data.user.email,
+          name: data.user.fullName,
+          role: data.user.role,
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+        };
+        if (typeof window !== 'undefined') {
+          window.sessionStorage.setItem(
+            ADMIN_SESSION_STORAGE_KEY,
+            JSON.stringify(nextSession)
+          );
+        }
+        setSession(nextSession);
+        return { ok: true, role: normalizedRole };
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Đăng nhập không thành công. Vui lòng thử lại.';
+        return { ok: false, error: message };
+      }
+    },
+    []
+  );
+
+  const logoutAdmin = useCallback(async () => {
+    const current = session;
+    setSession(null);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+    }
+    await logoutAdminApi(
+      current?.accessToken ?? null,
+      current?.refreshToken ?? null
+    );
+  }, [session]);
 
   const addVillage = (village: Village) => {
     setVillages((prev) => [village, ...prev]);
@@ -161,6 +269,7 @@ export function AdminStoreProvider({ children }: { children: React.ReactNode }) 
     <AdminStoreContext.Provider
       value={{
         session,
+        isHydrating,
         loginAdmin,
         logoutAdmin,
         uiState,
