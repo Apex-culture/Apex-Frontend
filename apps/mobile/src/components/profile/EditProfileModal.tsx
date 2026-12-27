@@ -32,6 +32,7 @@ export interface EditProfileValues {
   phone_number: string;
   bio: string;
   avatar_url: string;
+  cover_url: string;
   currentPassword?: string;
   newPassword?: string;
 }
@@ -43,6 +44,7 @@ interface EditProfileModalProps {
   initialPhone: string;
   initialBio: string;
   initialAvatarUrl: string;
+  initialCoverUrl: string;
   initialInitials: string;
   onClose: () => void;
   onSave: (values: EditProfileValues) => Promise<void> | void;
@@ -50,6 +52,8 @@ interface EditProfileModalProps {
 
 const BIO_MAX_LENGTH = 300;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DEFAULT_COVER_PREVIEW =
+  'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1000&q=80';
 
 export function EditProfileModal({
   visible,
@@ -58,6 +62,7 @@ export function EditProfileModal({
   initialPhone,
   initialBio,
   initialAvatarUrl,
+  initialCoverUrl,
   initialInitials,
   onClose,
   onSave,
@@ -69,6 +74,7 @@ export function EditProfileModal({
   const [phoneNumber, setPhoneNumber] = useState(initialPhone);
   const [bio, setBio] = useState(initialBio);
   const [avatarUrl, setAvatarUrl] = useState(initialAvatarUrl);
+  const [coverUrl, setCoverUrl] = useState(initialCoverUrl);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -81,6 +87,7 @@ export function EditProfileModal({
   const trimmedPhone = phoneNumber.trim();
   const trimmedBio = bio.trim();
   const trimmedAvatar = avatarUrl.trim();
+  const trimmedCover = coverUrl.trim();
   const wantsPasswordChange = Boolean(
     currentPassword || newPassword || confirmPassword
   );
@@ -90,21 +97,25 @@ export function EditProfileModal({
     trimmedPhone !== initialPhone.trim() ||
     trimmedBio !== initialBio.trim() ||
     trimmedAvatar !== initialAvatarUrl.trim() ||
+    trimmedCover !== initialCoverUrl.trim() ||
     wantsPasswordChange;
 
-  const handlePickAvatar = async () => {
+  const pickImageFromLibrary = async (
+    aspect: [number, number],
+    onSuccess: (uri: string) => void
+  ) => {
     try {
       const permission =
         await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setError('Vui lòng cấp quyền truy cập thư viện ảnh để đổi ảnh đại diện.');
+        setError('Vui lòng cấp quyền truy cập thư viện ảnh để chọn ảnh.');
         return;
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
-        aspect: [1, 1],
+        aspect,
         quality: 0.4,
         base64: true,
       });
@@ -120,11 +131,14 @@ export function EditProfileModal({
         : asset.uri;
 
       setError(null);
-      setAvatarUrl(nextUri);
+      onSuccess(nextUri);
     } catch {
       setError('Không thể mở thư viện ảnh trên thiết bị.');
     }
   };
+
+  const handlePickAvatar = () => pickImageFromLibrary([1, 1], setAvatarUrl);
+  const handlePickCover = () => pickImageFromLibrary([16, 9], setCoverUrl);
 
   const handleSave = async () => {
     if (trimmedName.length < 2 || trimmedName.length > 80) {
@@ -167,6 +181,7 @@ export function EditProfileModal({
         phone_number: trimmedPhone,
         bio: trimmedBio,
         avatar_url: trimmedAvatar,
+        cover_url: trimmedCover,
         ...(wantsPasswordChange ? { currentPassword, newPassword } : {}),
       });
       onClose();
@@ -311,6 +326,36 @@ export function EditProfileModal({
                     </Pressable>
                   ) : null}
                 </View>
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <View style={styles.labelRow}>
+                  <Text style={[styles.label, { color: theme.textPrimary }]}>
+                    Ảnh bìa
+                  </Text>
+                  <View style={styles.avatarActionRow}>
+                    <Pressable onPress={handlePickCover}>
+                      <Text style={[styles.togglePass, { color: theme.accent }]}>
+                        Thay đổi ảnh bìa
+                      </Text>
+                    </Pressable>
+                    {trimmedCover ? (
+                      <Pressable onPress={() => setCoverUrl('')}>
+                        <Text style={styles.removeLink}>Mặc định</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+                <Pressable
+                  onPress={handlePickCover}
+                  style={[styles.coverPreviewWrap, { borderColor: theme.border }]}
+                >
+                  <Image
+                    source={{ uri: trimmedCover || DEFAULT_COVER_PREVIEW }}
+                    style={styles.coverPreviewImg}
+                    resizeMode="cover"
+                  />
+                </Pressable>
               </View>
 
               <View style={styles.fieldGroup}>
@@ -555,6 +600,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: colors.semantic.error,
+  },
+  coverPreviewWrap: {
+    height: 112,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  coverPreviewImg: {
+    width: '100%',
+    height: '100%',
   },
   fieldGroup: { gap: 6 },
   labelRow: {

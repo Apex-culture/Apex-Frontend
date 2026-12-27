@@ -1,7 +1,61 @@
-import type { Village } from '@apex/shared';
+import {
+  VILLAGES_MOCK,
+  type CraftCategory,
+  type Region,
+  type Village,
+} from '@apex/shared';
 import { env } from '../../config/env';
 import type { ApiMeta } from '../http/apiSchemas';
 import { requestData, requestEnvelope } from '../http/httpClient';
+
+export interface BackendCraftVillageDto {
+  id: string;
+  name: string;
+  slug: string;
+  shortDescription?: string | null;
+  address?: string | null;
+  province: string;
+  region: 'NORTH' | 'CENTRAL' | 'SOUTH';
+  latitude: number | null;
+  longitude: number | null;
+  openingHours?: string | null;
+  estimatedCost?: number | null;
+  visitDurationMinutes?: number | null;
+  thumbnailUrl?: string | null;
+  coverImageUrl?: string | null;
+  isVerified?: boolean;
+  craftType?: { id: string; name: string; slug: string } | null;
+}
+
+function mapBackendRegion(region: BackendCraftVillageDto['region']): Region {
+  if (region === 'NORTH') return 'Miền Bắc';
+  if (region === 'CENTRAL') return 'Miền Trung';
+  return 'Miền Nam';
+}
+
+function mapLatLngToPercent(lat: number, lng: number): { x: number; y: number } {
+  // Calibrated to ai-vietnam-map.jpg landmass: x 24..66%, y 11..84%
+  const x = Math.max(22, Math.min(68, ((lng - 102.1) / (109.5 - 102.1)) * 42 + 24));
+  const y = Math.max(11, Math.min(86, ((23.4 - lat) / (23.4 - 8.5)) * 73 + 11));
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+const CATEGORY_FALLBACK_IMAGE: Record<CraftCategory, string> = {
+  Gốm: 'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=800&q=80',
+  Dệt: 'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=800&q=80',
+  Mộc: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
+  Tranh: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=800&q=80',
+  Đá: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80',
+};
+
+function mapCraftCategory(name?: string | null): CraftCategory {
+  const lower = (name ?? '').toLowerCase();
+  if (lower.includes('mộc') || lower.includes('gỗ')) return 'Mộc';
+  if (lower.includes('dệt') || lower.includes('lụa')) return 'Dệt';
+  if (lower.includes('tranh')) return 'Tranh';
+  if (lower.includes('đá')) return 'Đá';
+  return 'Gốm';
+}
 
 export interface VillagesQueryParams {
   search?: string;
@@ -94,8 +148,65 @@ export const VillageService = {
   },
 
   /**
-   * Base Backend endpoint (/craft-villages).
+   * Base Backend endpoint (/craft-villages) mapped to Village cards/markers.
    */
+  async getApprovedMapVillages(): Promise<Village[]> {
+    const rows = await requestData<BackendCraftVillageDto[] | null>({
+      url: '/craft-villages',
+      method: 'GET',
+    });
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((r) => r.latitude !== null && r.longitude !== null)
+      .map((r) => {
+        const matchedMock = VILLAGES_MOCK.find(
+          (mv) =>
+            mv.slug === r.slug ||
+            `lang-${mv.slug}` === r.slug ||
+            mv.name.toLowerCase() === r.name.toLowerCase()
+        );
+        const category = mapCraftCategory(r.craftType?.name);
+        return {
+          id: r.id,
+          slug: r.slug,
+          name: r.name,
+          province: r.province,
+          district: r.address ?? r.province,
+          region: mapBackendRegion(r.region),
+          category,
+          heritage_age: r.isVerified ? 'Đã xác thực' : 'Làng nghề truyền thống',
+          short_description: r.shortDescription ?? '',
+          overview: r.shortDescription ?? '',
+          cultural_meaning: '',
+          hero_image:
+            r.thumbnailUrl ||
+            r.coverImageUrl ||
+            matchedMock?.hero_image ||
+            CATEGORY_FALLBACK_IMAGE[category],
+        gallery: [],
+        lat: r.latitude as number,
+        lng: r.longitude as number,
+        estimated_cost:
+          typeof r.estimatedCost === 'number'
+            ? `~${r.estimatedCost.toLocaleString('vi-VN')}đ`
+            : null,
+        suggested_duration:
+          typeof r.visitDurationMinutes === 'number'
+            ? `${Math.max(1, Math.round(r.visitDurationMinutes / 60))} giờ`
+            : null,
+        map_pos:
+          matchedMock?.map_pos ??
+          mapLatLngToPercent(r.latitude as number, r.longitude as number),
+        pin_variant: r.isVerified ? 'jade' : 'gold',
+        history_timeline: [],
+        craft_steps: [],
+        sources: [],
+          status: 'PUBLISHED' as const,
+          featured: Boolean(r.isVerified),
+        };
+      });
+  },
+
   getCraftVillages(): Promise<unknown[]> {
     return requestData<unknown[]>({
       url: '/craft-villages',

@@ -32,6 +32,7 @@ export interface PersonalProfileData {
   fullName: string;
   role: 'MEMBER' | 'ARTISAN' | 'ADMIN';
   avatarUrl: string | null;
+  coverUrl?: string | null;
   bio: string | null;
   isActive: boolean;
   isVerifiedArtisan: boolean;
@@ -46,6 +47,7 @@ export interface UpdatePersonalProfilePayload {
   email?: string;
   phoneNumber?: string | null;
   avatarUrl?: string | null;
+  coverUrl?: string | null;
   bio?: string | null;
   currentPassword?: string;
   newPassword?: string;

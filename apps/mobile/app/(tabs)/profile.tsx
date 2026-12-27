@@ -84,6 +84,7 @@ export default function ProfileScreen() {
             phone_number: me.phoneNumber ?? null,
             bio: me.bio,
             avatar_url: me.avatarUrl,
+            cover_url: me.coverUrl ?? null,
             is_verified_artisan: me.isVerifiedArtisan,
             artisan_label: me.artisanLabel ?? null,
           });
@@ -147,6 +148,7 @@ export default function ProfileScreen() {
         phoneNumber: values.phone_number || null,
         bio: values.bio || null,
         avatarUrl: values.avatar_url || null,
+        coverUrl: values.cover_url || null,
         ...(values.newPassword
           ? {
               currentPassword: values.currentPassword,
@@ -160,6 +162,7 @@ export default function ProfileScreen() {
         phone_number: updated.phoneNumber ?? null,
         bio: updated.bio,
         avatar_url: updated.avatarUrl,
+        cover_url: updated.coverUrl ?? null,
       });
     } else {
       updateProfile({
@@ -168,6 +171,7 @@ export default function ProfileScreen() {
         phone_number: values.phone_number || null,
         bio: values.bio || null,
         avatar_url: values.avatar_url || null,
+        cover_url: values.cover_url || null,
       });
     }
     const successMsg = values.newPassword
@@ -197,7 +201,9 @@ export default function ProfileScreen() {
           <View style={styles.coverWrap}>
             <Image
               source={{
-                uri: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1000&q=80',
+                uri:
+                  (isAuthenticated && user.cover_url) ||
+                  'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1000&q=80',
               }}
               style={styles.coverImg}
               resizeMode="cover"
@@ -899,6 +905,7 @@ export default function ProfileScreen() {
           initialPhone={user.phone_number ?? ''}
           initialBio={user.bio ?? ''}
           initialAvatarUrl={user.avatar_url ?? ''}
+          initialCoverUrl={user.cover_url ?? ''}
           initialInitials={user.avatar_initials}
           onClose={() => setEditOpen(false)}
           onSave={handleSaveProfile}

@@ -96,9 +96,9 @@ export function CraftVillageCard({
           >
             <ApexIcon
               name="heart"
-              size={15}
+              size={18}
               variant={isSaved ? 'filled' : 'outline'}
-              color={isSaved ? colors.semantic.error : colors.brand.jadeGreen}
+              color={isSaved ? colors.semantic.error : '#FFFFFF'}
             />
           </TactilePressable>
         )}
@@ -107,16 +107,25 @@ export function CraftVillageCard({
         <Text style={styles.villageName} numberOfLines={1}>
           {displayName}
         </Text>
-        <View style={styles.villageMetaRow}>
-          <ApexIcon
-            name="mapPin"
-            size={12}
-            variant="filled"
-            color={colors.brand.jadeGreen}
-          />
-          <Text style={styles.villageLoc} numberOfLines={1}>
-            {village.district}, {village.province}
-          </Text>
+        <View style={styles.villageFooterRow}>
+          <View style={styles.villageMetaRow}>
+            <ApexIcon
+              name="mapPin"
+              size={12}
+              variant="filled"
+              color={colors.brand.jadeGreen}
+            />
+            <Text style={styles.villageLoc} numberOfLines={1}>
+              {village.province}
+            </Text>
+          </View>
+          <View style={styles.villageArrowBtn}>
+            <Ionicons
+              name="arrow-forward"
+              size={16}
+              color={colors.brand.jadeGreen}
+            />
+          </View>
         </View>
       </View>
     </TactilePressable>
@@ -230,61 +239,71 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   villageCard: {
-    backgroundColor: colors.surface.white,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
     overflow: 'hidden',
   },
   villageImgWrap: { position: 'relative' },
   villageImg: {
     width: '100%',
-    height: 112,
+    height: 118,
     backgroundColor: colors.surface.parchment,
   },
   villageCatBadge: {
     position: 'absolute',
-    top: 8,
-    left: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    top: 10,
+    left: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
     borderRadius: radii.pill,
-    backgroundColor: colors.overlay.floatingControl,
-    borderWidth: 1,
-    borderColor: 'rgba(230, 222, 197, 0.85)',
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
   },
   villageCatText: {
-    fontSize: 10,
+    fontSize: 11.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
   saveFab: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 30,
-    height: 30,
+    top: 10,
+    right: 10,
+    width: 32,
+    height: 32,
     borderRadius: radii.pill,
-    backgroundColor: colors.overlay.floatingControl,
+    backgroundColor: 'rgba(16, 41, 32, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  villageBody: { padding: 10 },
+  villageBody: { paddingHorizontal: 12, paddingVertical: 12, gap: 6 },
   villageName: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: colors.brand.deepGreen,
+  },
+  villageFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
   villageMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 4,
+    flex: 1,
   },
   villageLoc: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: colors.text.secondary,
     flex: 1,
+  },
+  villageArrowBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#D8F1E1',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quizOption: {
     flexDirection: 'row',
