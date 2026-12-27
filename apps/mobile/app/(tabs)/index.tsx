@@ -36,6 +36,7 @@ import { CommunityPostCard } from '@/components/ui/CommunityPostCard';
 import { usePostsQuery } from '@/hooks/queries/useApiQueries';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { CATEGORY_ASSETS, HERITAGE_ASSETS } from '@/constants/heritageAssets';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 const LANDSCAPE_IMG = HERITAGE_ASSETS.bottomWave;
 const CRAFT_ASSETS_IMG = HERITAGE_ASSETS.onboardingPottery;
@@ -95,11 +96,13 @@ export default function HomeScreen() {
     requireAuth,
     logoutSession,
   } = useMobileStore();
+  const theme = useAppTheme();
   const [query, setQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const { contentPaddingBottom } = useFloatingTabBarSpacing();
+  const theme = useAppTheme();
   const {
     isSmallPhone,
     isTablet,
@@ -291,6 +294,15 @@ export default function HomeScreen() {
             </Pressable>
           </Modal>
 
+          {/* Greeting */}
+          <View style={styles.greeting}>
+            <Text style={[styles.greetTitle, { color: theme.textPrimary }]}>
+              Xin chào{isAuthenticated ? `, ${user.name}` : '!'}
+            </Text>
+            <Text style={[styles.greetSub, { color: theme.textSecondary }]}>
+              Cùng khám phá vẻ đẹp làng nghề Việt Nam nhé!
+            </Text>
+          </View>
           {/* Search Input */}
           <SearchBar
             value={query}
@@ -368,8 +380,12 @@ export default function HomeScreen() {
             </TactilePressable>
 
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Bảng tin làng nghề</Text>
-              <Text style={styles.seeAll}>Mới nhất</Text>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                Bảng tin làng nghề
+              </Text>
+              <Text style={[styles.seeAll, { color: theme.accent }]}>
+                Mới nhất
+              </Text>
             </View>
             {postsQuery.isLoading ? (
               <View style={styles.feedState}>
@@ -401,10 +417,12 @@ export default function HomeScreen() {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}>
                 <View style={styles.sectionAccentBar} />
-                <Text style={styles.sectionTitle}>Danh mục nổi bật</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Danh mục nổi bật
+                </Text>
               </View>
               <Pressable onPress={() => setSelectedCat(null)}>
-                <Text style={styles.seeAll}>
+                <Text style={[styles.seeAll, { color: theme.accent }]}>
                   {selectedCat ? 'Bỏ lọc' : 'Xem tất cả ›'}
                 </Text>
               </Pressable>
@@ -437,6 +455,7 @@ export default function HomeScreen() {
                     <Text
                       style={[
                         styles.catLabel,
+                        { color: theme.textPrimary },
                         active && styles.catLabelActive,
                       ]}
                     >
@@ -451,16 +470,34 @@ export default function HomeScreen() {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}>
                 <View style={styles.sectionAccentBar} />
-                <Text style={styles.sectionTitle}>Làng nghề tiêu biểu</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Làng nghề tiêu biểu
+                </Text>
               </View>
               <Pressable onPress={() => router.push('/(tabs)/map')}>
-                <Text style={styles.seeAll}>Xem tất cả ›</Text>
+                <Text style={[styles.seeAll, { color: theme.accent }]}>
+                  Xem tất cả ›
+                </Text>
               </Pressable>
             </View>
 
             {filteredVillages.length === 0 ? (
-              <View style={[styles.emptyInline, SOFT_SHADOW]}>
-                <Text style={styles.emptyInlineText}>
+              <View
+                style={[
+                  styles.emptyInline,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.emptyInlineText,
+                    { color: theme.textSecondary },
+                  ]}
+                >
                   Không tìm thấy làng nghề khớp với “{query}”.
                 </Text>
               </View>
@@ -495,9 +532,14 @@ export default function HomeScreen() {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}>
                 <View style={styles.sectionAccentBar} />
-                <Text style={styles.sectionTitle}>Học tập & Khám phá</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Học tập & Khám phá
+                </Text>
               </View>
-              <Text style={styles.seeAll}>{learningPacks.length} gói</Text>
+              <Text style={[styles.seeAll, { color: theme.accent }]}>
+                {learningPacks.length} gói
+              </Text>
+            </View>
             </View>
             <ScrollView
               horizontal
@@ -509,17 +551,28 @@ export default function HomeScreen() {
                   key={pack.id}
                   onPress={() => router.push(`/learning/${pack.village_slug}`)}
                   scaleTo={0.97}
-                  style={styles.packCard}
+                  style={[
+                    styles.packCard,
+                    {
+                      backgroundColor: theme.surfaceCard,
+                      borderColor: theme.border,
+                    },
+                  ]}
                 >
                   <Image source={CRAFT_ASSETS_IMG} style={styles.packThumb} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={styles.packTag}>
                       GÓI BÀI HỌC · {pack.estimated_minutes} PHÚT
                     </Text>
-                    <Text numberOfLines={2} style={styles.packTitle}>
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.packTitle, { color: theme.textPrimary }]}
+                    >
                       {pack.title}
                     </Text>
-                    <Text style={styles.packAction}>Học & làm Quiz →</Text>
+                    <Text style={[styles.packAction, { color: theme.accent }]}>
+                      Học & làm Quiz →
+                    </Text>
                   </View>
                 </TactilePressable>
               ))}

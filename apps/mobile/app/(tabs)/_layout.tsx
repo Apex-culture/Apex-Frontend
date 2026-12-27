@@ -6,6 +6,7 @@ import { colors, radii } from '@apex/shared';
 import { ApexIcon, type ApexIconName } from '@/components/ui/ApexIcon';
 import { useFloatingTabBarSpacing } from '@/components/ui/useFloatingTabBarSpacing';
 import { useResponsive } from '@/components/ui/useResponsive';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 function FloatingTabIcon({
   name,
@@ -37,14 +38,14 @@ function FloatingTabIcon({
 export default function TabsLayout() {
   const { maxContentWidth } = useResponsive();
   const { bottomOffset } = useFloatingTabBarSpacing();
-
+  const theme = useAppTheme();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
-        tabBarActiveTintColor: colors.brand.jadeGreen,
-        tabBarInactiveTintColor: '#3D4842',
+        tabBarActiveTintColor: theme.accent,
+        tabBarInactiveTintColor: theme.textSecondary,
         tabBarItemStyle: styles.tabItem,
         tabBarIconStyle: styles.tabIconWrap,
         tabBarStyle: {
@@ -54,15 +55,13 @@ export default function TabsLayout() {
           bottom: bottomOffset,
           height: 60,
           borderRadius: radii.pill,
-          backgroundColor: colors.surface.cream,
+          backgroundColor: theme.tabBarBg,
           borderTopWidth: 1,
           borderWidth: 1,
-          borderColor: 'rgba(230, 222, 197, 0.92)',
-          paddingHorizontal: 6,
+          borderColor: theme.border,
+          paddingHorizontal: 8,
           paddingTop: 0,
           paddingBottom: 0,
-          alignItems: 'stretch',
-          justifyContent: 'flex-start',
           ...floatingShadow,
           zIndex: 20,
           elevation: 20,
