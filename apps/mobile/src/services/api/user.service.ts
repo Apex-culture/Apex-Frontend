@@ -60,11 +60,18 @@ export interface MyPostSummary {
   status: 'PUBLISHED' | 'PRIVATE';
   isVerified: boolean;
   isEdited: boolean;
+  editedAt?: string | null;
   likesCount: number;
   commentsCount: number;
   sharesCount: number;
   rejectionOrHideReason: string | null;
+  villageId?: string | null;
+  proposedVillageName?: string | null;
+  proposedVillageProvince?: string | null;
+  proposedVillageRegion?: 'NORTH' | 'CENTRAL' | 'SOUTH' | null;
+  publishedAt?: string | null;
   createdAt: string;
+  updatedAt?: string;
   village: {
     id: string;
     name: string;
@@ -74,8 +81,18 @@ export interface MyPostSummary {
   } | null;
   media?: Array<{
     id: string;
-    mediaType: string;
+    mediaType: 'IMAGE' | 'VIDEO';
     url: string;
+    caption?: string | null;
+    sortOrder?: number;
+  }>;
+  evidences?: Array<{
+    id: string;
+    title: string;
+    sourceUrl?: string | null;
+    imageUrl?: string | null;
+    artisanInterviewed?: string | null;
+    description?: string | null;
   }>;
 }
 
@@ -119,9 +136,18 @@ export const UserService = {
     });
   },
 
-  getMyPosts(): Promise<MyPostSummary[]> {
+  getMyPosts(status?: 'PUBLISHED' | 'PRIVATE'): Promise<MyPostSummary[]> {
     return requestData<MyPostSummary[]>({
       url: '/users/me/posts',
+      method: 'GET',
+      ...(status ? { params: { status } } : {}),
+      requiresAuth: true,
+    });
+  },
+
+  getMyPostById(postId: string): Promise<MyPostSummary> {
+    return requestData<MyPostSummary>({
+      url: `/users/me/posts/${encodeURIComponent(postId)}`,
       method: 'GET',
       requiresAuth: true,
     });

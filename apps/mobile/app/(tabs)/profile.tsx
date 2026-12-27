@@ -1,7 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
+  Modal,
   Platform,
   Pressable,
   SafeAreaView,
@@ -35,6 +37,7 @@ import {
   type MyPostSummary,
   type MySavedSummary,
 } from '@/services/api/user.service';
+import { PostService } from '@/services/api/post.service';
 import { getAccessToken } from '@/services/tokenStorage';
 import { useAppTheme } from '@/theme/useAppTheme';
 
@@ -58,6 +61,12 @@ export default function ProfileScreen() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [apiPosts, setApiPosts] = useState<MyPostSummary[] | null>(null);
   const [apiSaved, setApiSaved] = useState<MySavedSummary | null>(null);
+  const [postFilter, setPostFilter] = useState<
+    'ALL' | 'PUBLISHED' | 'PRIVATE' | 'VIOLATION'
+  >('ALL');
+  const [deleteTarget, setDeleteTarget] = useState<MyPostSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -132,6 +141,46 @@ export default function ProfileScreen() {
         }))
     );
   }, [apiPosts]);
+
+  const filteredApiPosts = useMemo(() => {
+    if (!apiPosts) return null;
+    if (postFilter === 'ALL') return apiPosts;
+    if (postFilter === 'PUBLISHED') {
+      return apiPosts.filter((p) => p.status === 'PUBLISHED');
+    }
+    if (postFilter === 'PRIVATE') {
+      return apiPosts.filter(
+        (p) => p.status === 'PRIVATE' && !p.rejectionOrHideReason
+      );
+    }
+    return apiPosts.filter((p) => Boolean(p.rejectionOrHideReason));
+  }, [apiPosts, postFilter]);
+
+  const handleConfirmDeletePost = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await PostService.deletePost(deleteTarget.id);
+      setApiPosts((prev) =>
+        prev ? prev.filter((p) => p.id !== deleteTarget.id) : prev
+      );
+      setDeleteTarget(null);
+      const msg = 'Đã xóa bài viết.';
+      setSaveNotice(msg);
+      if (Platform.OS !== 'web') {
+        Alert.alert('Thành công', msg);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Không thể xóa bài viết. Vui lòng thử lại.';
+      setDeleteError(msg);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const tabsUiState: UiDemoState = apiLoading
     ? 'loading'
@@ -522,150 +571,309 @@ export default function ProfileScreen() {
                         </View>
                       ) : (
                         <View style={{ gap: 12 }}>
-                          {apiPosts.map((post) => {
-                            const coverPhoto = post.media?.[0]?.url;
-                            return (
-                              <View
-                                key={post.id}
+                          {/* Status filter chips */}
+                          <View style={styles.filterChipRow}>
+                            {(
+                              [
+                                { key: 'ALL', label: 'Tất cả' },
+                                { key: 'PUBLISHED', label: 'Đã đăng' },
+                                { key: 'PRIVATE', label: 'Riêng tư' },
+                                { key: 'VIOLATION', label: 'Vi phạm' },
+                              ] as const
+                            ).map((chip) => {
+                              const active = postFilter === chip.key;
+                              return (
+                                <Pressable
+                                  key={chip.key}
+                                  onPress={() => setPostFilter(chip.key)}
+                                  style={[
+                                    styles.filterChip,
+                                    {
+                                      borderColor: active
+                                        ? colors.brand.jadeGreen
+                                        : theme.border,
+                                      backgroundColor: active
+                                        ? '#E6F4EF'
+                                        : theme.surfaceCard,
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.filterChipText,
+                                      {
+                                        color: active
+                                          ? colors.brand.jadeGreen
+                                          : theme.textSecondary,
+                                      },
+                                    ]}
+                                  >
+                                    {chip.label}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+
+                          {(filteredApiPosts ?? []).length === 0 ? (
+                            <View
+                              style={[
+                                styles.emptyCard,
+                                {
+                                  backgroundColor: theme.surfaceCard,
+                                  borderColor: theme.border,
+                                },
+                              ]}
+                            >
+                              <Text
                                 style={[
-                                  styles.myPostCard,
-                                  SOFT_SHADOW,
-                                  {
-                                    backgroundColor: theme.surfaceCard,
-                                    borderColor: theme.border,
-                                  },
+                                  styles.emptyText,
+                                  { color: theme.textSecondary },
                                 ]}
                               >
-                                <View style={styles.postAuthorRow}>
-                                  <View style={styles.postMiniAvatar}>
-                                    {user.avatar_url ? (
-                                      <Image
-                                        source={{ uri: user.avatar_url }}
-                                        style={styles.avatarImage}
-                                      />
-                                    ) : (
-                                      <Text style={styles.postMiniInitials}>
-                                        {user.avatar_initials}
-                                      </Text>
-                                    )}
-                                  </View>
-                                  <View style={{ flex: 1 }}>
-                                    <Text
-                                      style={[
-                                        styles.postAuthorName,
-                                        { color: theme.textPrimary },
-                                      ]}
-                                    >
-                                      {user.name}
-                                    </Text>
-                                    <Text
-                                      style={[
-                                        styles.myPostMeta,
-                                        { color: theme.textSecondary },
-                                      ]}
-                                      numberOfLines={1}
-                                    >
-                                      {new Date(
-                                        post.createdAt
-                                      ).toLocaleDateString('vi-VN')}{' '}
-                                      ·{' '}
-                                      {post.village?.name ??
-                                        'Làng nghề Việt Nam'}
-                                    </Text>
-                                  </View>
-                                  <Text
-                                    style={[
-                                      styles.myPostStatus,
-                                      { color: theme.accent },
-                                    ]}
-                                  >
-                                    {post.status === 'PUBLISHED'
-                                      ? 'Đã đăng'
-                                      : 'Riêng tư'}
-                                  </Text>
-                                </View>
+                                Không có bài viết nào ở trạng thái này.
+                              </Text>
+                            </View>
+                          ) : (
+                            (filteredApiPosts ?? []).map((post) => {
+                              const coverPhoto = post.media?.[0]?.url;
+                              const isRemovedForViolation = Boolean(
+                                post.status === 'PRIVATE' &&
+                                  post.rejectionOrHideReason
+                              );
+                              const badgeLabel = isRemovedForViolation
+                                ? 'Đã gỡ do vi phạm'
+                                : post.status === 'PUBLISHED'
+                                ? 'Đã đăng'
+                                : 'Riêng tư';
+                              const badgeBg = isRemovedForViolation
+                                ? '#FDECEC'
+                                : post.status === 'PUBLISHED'
+                                ? '#E6F4EF'
+                                : '#F3F4F6';
+                              const badgeColor = isRemovedForViolation
+                                ? colors.semantic.error
+                                : post.status === 'PUBLISHED'
+                                ? colors.brand.jadeGreen
+                                : '#4B5563';
 
-                                <Text
+                              return (
+                                <View
+                                  key={post.id}
                                   style={[
-                                    styles.myPostTitle,
-                                    { color: theme.textPrimary },
+                                    styles.myPostCard,
+                                    SOFT_SHADOW,
+                                    {
+                                      backgroundColor: theme.surfaceCard,
+                                      borderColor: isRemovedForViolation
+                                        ? '#F5B7B1'
+                                        : theme.border,
+                                    },
                                   ]}
                                 >
-                                  {post.title}
-                                </Text>
-                                {post.content ? (
+                                  <View style={styles.postAuthorRow}>
+                                    <View style={styles.postMiniAvatar}>
+                                      {user.avatar_url ? (
+                                        <Image
+                                          source={{ uri: user.avatar_url }}
+                                          style={styles.avatarImage}
+                                        />
+                                      ) : (
+                                        <Text style={styles.postMiniInitials}>
+                                          {user.avatar_initials}
+                                        </Text>
+                                      )}
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                      <Text
+                                        style={[
+                                          styles.postAuthorName,
+                                          { color: theme.textPrimary },
+                                        ]}
+                                      >
+                                        {user.name}
+                                      </Text>
+                                      <Text
+                                        style={[
+                                          styles.myPostMeta,
+                                          { color: theme.textSecondary },
+                                        ]}
+                                        numberOfLines={1}
+                                      >
+                                        {new Date(
+                                          post.createdAt
+                                        ).toLocaleDateString('vi-VN')}
+                                        {post.isEdited ? ' · Đã chỉnh sửa' : ''}{' '}
+                                        ·{' '}
+                                        {post.village?.name ??
+                                          post.proposedVillageName ??
+                                          'Làng nghề Việt Nam'}
+                                      </Text>
+                                    </View>
+                                    <View
+                                      style={[
+                                        styles.statusBadge,
+                                        { backgroundColor: badgeBg },
+                                      ]}
+                                    >
+                                      <Text
+                                        style={[
+                                          styles.myPostStatus,
+                                          { color: badgeColor },
+                                        ]}
+                                      >
+                                        {badgeLabel}
+                                      </Text>
+                                    </View>
+                                  </View>
+
+                                  {post.rejectionOrHideReason ? (
+                                    <View style={styles.violationBox}>
+                                      <Text style={styles.violationTitle}>
+                                        Lý do bị gỡ / lưu ý kiểm duyệt:
+                                      </Text>
+                                      <Text style={styles.violationText}>
+                                        {post.rejectionOrHideReason}
+                                      </Text>
+                                    </View>
+                                  ) : null}
+
                                   <Text
                                     style={[
-                                      styles.postExcerpt,
-                                      { color: theme.textSecondary },
+                                      styles.myPostTitle,
+                                      { color: theme.textPrimary },
                                     ]}
-                                    numberOfLines={2}
                                   >
-                                    {post.content}
+                                    {post.title}
                                   </Text>
-                                ) : null}
-                                {coverPhoto ? (
-                                  <Image
-                                    source={{ uri: coverPhoto }}
-                                    style={styles.postPhoto}
-                                    resizeMode="cover"
-                                  />
-                                ) : null}
-                                <View
-                                  style={[
-                                    styles.postMetricsRow,
-                                    { borderTopColor: theme.border },
-                                  ]}
-                                >
-                                  <View style={styles.metricItem}>
-                                    <Ionicons
-                                      name="heart-outline"
-                                      size={15}
-                                      color={colors.semantic.error}
-                                    />
+                                  {post.content ? (
                                     <Text
                                       style={[
-                                        styles.metricText,
+                                        styles.postExcerpt,
                                         { color: theme.textSecondary },
                                       ]}
+                                      numberOfLines={2}
                                     >
-                                      {post.likesCount}
+                                      {post.content}
                                     </Text>
-                                  </View>
-                                  <View style={styles.metricItem}>
-                                    <Ionicons
-                                      name="chatbubble-outline"
-                                      size={15}
-                                      color={theme.textSecondary}
+                                  ) : null}
+                                  {coverPhoto ? (
+                                    <Image
+                                      source={{ uri: coverPhoto }}
+                                      style={styles.postPhoto}
+                                      resizeMode="cover"
                                     />
-                                    <Text
-                                      style={[
-                                        styles.metricText,
-                                        { color: theme.textSecondary },
-                                      ]}
-                                    >
-                                      {post.commentsCount}
-                                    </Text>
-                                  </View>
-                                  <View style={styles.metricItem}>
-                                    <Ionicons
-                                      name="arrow-redo-outline"
-                                      size={15}
-                                      color={theme.textSecondary}
-                                    />
-                                    <Text
-                                      style={[
-                                        styles.metricText,
-                                        { color: theme.textSecondary },
-                                      ]}
-                                    >
-                                      {post.sharesCount}
-                                    </Text>
+                                  ) : null}
+                                  <View
+                                    style={[
+                                      styles.postMetricsRow,
+                                      { borderTopColor: theme.border },
+                                    ]}
+                                  >
+                                    <View style={styles.metricItem}>
+                                      <Ionicons
+                                        name="heart-outline"
+                                        size={15}
+                                        color={colors.semantic.error}
+                                      />
+                                      <Text
+                                        style={[
+                                          styles.metricText,
+                                          { color: theme.textSecondary },
+                                        ]}
+                                      >
+                                        {post.likesCount}
+                                      </Text>
+                                    </View>
+                                    <View style={styles.metricItem}>
+                                      <Ionicons
+                                        name="chatbubble-outline"
+                                        size={15}
+                                        color={theme.textSecondary}
+                                      />
+                                      <Text
+                                        style={[
+                                          styles.metricText,
+                                          { color: theme.textSecondary },
+                                        ]}
+                                      >
+                                        {post.commentsCount}
+                                      </Text>
+                                    </View>
+                                    <View style={styles.metricItem}>
+                                      <Ionicons
+                                        name="arrow-redo-outline"
+                                        size={15}
+                                        color={theme.textSecondary}
+                                      />
+                                      <Text
+                                        style={[
+                                          styles.metricText,
+                                          { color: theme.textSecondary },
+                                        ]}
+                                      >
+                                        {post.sharesCount}
+                                      </Text>
+                                    </View>
+
+                                    <View style={styles.postActionRow}>
+                                      {!isRemovedForViolation ? (
+                                        <Pressable
+                                          accessibilityRole="button"
+                                          accessibilityLabel="Chỉnh sửa bài viết"
+                                          onPress={() =>
+                                            router.push(
+                                              `/posts/create?editId=${encodeURIComponent(
+                                                post.id
+                                              )}`
+                                            )
+                                          }
+                                          style={styles.postActionBtn}
+                                        >
+                                          <Ionicons
+                                            name="create-outline"
+                                            size={15}
+                                            color={colors.brand.jadeGreen}
+                                          />
+                                          <Text
+                                            style={[
+                                              styles.postActionText,
+                                              { color: colors.brand.jadeGreen },
+                                            ]}
+                                          >
+                                            Sửa
+                                          </Text>
+                                        </Pressable>
+                                      ) : null}
+                                      <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Xóa bài viết"
+                                        onPress={() => {
+                                          setDeleteError(null);
+                                          setDeleteTarget(post);
+                                        }}
+                                        style={styles.postActionBtn}
+                                      >
+                                        <Ionicons
+                                          name="trash-outline"
+                                          size={15}
+                                          color={colors.semantic.error}
+                                        />
+                                        <Text
+                                          style={[
+                                            styles.postActionText,
+                                            { color: colors.semantic.error },
+                                          ]}
+                                        >
+                                          Xóa
+                                        </Text>
+                                      </Pressable>
+                                    </View>
                                   </View>
                                 </View>
-                              </View>
-                            );
-                          })}
+                              );
+                            })
+                          )}
                         </View>
                       )
                     ) : contributions.length === 0 ? (
@@ -911,6 +1119,52 @@ export default function ProfileScreen() {
           onSave={handleSaveProfile}
         />
       ) : null}
+
+      <Modal
+        visible={Boolean(deleteTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+      >
+        <View style={styles.confirmBackdrop}>
+          <View style={[styles.confirmCard, SOFT_SHADOW]}>
+            <Text style={styles.confirmTitle}>Xóa bài viết này?</Text>
+            <Text style={styles.confirmBody}>
+              {deleteTarget
+                ? `Bài viết "${deleteTarget.title}" sẽ bị xóa khỏi bảng tin và trang cá nhân của bạn.`
+                : 'Bài viết sẽ bị xóa khỏi bảng tin và trang cá nhân của bạn.'}
+            </Text>
+            {deleteError ? (
+              <Text style={styles.confirmError}>{deleteError}</Text>
+            ) : null}
+            <View style={styles.confirmActions}>
+              <Pressable
+                disabled={deleting}
+                onPress={() => setDeleteTarget(null)}
+                style={styles.confirmCancelBtn}
+              >
+                <Text style={styles.confirmCancelText}>Hủy</Text>
+              </Pressable>
+              <Pressable
+                disabled={deleting}
+                onPress={handleConfirmDeletePost}
+                style={[
+                  styles.confirmDeleteBtn,
+                  deleting && { opacity: 0.6 },
+                ]}
+              >
+                {deleting ? (
+                  <ActivityIndicator size="small" color={colors.surface.white} />
+                ) : (
+                  <Text style={styles.confirmDeleteText}>Xóa bài viết</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </HeritageMobileCanvas>
   );
 }
@@ -1156,8 +1410,125 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   myPostStatus: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+  },
+  filterChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
+  filterChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  violationBox: {
+    borderLeftWidth: 3,
+    borderLeftColor: colors.semantic.error,
+    backgroundColor: '#FFF5F5',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: radii.sm,
+    gap: 2,
+  },
+  violationTitle: {
     fontSize: 11.5,
     fontWeight: '700',
+    color: colors.semantic.error,
+  },
+  violationText: {
+    fontSize: 12.5,
+    color: '#7F1D1D',
+    lineHeight: 18,
+  },
+  postActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginLeft: 'auto',
+  },
+  postActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+  },
+  postActionText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  confirmBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: colors.surface.white,
+    borderRadius: radii.lg,
+    padding: 20,
+    gap: 12,
+  },
+  confirmTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    fontFamily: SERIF_FONT,
+  },
+  confirmBody: {
+    fontSize: 14,
+    color: colors.text.secondary,
+    lineHeight: 20,
+  },
+  confirmError: {
+    fontSize: 12.5,
+    color: colors.semantic.error,
+    fontWeight: '600',
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+  },
+  confirmCancelBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    alignItems: 'center',
+  },
+  confirmCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+  },
+  confirmDeleteBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: radii.pill,
+    backgroundColor: colors.semantic.error,
+    alignItems: 'center',
+  },
+  confirmDeleteText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.surface.white,
   },
   myPostMeta: {
     fontSize: 12,

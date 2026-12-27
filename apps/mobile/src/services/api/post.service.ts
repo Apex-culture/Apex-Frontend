@@ -34,6 +34,8 @@ export interface PostFeedItemDto {
   commentsCount: number;
   sharesCount: number;
   isVerified?: boolean;
+  isEdited?: boolean;
+  editedAt?: string | null;
   verifiedLabel?: string | null;
   publishedAt?: string | null;
   author: PostFeedAuthorDto;
@@ -271,6 +273,26 @@ export const PostService = {
       url: '/posts',
       method: 'POST',
       data: payload,
+      requiresAuth: true,
+    });
+  },
+
+  updatePost(
+    postId: string,
+    payload: Partial<CreatePostPayload>,
+  ): Promise<CreatedPostResponseDto> {
+    return requestData<CreatedPostResponseDto>({
+      url: `/posts/${encodeURIComponent(postId)}`,
+      method: 'PATCH',
+      data: payload,
+      requiresAuth: true,
+    });
+  },
+
+  deletePost(postId: string): Promise<{ deleted: boolean; postId: string }> {
+    return requestData<{ deleted: boolean; postId: string }>({
+      url: `/posts/${encodeURIComponent(postId)}`,
+      method: 'DELETE',
       requiresAuth: true,
     });
   },
