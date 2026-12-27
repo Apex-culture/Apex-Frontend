@@ -37,16 +37,16 @@ function FloatingTabIcon({
 
 export default function TabsLayout() {
   const { maxContentWidth } = useResponsive();
+  const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const bottomOffset = Math.max(insets.bottom, 12);
-
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
-        tabBarActiveTintColor: colors.brand.jadeGreen,
-        tabBarInactiveTintColor: '#3D4842',
+        tabBarActiveTintColor: theme.accent,
+        tabBarInactiveTintColor: theme.textSecondary,
         tabBarItemStyle: styles.tabItem,
         tabBarIconStyle: styles.tabIconWrap,
         tabBarStyle: {
@@ -56,15 +56,20 @@ export default function TabsLayout() {
           bottom: bottomOffset,
           height: 60,
           borderRadius: radii.pill,
-          backgroundColor: 'rgba(255, 253, 245, 0.94)',
+          backgroundColor: theme.isDark
+            ? 'rgba(20, 38, 32, 0.94)'
+            : 'rgba(255, 253, 245, 0.94)',
           borderTopWidth: 1,
           borderWidth: 1,
-          borderColor: 'rgba(230, 222, 197, 0.92)',
+          borderColor: theme.isDark
+            ? theme.border
+            : 'rgba(230, 222, 197, 0.92)',
           paddingHorizontal: 6,
           paddingTop: 0,
           paddingBottom: 0,
+          flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'center',
+          justifyContent: 'space-around',
           ...floatingShadow,
           ...(Platform.OS === 'web'
             ? {
@@ -157,6 +162,7 @@ const floatingShadow = Platform.select({
 
 const styles = StyleSheet.create({
   tabItem: {
+    flex: 1,
     height: 60,
     paddingTop: 0,
     paddingBottom: 0,

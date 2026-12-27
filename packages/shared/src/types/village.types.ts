@@ -47,6 +47,8 @@ export interface Village {
   gallery: string[];
   lat: number;
   lng: number;
+  estimated_cost?: string | null;
+  suggested_duration?: string | null;
   /** Tọa độ tương đối trên bản đồ minh họa Việt Nam (0..100%) */
   map_pos: { x: number; y: number };
   pin_variant: 'jade' | 'gold';
