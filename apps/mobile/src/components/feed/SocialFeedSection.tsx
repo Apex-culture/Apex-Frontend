@@ -331,6 +331,7 @@ export function SocialFeedSection() {
                     </View>
                     <Text style={styles.timestamp}>
                       {formatRelativeDate(post.publishedAt)}
+                      {post.isEdited ? ' · Đã chỉnh sửa' : ''}
                     </Text>
                   </View>
                 </View>

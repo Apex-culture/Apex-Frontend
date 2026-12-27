@@ -28,7 +28,7 @@ export default function FeedTabScreen() {
   const handleCreatePost = () => {
     requireAuth(
       'Đăng nhập để chia sẻ câu chuyện, hình ảnh và kinh nghiệm tham quan làng nghề cùng cộng đồng Apex.',
-      () => router.push('/contribute/new'),
+      () => router.push('/posts/create'),
     );
   };
 
