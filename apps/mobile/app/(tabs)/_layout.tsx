@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radii } from '@apex/shared';
 import { ApexIcon, type ApexIconName } from '@/components/ui/ApexIcon';
 import { useResponsive } from '@/components/ui/useResponsive';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 function FloatingTabIcon({
   name,

@@ -71,3 +71,23 @@ export const DEMO_USER_PROFILE: UserProfile = {
   saved_media_ids: ['lib-1'],
   visited_village_ids: ['v-thanh-ha', 'v-non-nuoc', 'v-kim-bong', 'v-bat-trang'],
 };
+
+export const DEMO_ARTISAN_PROFILE: UserProfile = {
+  id: 'u-tran-van-bay',
+  name: 'Trần Văn Bảy',
+  handle: 'gom-thanh-ha',
+  email: 'tran.van.bay@apex-heritage.vn',
+  role: 'contributor',
+  avatar_initials: 'TB',
+  avatar_url:
+    'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
+  bio: 'Hơn 40 năm giữ lửa lò bầu gốm đất nung Thanh Hà bên sông Thu Bồn.',
+  is_verified_artisan: true,
+  artisan_label: 'Nghệ nhân làm gốm',
+  points: 240,
+  completed_lessons: ['lp-thanh-ha'],
+  unlocked_badges: ['badge-thanh-ha', 'badge-kim-bong'],
+  saved_village_ids: ['v-thanh-ha', 'v-kim-bong'],
+  saved_media_ids: ['lib-1'],
+  visited_village_ids: ['v-thanh-ha', 'v-kim-bong'],
+};
