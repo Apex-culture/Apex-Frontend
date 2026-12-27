@@ -1,6 +1,12 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
 import {
   ARTISANS_MOCK,
   CONTRIBUTIONS_MOCK,
@@ -176,10 +182,7 @@ export function AdminStoreProvider({ children }: { children: React.ReactNode }) 
     if (typeof window !== 'undefined') {
       window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
     }
-    await logoutAdminApi(
-      current?.accessToken ?? null,
-      current?.refreshToken ?? null
-    );
+    await logoutAdminApi(current?.accessToken ?? null, current?.refreshToken ?? null);
   }, [session]);
 
   const addVillage = (village: Village) => {

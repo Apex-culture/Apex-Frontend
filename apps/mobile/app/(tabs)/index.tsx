@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Modal,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -11,42 +13,80 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   colors,
   matchesVietnameseQuery,
   radii,
   type CraftCategory,
+  type Region,
 } from '@apex/shared';
 import { ApexBrandHeader } from '@/components/ui/ApexLogo';
 import {
   CraftVillageCard,
+  HybridFilterBar,
   NotificationBellButton,
-  SearchBar,
+  SearchAutocompleteBar,
 } from '@/components/ui';
 import { useResponsive } from '@/components/ui/useResponsive';
 import {
-  CraftCategorySvg,
   HeritageMobileCanvas,
   SERIF_FONT,
   SOFT_SHADOW,
 } from '@/components/ui/HeritageDecorations';
 import {
-  GoldPillButton,
   StateContainer,
   TactilePressable,
 } from '@/components/ui/Primitives';
+import { useFloatingTabBarSpacing } from '@/components/ui/useFloatingTabBarSpacing';
+import { CommunityPostCard } from '@/components/ui/CommunityPostCard';
+import { usePostsQuery } from '@/hooks/queries/useApiQueries';
 import { useMobileStore } from '@/services/MobileStoreContext';
-import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
+import { CATEGORY_ASSETS, HERITAGE_ASSETS } from '@/constants/heritageAssets';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 const LANDSCAPE_IMG = HERITAGE_ASSETS.bottomWave;
 const CRAFT_ASSETS_IMG = HERITAGE_ASSETS.onboardingPottery;
 
-const CATEGORIES: Array<{ key: 'Gốm' | 'Mộc' | 'Dệt' | 'Tranh'; label: string }> = [
+const CATEGORIES: Array<{ key: CraftCategory; label: string }> = [
   { key: 'Gốm', label: 'Gốm' },
   { key: 'Mộc', label: 'Mộc' },
   { key: 'Dệt', label: 'Dệt' },
   { key: 'Tranh', label: 'Tranh' },
+  { key: 'Đá', label: 'Đá' },
+];
+
+const HERO_SLIDES = [
+  {
+    id: 'heritage',
+    badge: 'DI SẢN VIỆT NAM',
+    title: 'Tinh hoa\nnghề Việt',
+    subtitle: 'Khám phá vẻ đẹp\nlàng nghề truyền thống',
+    cta: 'Khám phá ngay',
+    image:
+      'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1000&q=80',
+    route: '/(tabs)/map' as const,
+  },
+  {
+    id: 'pottery',
+    badge: 'LÀNG NGHỀ 500+ NĂM',
+    title: 'Đất nung\nThanh Hà',
+    subtitle: 'Hơi thở đất và lửa\nbên dòng sông Thu Bồn',
+    cta: 'Xem làng nghề',
+    image:
+      'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=1000&q=80',
+    route: '/villages/gom-thanh-ha' as const,
+  },
+  {
+    id: 'spotlight',
+    badge: 'CHUYỆN NGHỆ NHÂN',
+    title: 'Giữ lửa\nnghề xưa',
+    subtitle: 'Lắng nghe câu chuyện\ntừ những người giữ nghề',
+    cta: 'Đọc ngay',
+    image:
+      'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=1000&q=80',
+    route: '/spotlight' as const,
+  },
 ];
 
 export default function HomeScreen() {
@@ -59,13 +99,26 @@ export default function HomeScreen() {
     isAuthenticated,
     activeRole,
     user,
+    toggleSaveVillage,
     requireAuth,
     logoutSession,
+    searchQuery,
+    searchResults,
+    suggestions,
+    isSearching,
+    setSearchQuery,
+    executeSearch,
+    clearSearch,
+    selectedRegion,
+    selectedCraftCategory,
+    setSelectedRegion,
+    setSelectedCraftCategory,
+    clearAllFilters,
   } = useMobileStore();
-  const theme = useAppTheme();
-  const [query, setQuery] = useState('');
-  const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
+  const [heroIndex, setHeroIndex] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
+  const theme = useAppTheme();
   const {
     isSmallPhone,
     isTablet,
@@ -73,21 +126,100 @@ export default function HomeScreen() {
     screenPadding,
     maxContentWidth,
   } = useResponsive();
-  const heroHeight = isTablet ? 210 : isSmallPhone ? 150 : 168;
-  const catSize = isSmallPhone ? 52 : 60;
+  const heroHeight = isTablet ? 252 : isSmallPhone ? 204 : 224;
+  const activeSlide = HERO_SLIDES[heroIndex] ?? HERO_SLIDES[0];
+  const postsQuery = usePostsQuery();
+
+  const selectedCat =
+    selectedCraftCategory === 'Tất cả' ? null : selectedCraftCategory;
+  const hasActiveFilters =
+    selectedRegion !== 'Tất cả' ||
+    selectedCraftCategory !== 'Tất cả' ||
+    searchQuery.trim().length > 0;
 
   const filteredVillages = villages.filter((v) => {
-    const matchCat = !selectedCat || v.category === selectedCat;
-    const matchQ = matchesVietnameseQuery(
-      query,
+    const matchRegion =
+      selectedRegion === 'Tất cả' || v.region === selectedRegion;
+    const matchCat =
+      selectedCraftCategory === 'Tất cả' || v.category === selectedCraftCategory;
+    if (!matchRegion || !matchCat) return false;
+    if (searchResults && searchQuery.trim().length > 0) {
+      const matchedVillageIds = new Set(searchResults.villages.map((sv) => sv.id));
+      const matchedSlugs = new Set(searchResults.villages.map((sv) => sv.slug));
+      const postVillageIds = new Set(
+        searchResults.posts.map((p) => p.villageId).filter(Boolean) as string[]
+      );
+      return (
+        matchedVillageIds.has(v.id) ||
+        matchedSlugs.has(v.slug) ||
+        postVillageIds.has(v.id)
+      );
+    }
+    return matchesVietnameseQuery(
+      searchQuery,
       v.name,
       v.province,
       v.district,
       v.category,
       v.short_description
     );
-    return matchCat && matchQ;
   });
+
+  const filteredPosts = (postsQuery.data ?? []).filter((post) => {
+    const linkedVillage = post.village
+      ? villages.find(
+          (v) =>
+            v.id === post.village?.id ||
+            v.slug === post.village?.slug ||
+            v.province === post.village?.province
+        )
+      : undefined;
+    const matchRegion =
+      selectedRegion === 'Tất cả' ||
+      (linkedVillage
+        ? linkedVillage.region === selectedRegion
+        : matchesVietnameseQuery(
+            selectedRegion,
+            post.title,
+            post.content,
+            post.village?.province ?? ''
+          ));
+    const matchCraft =
+      selectedCraftCategory === 'Tất cả' ||
+      (linkedVillage
+        ? linkedVillage.category === selectedCraftCategory
+        : matchesVietnameseQuery(
+            selectedCraftCategory,
+            post.title,
+            post.content,
+            post.village?.name ?? ''
+          ));
+    const matchSearch =
+      searchQuery.trim().length === 0 ||
+      matchesVietnameseQuery(
+        searchQuery,
+        post.title,
+        post.content,
+        post.author.fullName,
+        post.village?.name ?? '',
+        post.village?.province ?? ''
+      );
+    return matchRegion && matchCraft && matchSearch;
+  });
+
+  const matchedPosts = searchResults?.posts ?? [];
+  const showEmptySearchState =
+    searchQuery.trim().length > 0 &&
+    filteredVillages.length === 0 &&
+    matchedPosts.length === 0;
+  const featuredSuggestions =
+    searchResults?.featuredVillages && searchResults.featuredVillages.length > 0
+      ? villages.filter((v) =>
+          searchResults.featuredVillages.some(
+            (fv) => fv.id === v.id || fv.slug === v.slug
+          )
+        )
+      : villages.slice(0, 4);
 
   const villageRows: Array<typeof filteredVillages> = [];
   for (let i = 0; i < filteredVillages.length; i += gridColumns) {
@@ -95,70 +227,65 @@ export default function HomeScreen() {
   }
 
   return (
-    <HeritageMobileCanvas showTopClouds>
+    <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
+          style={styles.scrollView}
           contentContainerStyle={[
             styles.scroll,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
             },
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Top Header */}
           <View style={styles.header}>
             <ApexBrandHeader compact />
             <View style={styles.headerRight}>
+              <NotificationBellButton
+                count={3}
+                bare
+                onPress={() => router.push('/spotlight')}
+              />
               {isAuthenticated ? (
-                <Pressable
+                <TactilePressable
                   onPress={() => setUserMenuOpen((prev) => !prev)}
+                  scaleTo={0.92}
                   style={[
-                    styles.userMenuTrigger,
+                    styles.avatarCircleBtn,
                     SOFT_SHADOW,
-                    userMenuOpen && styles.userMenuTriggerActive,
+                    userMenuOpen && styles.avatarCircleBtnActive,
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Mở menu tài khoản ${user.name}`}
                 >
-                  <View style={styles.userAvatarMini}>
-                    <Text style={styles.userAvatarMiniText}>
-                      {(user.avatar_initials || user.name.slice(0, 1) || 'U')
-                        .slice(0, 2)
-                        .toUpperCase()}
-                    </Text>
-                  </View>
-                  <Text style={styles.userMenuName} numberOfLines={1}>
-                    {user.name}
+                  <Text style={styles.avatarCircleInitials}>
+                    {(user.avatar_initials || user.name.slice(0, 1) || 'U')
+                      .slice(0, 2)
+                      .toUpperCase()}
                   </Text>
-                  <Ionicons
-                    name={userMenuOpen ? 'chevron-up' : 'chevron-down'}
-                    size={14}
-                    color={colors.text.secondary}
-                  />
-                </Pressable>
+                </TactilePressable>
               ) : (
-                <Pressable
+                <TactilePressable
                   onPress={() => router.push('/(auth)/login')}
-                  style={[styles.loginChip, SOFT_SHADOW]}
+                  scaleTo={0.92}
+                  style={[styles.avatarCircleBtn, SOFT_SHADOW]}
                   accessibilityRole="button"
-                  accessibilityLabel="Đăng nhập"
+                  accessibilityLabel="Đăng nhập tài khoản"
                 >
                   <Ionicons
-                    name="log-in-outline"
-                    size={15}
-                    color={colors.surface.white}
+                    name="person"
+                    size={21}
+                    color={colors.brand.deepGreen}
                   />
-                  <Text style={styles.loginChipText}>Đăng nhập</Text>
-                </Pressable>
+                </TactilePressable>
               )}
-              <NotificationBellButton
-                count={2}
-                onPress={() => router.push('/spotlight')}
-              />
             </View>
           </View>
 
@@ -169,16 +296,13 @@ export default function HomeScreen() {
             animationType="fade"
             onRequestClose={() => setUserMenuOpen(false)}
           >
-            <Pressable
-              style={styles.menuBackdrop}
-              onPress={() => setUserMenuOpen(false)}
-            >
+            <Pressable style={styles.menuBackdrop} onPress={() => setUserMenuOpen(false)}>
               <View
                 style={[
                   styles.menuContainer,
                   {
-                    maxWidth: maxContentWidth,
-                    paddingHorizontal: screenPadding,
+                    maxWidth: Platform.OS === 'web' ? 410 : maxContentWidth,
+                    paddingHorizontal: 18,
                   },
                 ]}
               >
@@ -209,9 +333,7 @@ export default function HomeScreen() {
                   <Pressable
                     onPress={() => {
                       setUserMenuOpen(false);
-                      router.push(
-                        activeRole === 'admin' ? '/admin' : '/(tabs)/profile'
-                      );
+                      router.push(activeRole === 'admin' ? '/admin' : '/(tabs)/profile');
                     }}
                     style={styles.dropdownItem}
                   >
@@ -225,9 +347,7 @@ export default function HomeScreen() {
                       color={colors.brand.jadeGreen}
                     />
                     <Text style={styles.dropdownItemText}>
-                      {activeRole === 'admin'
-                        ? 'Admin Dashboard'
-                        : 'Hồ sơ cá nhân'}
+                      {activeRole === 'admin' ? 'Admin Dashboard' : 'Hồ sơ cá nhân'}
                     </Text>
                   </Pressable>
 
@@ -279,89 +399,222 @@ export default function HomeScreen() {
               Cùng khám phá vẻ đẹp làng nghề Việt Nam nhé!
             </Text>
           </View>
-
-          {/* Search Input */}
-          <SearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Tìm làng nghề, nghệ nhân..."
+          {/* Search Input with Autocomplete (Synced with Map View) */}
+          <SearchAutocompleteBar
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmit={(q) => void executeSearch(q)}
+            onClear={clearSearch}
+            suggestions={suggestions}
+            isLoading={isSearching}
+            onSelectSuggestion={(item) => {
+              if (item.type === 'village') {
+                router.push(`/villages/${item.slug}`);
+              } else {
+                void executeSearch(item.title);
+              }
+            }}
+            placeholder="Tìm làng nghề, sản phẩm, tỉnh thành..."
           />
 
+          <HybridFilterBar
+            dropdownTitle="Lọc theo vùng miền"
+            options={(
+              ['Tất cả', 'Miền Bắc', 'Miền Trung', 'Miền Nam'] as Array<
+                'Tất cả' | Region
+              >
+            ).map((r) => ({ key: r, label: r }))}
+            selectedKey={selectedRegion}
+            onSelect={(key) => setSelectedRegion(key as 'Tất cả' | Region)}
+            secondaryFilter={{
+              title: 'Nghề thủ công',
+              options: (
+                [
+                  'Tất cả',
+                  'Gốm',
+                  'Mộc',
+                  'Dệt',
+                  'Tranh',
+                  'Đá',
+                ] as Array<'Tất cả' | CraftCategory>
+              ).map((c) => ({ key: c, label: c })),
+              selectedKey: selectedCraftCategory,
+              onSelect: (key) =>
+                setSelectedCraftCategory(key as 'Tất cả' | CraftCategory),
+            }}
+          />
+
+          {hasActiveFilters && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 12.5, color: theme.textSecondary }}>
+                Đang lọc: {selectedRegion} · {selectedCraftCategory}
+              </Text>
+              <Pressable onPress={clearAllFilters}>
+                <Text style={[styles.seeAll, { color: theme.accent }]}>
+                  Xóa bộ lọc
+                </Text>
+              </Pressable>
+            </View>
+          )}
+
           <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
-            {/* Hero Banner matching 2. Trang chủ */}
+            {/* Hero Banner matching reference layout & bright left-fade scrim */}
             <TactilePressable
-              onPress={() => router.push('/spotlight')}
-              scaleTo={0.98}
+              onPress={() => router.push(activeSlide.route)}
+              scaleTo={0.985}
               style={[styles.heroCard, { height: heroHeight }]}
             >
-              <Image
-                source={{
-                  uri: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=1000&q=80',
-                }}
-                style={styles.heroBg}
-              />
+              <Image source={{ uri: activeSlide.image }} style={styles.heroBg} />
+              <Svg
+                style={StyleSheet.absoluteFill}
+                width="100%"
+                height="100%"
+                preserveAspectRatio="none"
+                pointerEvents="none"
+              >
+                <Defs>
+                  <LinearGradient id="heroScrim" x1="0" y1="0.5" x2="1" y2="0.5">
+                    <Stop offset="0%" stopColor="#102920" stopOpacity="0.62" />
+                    <Stop offset="42%" stopColor="#102920" stopOpacity="0.32" />
+                    <Stop offset="72%" stopColor="#102920" stopOpacity="0" />
+                    <Stop offset="100%" stopColor="#102920" stopOpacity="0" />
+                  </LinearGradient>
+                </Defs>
+                <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroScrim)" />
+              </Svg>
               <View style={styles.heroOverlay}>
-                <View style={styles.heroBadge}>
-                  <Ionicons name="sparkles" size={11} color={colors.brand.gold} />
-                  <Text style={styles.heroBadgeText}>DI SẢN VIỆT NAM</Text>
+                <View style={styles.heroContent}>
+                  <View style={styles.heroBadge}>
+                    <Ionicons name="star" size={12} color="#F7D154" />
+                    <Text style={styles.heroBadgeText}>{activeSlide.badge}</Text>
+                  </View>
+                  <Text style={styles.heroTitle}>{activeSlide.title}</Text>
+                  <Text style={styles.heroSubtitle}>{activeSlide.subtitle}</Text>
+                  <TactilePressable
+                    onPress={() => router.push(activeSlide.route)}
+                    scaleTo={0.95}
+                    style={styles.heroCtaBtn}
+                  >
+                    <Text style={styles.heroCtaText}>{activeSlide.cta}</Text>
+                    <Ionicons
+                      name="arrow-forward"
+                      size={15}
+                      color={colors.brand.deepGreen}
+                    />
+                  </TactilePressable>
                 </View>
-                <Text style={styles.heroTitle}>Tinh hoa{'\n'}nghề Việt</Text>
-                <GoldPillButton
-                  label="Khám phá"
-                  iconRight="arrow-forward"
-                  onPress={() => router.push('/(tabs)/map')}
-                  style={{ alignSelf: 'flex-start', marginTop: 10 }}
-                />
+
+                {/* Carousel Pagination Dots */}
+                <View style={styles.heroDotsRow}>
+                  {HERO_SLIDES.map((slide, idx) => {
+                    const active = idx === heroIndex;
+                    return (
+                      <Pressable
+                        key={slide.id}
+                        onPress={() => setHeroIndex(idx)}
+                        hitSlop={8}
+                        style={[
+                          styles.heroDot,
+                          active && styles.heroDotActive,
+                        ]}
+                      />
+                    );
+                  })}
+                </View>
               </View>
             </TactilePressable>
 
-            {/* Danh mục nổi bật (4 custom craft SVG circles) */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-                Danh mục nổi bật
+                Bảng tin làng nghề
               </Text>
-              <Pressable onPress={() => setSelectedCat(null)}>
+              <Text style={[styles.seeAll, { color: theme.accent }]}>
+                Mới nhất
+              </Text>
+            </View>
+            {postsQuery.isLoading ? (
+              <View style={styles.feedState}>
+                <ActivityIndicator color={colors.brand.jadeGreen} />
+                <Text style={styles.feedStateText}>Đang tải bài viết...</Text>
+              </View>
+            ) : postsQuery.isError ? (
+              <View style={styles.feedState}>
+                <Text style={styles.feedStateText}>
+                  Không thể tải bảng tin. Vui lòng thử lại.
+                </Text>
+                <Pressable onPress={() => void postsQuery.refetch()}>
+                  <Text style={styles.seeAll}>Thử lại</Text>
+                </Pressable>
+              </View>
+            ) : filteredPosts.length ? (
+              <View style={{ gap: 12 }}>
+                {filteredPosts.map((post) => (
+                  <CommunityPostCard key={post.id} post={post} />
+                ))}
+              </View>
+            ) : (
+              <View style={styles.feedState}>
+                <Text style={styles.feedStateText}>
+                  {hasActiveFilters
+                    ? 'Không có bài viết nào khớp với bộ lọc hiện tại.'
+                    : 'Chưa có bài viết cộng đồng nào.'}
+                </Text>
+                {hasActiveFilters && (
+                  <Pressable onPress={clearAllFilters}>
+                    <Text style={[styles.seeAll, { color: theme.accent }]}>
+                      Xóa bộ lọc
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {/* Danh mục nổi bật (Illustrated rounded-square cards) */}
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleWrap}>
+                <View style={styles.sectionAccentBar} />
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Danh mục nổi bật
+                </Text>
+              </View>
+              <Pressable onPress={() => setSelectedCraftCategory('Tất cả')}>
                 <Text style={[styles.seeAll, { color: theme.accent }]}>
                   {selectedCat ? 'Bỏ lọc' : 'Xem tất cả ›'}
                 </Text>
               </Pressable>
             </View>
-            <View style={styles.catRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.catScrollRow}
+            >
               {CATEGORIES.map((cat) => {
                 const active = selectedCat === cat.key;
                 return (
                   <TactilePressable
                     key={cat.key}
-                    onPress={() => setSelectedCat(active ? null : cat.key)}
-                    scaleTo={0.92}
-                    style={styles.catItem}
+                    onPress={() =>
+                      setSelectedCraftCategory(active ? 'Tất cả' : cat.key)
+                    }
+                    scaleTo={0.94}
+                    style={[
+                      styles.catCard,
+                      SOFT_SHADOW,
+                      active && styles.catCardActive,
+                    ]}
                   >
-                    <View
-                      style={[
-                        styles.catCircle,
-                        {
-                          width: catSize,
-                          height: catSize,
-                          borderRadius: catSize / 2,
-                        },
-                        SOFT_SHADOW,
-                        active && styles.catCircleActive,
-                      ]}
-                    >
-                      <CraftCategorySvg
-                        category={cat.key}
-                        color={
-                          active
-                            ? colors.text.onPrimary
-                            : colors.brand.jadeGreen
-                        }
+                    <View style={styles.catImgFrame}>
+                      <Image
+                        source={CATEGORY_ASSETS[cat.key]}
+                        style={styles.catImg}
+                        resizeMode="cover"
                       />
                     </View>
                     <Text
                       style={[
                         styles.catLabel,
                         { color: theme.textPrimary },
-                        active && { color: theme.accent, fontWeight: '700' },
+                        active && styles.catLabelActive,
                       ]}
                     >
                       {cat.label}
@@ -369,13 +622,16 @@ export default function HomeScreen() {
                   </TactilePressable>
                 );
               })}
-            </View>
+            </ScrollView>
 
-            {/* Làng nghề tiêu biểu (2-col grid matching 2. Trang chủ) */}
+            {/* Làng nghề tiêu biểu (2-col grid with heart & mint arrow button) */}
             <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-                Làng nghề tiêu biểu
-              </Text>
+              <View style={styles.sectionTitleWrap}>
+                <View style={styles.sectionAccentBar} />
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Làng nghề tiêu biểu
+                </Text>
+              </View>
               <Pressable onPress={() => router.push('/(tabs)/map')}>
                 <Text style={[styles.seeAll, { color: theme.accent }]}>
                   Xem tất cả ›
@@ -383,25 +639,49 @@ export default function HomeScreen() {
               </Pressable>
             </View>
 
-            {filteredVillages.length === 0 ? (
-              <View
-                style={[
-                  styles.emptyInline,
-                  SOFT_SHADOW,
-                  {
-                    backgroundColor: theme.surfaceCard,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.emptyInlineText,
-                    { color: theme.textSecondary },
-                  ]}
-                >
-                  Không tìm thấy làng nghề khớp với “{query}”.
+            {showEmptySearchState || filteredVillages.length === 0 ? (
+              <View style={[styles.emptyInline, SOFT_SHADOW]}>
+                <Text style={styles.emptyInlineText}>
+                  {searchQuery.trim().length > 0
+                    ? `Không tìm thấy làng nghề hoặc bài viết khớp với “${searchQuery}”.`
+                    : 'Không tìm thấy làng nghề nào khớp với bộ lọc hiện tại.'}
                 </Text>
+                <Pressable
+                  onPress={clearAllFilters}
+                  style={{
+                    marginTop: 10,
+                    alignSelf: 'center',
+                    backgroundColor: colors.brand.jadeGreen,
+                    paddingHorizontal: 16,
+                    paddingVertical: 8,
+                    borderRadius: radii.pill,
+                  }}
+                >
+                  <Text style={{ color: colors.text.onPrimary, fontWeight: '600', fontSize: 13 }}>
+                    Xóa bộ lọc
+                  </Text>
+                </Pressable>
+                {featuredSuggestions.length > 0 && (
+                  <View style={{ marginTop: 16, width: '100%' }}>
+                    <Text style={[styles.sectionTitle, { marginBottom: 10, fontSize: 16 }]}>
+                      Gợi ý làng nghề nổi bật
+                    </Text>
+                    <View style={styles.grid}>
+                      <View style={styles.gridRow}>
+                        {featuredSuggestions.slice(0, 2).map((village) => (
+                          <CraftVillageCard
+                            key={village.id}
+                            village={village}
+                            stripPrefix
+                            imageHeight={isTablet ? 120 : 96}
+                            onPress={() => router.push(`/villages/${village.slug}`)}
+                            style={{ flex: 1 }}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  </View>
+                )}
               </View>
             ) : (
               <View style={styles.grid}>
@@ -412,7 +692,9 @@ export default function HomeScreen() {
                         key={village.id}
                         village={village}
                         stripPrefix
-                        imageHeight={isTablet ? 128 : 104}
+                        isSaved={user.saved_village_ids.includes(village.id)}
+                        onToggleSave={() => toggleSaveVillage(village.id)}
+                        imageHeight={isTablet ? 140 : 118}
                         onPress={() => router.push(`/villages/${village.slug}`)}
                         style={{ flex: 1 }}
                       />
@@ -428,11 +710,43 @@ export default function HomeScreen() {
               </View>
             )}
 
+            {matchedPosts.length > 0 && (
+              <View style={{ marginTop: 14 }}>
+                <Text style={[styles.sectionTitle, { marginBottom: 8 }]}>
+                  Bài viết cộng đồng ({matchedPosts.length})
+                </Text>
+                {matchedPosts.map((post) => (
+                  <View
+                    key={post.id}
+                    style={{
+                      backgroundColor: colors.surface.white,
+                      borderRadius: radii.md,
+                      borderWidth: 1,
+                      borderColor: colors.border.subtle,
+                      padding: 12,
+                      marginBottom: 8,
+                    }}
+                  >
+                    <Text style={{ fontWeight: '600', color: colors.brand.deepGreen, fontSize: 14 }}>
+                      {post.title}
+                    </Text>
+                    <Text style={{ color: colors.text.secondary, fontSize: 12, marginTop: 3 }}>
+                      {post.authorName}
+                      {post.villageName ? ` • ${post.villageName}` : ''}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
             {/* Learning Packs Carousel */}
             <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-                Học tập & Khám phá
-              </Text>
+              <View style={styles.sectionTitleWrap}>
+                <View style={styles.sectionAccentBar} />
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Học tập & Khám phá
+                </Text>
+              </View>
               <Text style={[styles.seeAll, { color: theme.accent }]}>
                 {learningPacks.length} gói
               </Text>
@@ -455,10 +769,7 @@ export default function HomeScreen() {
                     },
                   ]}
                 >
-                  <Image
-                    source={CRAFT_ASSETS_IMG}
-                    style={styles.packThumb}
-                  />
+                  <Image source={CRAFT_ASSETS_IMG} style={styles.packThumb} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={styles.packTag}>
                       GÓI BÀI HỌC · {pack.estimated_minutes} PHÚT
@@ -491,19 +802,13 @@ export default function HomeScreen() {
               <Image source={LANDSCAPE_IMG} style={styles.contribBg} />
               <View style={styles.contribOverlay}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.contribTitle}>
-                    Đóng góp câu chuyện làng nghề
-                  </Text>
+                  <Text style={styles.contribTitle}>Đóng góp câu chuyện làng nghề</Text>
                   <Text style={styles.contribSub}>
                     Dành cho Nghệ nhân & Cộng tác viên lưu giữ di sản
                   </Text>
                 </View>
                 <View style={styles.contribIconCircle}>
-                  <Ionicons
-                    name="add"
-                    size={22}
-                    color={colors.surface.white}
-                  />
+                  <Ionicons name="add" size={22} color={colors.surface.white} />
                 </View>
               </View>
             </TactilePressable>
@@ -515,12 +820,20 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, zIndex: 2 },
+  safe: {
+    flex: 1,
+    zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scrollView: {
+    flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
   scroll: {
-    paddingHorizontal: 18,
-    paddingBottom: 24,
-    paddingTop: 12,
-    gap: 14,
+    paddingHorizontal: 16,
+    paddingBottom: 112,
+    paddingTop: 10,
+    gap: 18,
   },
   header: {
     flexDirection: 'row',
@@ -529,52 +842,95 @@ const styles = StyleSheet.create({
   },
   greeting: { gap: 2 },
   greetTitle: {
-    fontSize: 25,
+    fontSize: 24,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  greetSub: { fontSize: 13, color: colors.text.secondary },
+  greetSub: { fontSize: 13 },
+  searchBarBright: {
+    height: 48,
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(230, 222, 197, 0.55)',
+  },
   heroCard: {
-    height: 168,
+    height: 224,
     borderRadius: 24,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(214, 184, 90, 0.35)',
     ...SOFT_SHADOW,
   },
   heroBg: { width: '100%', height: '100%', position: 'absolute' },
   heroOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(24, 63, 50, 0.50)',
-    padding: 18,
-    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 12,
+    justifyContent: 'space-between',
+  },
+  heroContent: {
+    alignItems: 'flex-start',
   },
   heroBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(24, 63, 50, 0.72)',
-    borderWidth: 1,
-    borderColor: 'rgba(214, 184, 90, 0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    backgroundColor: '#4A8938',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: radii.pill,
-    marginBottom: 6,
+    marginBottom: 10,
   },
   heroBadgeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.7,
-    color: colors.brand.gold,
+    letterSpacing: 0.6,
+    color: '#FFFFFF',
   },
   heroTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: colors.surface.white,
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFFFFF',
     fontFamily: SERIF_FONT,
-    lineHeight: 30,
+    lineHeight: 35,
+  },
+  heroSubtitle: {
+    fontSize: 13.5,
+    color: 'rgba(255, 255, 255, 0.94)',
+    lineHeight: 19,
+    marginTop: 6,
+  },
+  heroCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEF3CF',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: radii.pill,
+    marginTop: 12,
+  },
+  heroCtaText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  heroDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  heroDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.52)',
+  },
+  heroDotActive: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -582,30 +938,75 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 2,
   },
+  sectionTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  sectionAccentBar: {
+    width: 4.5,
+    height: 22,
+    borderRadius: 3,
+    backgroundColor: colors.brand.jadeGreen,
+  },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 19.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  seeAll: { fontSize: 12.5, fontWeight: '600', color: colors.brand.jadeGreen },
-  catRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  catItem: { alignItems: 'center', gap: 6, flex: 1 },
-  catCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: colors.brand.goldSoft,
-    borderWidth: 1.5,
-    borderColor: 'rgba(214, 184, 90, 0.45)',
+  seeAll: { fontSize: 13.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  feedState: {
+    minHeight: 72,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 10,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.surface.white,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
   },
-  catCircleActive: {
-    backgroundColor: colors.brand.jadeGreen,
-    borderColor: colors.brand.gold,
+  feedStateText: { color: colors.text.secondary, fontSize: 13 },
+  catScrollRow: {
+    gap: 12,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
   },
-  catLabel: { fontSize: 12.5, fontWeight: '600', color: colors.brand.deepGreen },
+  catCard: {
+    width: 86,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    paddingTop: 10,
+    paddingBottom: 11,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 7,
+  },
+  catCardActive: {
+    backgroundColor: '#DCF0DD',
+  },
+  catImgFrame: {
+    width: 66,
+    height: 66,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: 'transparent',
+  },
+  catImg: {
+    width: '100%',
+    height: '100%',
+  },
+  catLabel: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  catLabelActive: {
+    color: colors.brand.deepGreen,
+    fontWeight: '700',
+  },
   grid: {
     gap: 12,
   },
@@ -686,57 +1087,27 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     flexShrink: 1,
   },
-  loginChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.brand.jadeGreen,
-    borderRadius: radii.pill,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-  },
-  loginChipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: colors.surface.white,
-  },
-  userMenuTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    maxWidth: 152,
-    height: 40,
-    backgroundColor: colors.surface.white,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    borderRadius: radii.pill,
-    paddingLeft: 6,
-    paddingRight: 10,
-  },
-  userMenuTriggerActive: {
-    borderColor: colors.brand.gold,
-  },
-  userAvatarMini: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.brand.jadeGreen,
+  avatarCircleBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#CFDDD8',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  userAvatarMiniText: {
-    fontSize: 11,
+  avatarCircleBtnActive: {
+    borderColor: colors.brand.jadeGreen,
+  },
+  avatarCircleInitials: {
+    fontSize: 15,
     fontWeight: '700',
-    color: colors.surface.white,
-  },
-  userMenuName: {
-    fontSize: 12.5,
-    fontWeight: '600',
     color: colors.brand.deepGreen,
-    flexShrink: 1,
   },
   menuBackdrop: {
     flex: 1,

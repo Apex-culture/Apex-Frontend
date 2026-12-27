@@ -2,22 +2,13 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  AlertCircle,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  ShieldCheck,
-} from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { BRAND_INFO } from '@apex/shared';
 import { useAdminStore } from '@/services/AdminStoreContext';
 import { HeritageCard, PrimaryButton } from '@/components/ui/Primitives';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MEMBER_HOME_URL =
-  process.env.NEXT_PUBLIC_APP_HOME_URL || 'http://localhost:8081';
+const MEMBER_HOME_URL = process.env.NEXT_PUBLIC_APP_HOME_URL || 'http://localhost:8081';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -71,9 +62,7 @@ export default function AdminLoginPage() {
           <h1 className="font-heritage text-2xl font-bold text-[#183F32]">
             {BRAND_INFO.name} — Web Admin CMS
           </h1>
-          <p className="mt-1 text-sm font-medium text-[#A96F4C]">
-            {BRAND_INFO.slogan}
-          </p>
+          <p className="mt-1 text-sm font-medium text-[#A96F4C]">{BRAND_INFO.slogan}</p>
           <p className="mt-2 text-xs text-[#5C6660]">
             Chỉ dành cho Quản trị viên hệ thống kiểm duyệt di sản.
           </p>
@@ -161,11 +150,7 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          <PrimaryButton
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full py-3"
-          >
+          <PrimaryButton type="submit" disabled={isSubmitting} className="w-full py-3">
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />

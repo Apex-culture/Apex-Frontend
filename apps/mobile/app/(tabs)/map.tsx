@@ -1,29 +1,41 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Image,
+  Platform,
   Pressable,
   SafeAreaView,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { colors, radii, type Region } from '@apex/shared';
+import {
+  colors,
+  matchesVietnameseQuery,
+  radii,
+  type CraftCategory,
+  type Region,
+} from '@apex/shared';
 import {
   ApexIcon,
-  FilterChip,
   HeritageMobileCanvas,
+  HybridFilterBar,
   PrimaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
+  SearchAutocompleteBar,
   StateContainer,
   TactilePressable,
+  useFloatingTabBarSpacing,
   useResponsive,
 } from '@/components/ui';
+import {
+  HERITAGE_ASSETS,
+  PROVINCE_MAP_ASSETS,
+  REGION_MAP_ASSETS,
+} from '@/constants/heritageAssets';
 import { useMobileStore } from '@/services/MobileStoreContext';
-
-const VIETNAM_MAP_IMG = require('../../assets/heritage/ai-vietnam-map.jpg');
 
 const REGIONS: Array<'Tất cả' | Region> = [
   'Tất cả',
@@ -32,19 +44,158 @@ const REGIONS: Array<'Tất cả' | Region> = [
   'Miền Nam',
 ];
 
+const CRAFT_CATEGORIES: Array<'Tất cả' | CraftCategory> = [
+  'Tất cả',
+  'Gốm',
+  'Mộc',
+  'Dệt',
+  'Tranh',
+  'Đá',
+];
+
+type MapCoord = { x: number; y: number };
+
+const REGION_PIN_POSITIONS: Record<string, MapCoord> = {
+  'v-bat-trang': { x: 60, y: 45 },
+  'v-dong-ho': { x: 67, y: 41 },
+  'v-cam-ne': { x: 52, y: 47 },
+  'v-non-nuoc': { x: 58, y: 48 },
+  'v-thanh-ha': { x: 58, y: 53 },
+  'v-kim-bong': { x: 62, y: 56 },
+};
+
+const PROVINCE_PIN_POSITIONS: Record<string, MapCoord> = {
+  'v-bat-trang': { x: 78, y: 50 },
+  'v-dong-ho': { x: 52, y: 57 },
+  'v-cam-ne': { x: 54, y: 63 },
+  'v-non-nuoc': { x: 71, y: 65 },
+  'v-thanh-ha': { x: 56, y: 40 },
+  'v-kim-bong': { x: 59, y: 44 },
+};
+
 export default function HeritageMapScreen() {
   const router = useRouter();
-  const { villages, user, toggleSaveVillage, uiState, setUiState } =
-    useMobileStore();
-  const [region, setRegion] = useState<'Tất cả' | Region>('Tất cả');
+  const {
+    villages,
+    user,
+    toggleSaveVillage,
+    uiState,
+    setUiState,
+    searchQuery,
+    searchResults,
+    suggestions,
+    isSearching,
+    setSearchQuery,
+    executeSearch,
+    clearSearch,
+    selectedRegion: region,
+    selectedCraftCategory: craftCategory,
+    setSelectedRegion: setRegion,
+    setSelectedCraftCategory: setCraftCategory,
+    clearAllFilters,
+  } = useMobileStore();
+  const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>(villages[0]?.id ?? '');
   const { screenPadding, maxContentWidth } = useResponsive();
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
+  const mapZoomAnim = useRef(new Animated.Value(1)).current;
 
-  const visibleVillages = villages.filter(
-    (v) => region === 'Tất cả' || v.region === region
+  useEffect(() => {
+    mapZoomAnim.setValue(0.95);
+    Animated.spring(mapZoomAnim, {
+      toValue: 1,
+      friction: 7,
+      tension: 65,
+      useNativeDriver: true,
+    }).start();
+  }, [region, selectedProvince, mapZoomAnim]);
+
+  const regionVillages = useMemo(
+    () =>
+      villages.filter((v) => {
+        const matchRegion = region === 'Tất cả' || v.region === region;
+        const matchCraft =
+          craftCategory === 'Tất cả' || v.category === craftCategory;
+        return matchRegion && matchCraft;
+      }),
+    [villages, region, craftCategory]
   );
+
+  const getProvincesForRegion = (targetRegion: string) => {
+    if (targetRegion === 'Tất cả') return [];
+    const unique = Array.from(
+      new Set(
+        villages
+          .filter((v) => v.region === targetRegion)
+          .map((v) => v.province)
+      )
+    );
+    return unique.filter((p) => Boolean(PROVINCE_MAP_ASSETS[p]));
+  };
+
+  const hasActiveFilters =
+    region !== 'Tất cả' ||
+    craftCategory !== 'Tất cả' ||
+    selectedProvince !== null ||
+    searchQuery.trim().length > 0;
+
+  const visibleVillages = useMemo(() => {
+    const base = selectedProvince
+      ? regionVillages.filter((v) => v.province === selectedProvince)
+      : regionVillages;
+    if (searchResults && searchQuery.trim().length > 0) {
+      const matchedVillageIds = new Set(searchResults.villages.map((sv) => sv.id));
+      const matchedSlugs = new Set(searchResults.villages.map((sv) => sv.slug));
+      const postVillageIds = new Set(
+        searchResults.posts.map((p) => p.villageId).filter(Boolean) as string[]
+      );
+      return base.filter(
+        (v) =>
+          matchedVillageIds.has(v.id) ||
+          matchedSlugs.has(v.slug) ||
+          postVillageIds.has(v.id)
+      );
+    }
+    return base.filter((v) =>
+      matchesVietnameseQuery(
+        searchQuery,
+        v.name,
+        v.province,
+        v.district,
+        v.category,
+        v.short_description
+      )
+    );
+  }, [regionVillages, selectedProvince, searchResults, searchQuery]);
   const selectedVillage =
     visibleVillages.find((v) => v.id === selectedId) ?? visibleVillages[0];
+
+  const activeMapSource = selectedProvince && PROVINCE_MAP_ASSETS[selectedProvince]
+    ? PROVINCE_MAP_ASSETS[selectedProvince]
+    : region !== 'Tất cả'
+      ? REGION_MAP_ASSETS[region]
+      : HERITAGE_ASSETS.vietnamMap;
+
+  const activeMapLabel = selectedProvince
+    ? selectedProvince
+    : region !== 'Tất cả'
+      ? region
+      : 'Việt Nam';
+
+  const getPinPosition = (villageId: string, fallback: MapCoord): MapCoord => {
+    if (selectedProvince && PROVINCE_PIN_POSITIONS[villageId]) {
+      return PROVINCE_PIN_POSITIONS[villageId];
+    }
+    if (region !== 'Tất cả' && REGION_PIN_POSITIONS[villageId]) {
+      return REGION_PIN_POSITIONS[villageId];
+    }
+    return fallback;
+  };
+
+  const handleSelectRegion = (nextRegion: 'Tất cả' | Region) => {
+    setRegion(nextRegion);
+    setSelectedProvince(null);
+  };
 
   const isSaved = selectedVillage
     ? user.saved_village_ids.includes(selectedVillage.id)
@@ -58,6 +209,7 @@ export default function HeritageMapScreen() {
             styles.container,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
@@ -74,33 +226,124 @@ export default function HeritageMapScreen() {
             />
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterRow}
-            style={{ flexGrow: 0 }}
-          >
-            {REGIONS.map((r) => (
-              <FilterChip
-                key={r}
-                label={r}
-                active={region === r}
-                onPress={() => setRegion(r)}
-              />
-            ))}
-          </ScrollView>
+          <SearchAutocompleteBar
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmit={(q) => void executeSearch(q)}
+            onClear={clearSearch}
+            suggestions={suggestions}
+            isLoading={isSearching}
+            onSelectSuggestion={(item) => {
+              if (item.type === 'village') {
+                setSelectedId(item.id);
+                void executeSearch(item.title);
+              } else {
+                void executeSearch(item.title);
+              }
+            }}
+            placeholder="Tìm làng nghề trên bản đồ..."
+            style={{ marginBottom: 10 }}
+          />
+
+          <HybridFilterBar
+            dropdownTitle="Vùng miền"
+            options={REGIONS.map((r) => ({ key: r, label: r }))}
+            selectedKey={region}
+            onSelect={(key) => handleSelectRegion(key as 'Tất cả' | Region)}
+            secondaryFilter={{
+              title: 'Nghề thủ công',
+              options: CRAFT_CATEGORIES.map((c) => ({ key: c, label: c })),
+              selectedKey: craftCategory,
+              onSelect: (key) =>
+                setCraftCategory(key as 'Tất cả' | CraftCategory),
+            }}
+            tertiaryFilter={{
+              title: 'Tỉnh / Thành phố',
+              options: [
+                { key: 'ALL', label: `Toàn ${region}` },
+                ...getProvincesForRegion(region).map((p) => ({
+                  key: p,
+                  label: p,
+                })),
+              ],
+              selectedKey: selectedProvince ?? 'ALL',
+              onSelect: (key) =>
+                setSelectedProvince(key === 'ALL' ? null : key),
+            }}
+            getTertiaryFilter={(draftRegion) => {
+              if (draftRegion === 'Tất cả') return undefined;
+              const provinces = getProvincesForRegion(draftRegion);
+              if (provinces.length === 0) return undefined;
+              return {
+                title: 'Tỉnh / Thành phố',
+                options: [
+                  { key: 'ALL', label: `Toàn ${draftRegion}` },
+                  ...provinces.map((p) => ({ key: p, label: p })),
+                ],
+                selectedKey:
+                  draftRegion === region ? selectedProvince ?? 'ALL' : 'ALL',
+                onSelect: (key) =>
+                  setSelectedProvince(key === 'ALL' ? null : key),
+              };
+            }}
+            onResetAll={() => {
+              setSelectedProvince(null);
+              clearAllFilters();
+            }}
+          />
 
           <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
-            {/* Full AI Watercolor Vietnam Map (no crude SVG polygon, no harsh box border!) */}
+            {/* Full AI Watercolor Vietnam / Region / Province Map */}
             <View style={styles.mapCanvas}>
-              <Image
-                source={VIETNAM_MAP_IMG}
-                style={styles.mapImg}
-                resizeMode="cover"
-              />
+              <Animated.View
+                style={[
+                  styles.mapImg,
+                  { transform: [{ scale: mapZoomAnim }] },
+                ]}
+              >
+                <Image
+                  source={activeMapSource}
+                  style={styles.mapImg}
+                  resizeMode="cover"
+                />
+              </Animated.View>
+
+              <View style={styles.mapOverlayBar}>
+                <View style={[styles.scopeBadge, SOFT_SHADOW]}>
+                  <Text style={styles.scopeBadgeText}>{activeMapLabel}</Text>
+                </View>
+                <View style={styles.overlayActions}>
+                  {hasActiveFilters && (
+                    <Pressable
+                      onPress={() => {
+                        setSelectedProvince(null);
+                        clearAllFilters();
+                      }}
+                      style={[styles.clearFilterBtn, SOFT_SHADOW]}
+                    >
+                      <Text style={styles.clearFilterText}>Xóa bộ lọc</Text>
+                    </Pressable>
+                  )}
+                  {(selectedProvince !== null || region !== 'Tất cả') && (
+                    <Pressable
+                      onPress={() =>
+                        selectedProvince
+                          ? setSelectedProvince(null)
+                          : handleSelectRegion('Tất cả')
+                      }
+                      style={[styles.backScopeBtn, SOFT_SHADOW]}
+                    >
+                      <Text style={styles.backScopeText}>
+                        {selectedProvince ? `← ${region}` : '← Toàn quốc'}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              </View>
 
               {visibleVillages.map((v) => {
                 const active = selectedVillage?.id === v.id;
+                const pos = getPinPosition(v.id, v.map_pos);
                 return (
                   <Pressable
                     key={v.id}
@@ -108,8 +351,8 @@ export default function HeritageMapScreen() {
                     style={[
                       styles.pinWrap,
                       {
-                        left: `${v.map_pos.x}%`,
-                        top: `${v.map_pos.y}%`,
+                        left: `${pos.x}%`,
+                        top: `${pos.y}%`,
                         zIndex: active ? 20 : 1,
                       },
                     ]}
@@ -196,8 +439,20 @@ export default function HeritageMapScreen() {
             ) : (
               <View style={[styles.emptyRegion, SOFT_SHADOW]}>
                 <Text style={styles.previewSub}>
-                  Chưa có làng nghề thí điểm tại {region} trong Phase 1.
+                  {searchQuery.trim().length > 0
+                    ? `Không tìm thấy làng nghề khớp với “${searchQuery}”.`
+                    : `Chưa có làng nghề thí điểm tại ${region} trong Phase 1.`}
                 </Text>
+                {hasActiveFilters && (
+                  <PrimaryButton
+                    label="Xóa bộ lọc"
+                    onPress={() => {
+                      setSelectedProvince(null);
+                      clearAllFilters();
+                    }}
+                    style={{ marginTop: 10, paddingVertical: 8 }}
+                  />
+                )}
               </View>
             )}
           </StateContainer>
@@ -208,13 +463,18 @@ export default function HeritageMapScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, zIndex: 2 },
+  safe: {
+    flex: 1,
+    zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
   container: {
     flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
     paddingHorizontal: 16,
     paddingTop: 14,
-    paddingBottom: 24,
-    gap: 12,
+    paddingBottom: 112,
+    gap: 10,
   },
   topBar: {
     flexDirection: 'row',
@@ -228,14 +488,35 @@ const styles = StyleSheet.create({
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  filterRow: { gap: 8, paddingVertical: 2 },
+  filterRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
   mapCanvas: {
     flex: 1,
-    minHeight: 350,
+    minHeight: 220,
     borderRadius: 24,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: colors.surface.cream,
+  },
+  overlayActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  clearFilterBtn: {
+    backgroundColor: colors.surface.white,
+    borderWidth: 1,
+    borderColor: colors.brand.gold,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  clearFilterText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
   },
   mapImg: {
     position: 'absolute',
@@ -245,6 +526,39 @@ const styles = StyleSheet.create({
     left: 0,
     width: '100%',
     height: '100%',
+  },
+  mapOverlayBar: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    right: 12,
+    zIndex: 30,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  scopeBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  scopeBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    fontFamily: SERIF_FONT,
+  },
+  backScopeBtn: {
+    backgroundColor: colors.brand.deepGreen,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  backScopeText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: colors.surface.white,
   },
   pinWrap: {
     position: 'absolute',

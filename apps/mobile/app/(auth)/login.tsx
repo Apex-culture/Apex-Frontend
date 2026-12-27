@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii } from '@apex/shared';
 import {
@@ -21,10 +21,7 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { useLoginMutation } from '@/hooks/queries';
-import {
-  mapApiRoleToUserRole,
-  useMobileStore,
-} from '@/services/MobileStoreContext';
+import { mapApiRoleToUserRole, useMobileStore } from '@/services/MobileStoreContext';
 import { isAppApiError } from '@/services/http/apiError';
 import { safeBack } from '@/utils/navigation';
 
@@ -36,6 +33,7 @@ export default function LoginScreen() {
     registered?: string;
     email?: string;
     accountType?: string;
+    returnUrl?: string;
   }>();
   const { completeAuthSession } = useMobileStore();
   const loginMutation = useLoginMutation();
@@ -81,15 +79,27 @@ export default function LoginScreen() {
         bio: response.user.bio ?? null,
         role: mappedRole,
       });
-      if (mappedRole === 'admin') {
-        router.replace('/admin');
-      } else {
-        router.replace('/(tabs)');
-      }
+      const returnUrl = params.returnUrl;
+      const safeReturnUrl =
+        typeof returnUrl === 'string' &&
+        returnUrl.startsWith('/') &&
+        !returnUrl.startsWith('//') &&
+        !returnUrl.startsWith('/\\')
+          ? (returnUrl as Href)
+          : '/(tabs)';
+      router.replace(mappedRole === 'admin' ? '/admin' : safeReturnUrl);
     } catch (err) {
-      const message = isAppApiError(err)
-        ? err.message
-        : 'Đăng nhập không thành công. Vui lòng thử lại.';
+      let message = 'Đăng nhập không thành công. Vui lòng thử lại.';
+      if (isAppApiError(err)) {
+        if (
+          err.statusCode === 401 ||
+          err.category === 'AUTHENTICATION_ERROR'
+        ) {
+          message = 'Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.';
+        } else {
+          message = err.message;
+        }
+      }
       setError(message);
     }
   };
@@ -170,7 +180,8 @@ export default function LoginScreen() {
               />
               <Pressable
                 onPress={() => setShowPassword((prev) => !prev)}
-                hitSlop={8}
+                hitSlop={10}
+                style={styles.eyeBtn}
                 accessibilityRole="button"
                 accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
@@ -296,9 +307,18 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14.5,
     color: colors.text.primary,
     paddingVertical: 0,
+  },
+  eyeBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    zIndex: 2,
   },
   forgotLink: {
     alignSelf: 'flex-end',

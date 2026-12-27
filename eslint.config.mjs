@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/.next/**',
       '**/.expo/**',
+      '**/.github/**',
       '**/dist/**',
       '**/storybook-static/**',
       '**/*.config.js',
