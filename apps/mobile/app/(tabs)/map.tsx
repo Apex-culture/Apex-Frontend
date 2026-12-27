@@ -31,6 +31,7 @@ import {
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { VillageService } from '@/services/api/village.service';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 const VIETNAM_MAP_IMG = require('../../assets/heritage/ai-vietnam-map.jpg');
 
@@ -77,6 +78,7 @@ export default function HeritageMapScreen() {
   );
   const [zoomScale, setZoomScale] = useState(1);
   const { screenPadding, maxContentWidth } = useResponsive();
+  const theme = useAppTheme();
 
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const panAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
@@ -351,12 +353,14 @@ export default function HeritageMapScreen() {
           ]}
         >
           <View style={styles.topBar}>
-            <Text style={styles.title}>Bản đồ làng nghề</Text>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>
+              Bản đồ làng nghề
+            </Text>
             <ApexIcon
               name="mapPin"
               size={22}
               variant="filled"
-              color={colors.brand.jadeGreen}
+              color={theme.accent}
             />
           </View>
 
@@ -521,23 +525,53 @@ export default function HeritageMapScreen() {
 
             {/* Quick-Info Popup / Drawer on Marker Click */}
             {visibleVillages.length === 0 ? (
-              <View style={[styles.emptyRegion, SOFT_SHADOW]}>
-                <Text style={styles.previewSub}>
+              <View
+                style={[
+                  styles.emptyRegion,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.previewSub, { color: theme.textSecondary }]}
+                >
                   Không tìm thấy làng nghề phù hợp tại {region}.
                 </Text>
                 <Pressable onPress={() => handleSelectRegion('Tất cả')}>
-                  <Text style={styles.clearFilterLink}>Xóa bộ lọc</Text>
+                  <Text
+                    style={[styles.clearFilterLink, { color: theme.accent }]}
+                  >
+                    Xóa bộ lọc
+                  </Text>
                 </Pressable>
               </View>
             ) : selectedVillage ? (
-              <View style={[styles.previewCard, SOFT_SHADOW]}>
+              <View
+                style={[
+                  styles.previewCard,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
                 <Image
                   source={{ uri: selectedVillage.hero_image }}
                   style={styles.previewImg}
                 />
                 <View style={styles.previewBody}>
                   <View style={styles.previewTopRow}>
-                    <Text numberOfLines={1} style={styles.previewTitle}>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.previewTitle,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
                       {selectedVillage.name}
                     </Text>
                     <View style={styles.previewIconsRow}>
@@ -553,7 +587,7 @@ export default function HeritageMapScreen() {
                           color={
                             isSaved
                               ? colors.semantic.error
-                              : colors.brand.jadeGreen
+                              : theme.accent
                           }
                         />
                       </TactilePressable>
@@ -565,17 +599,29 @@ export default function HeritageMapScreen() {
                         <Ionicons
                           name="close"
                           size={18}
-                          color={colors.text.secondary}
+                          color={theme.textSecondary}
                         />
                       </Pressable>
                     </View>
                   </View>
 
-                  <Text numberOfLines={1} style={styles.previewLocation}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.previewLocation,
+                      { color: theme.accent },
+                    ]}
+                  >
                     {selectedVillage.region} · {selectedVillage.district},{' '}
                     {selectedVillage.province}
                   </Text>
-                  <Text numberOfLines={1} style={styles.previewSub}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.previewSub,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
                     {formatCostAndDuration(selectedVillage)}
                   </Text>
 

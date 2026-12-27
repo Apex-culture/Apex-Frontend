@@ -1,4 +1,9 @@
-import type { CraftCategory, Region, Village } from '@apex/shared';
+import {
+  VILLAGES_MOCK,
+  type CraftCategory,
+  type Region,
+  type Village,
+} from '@apex/shared';
 import { env } from '../../config/env';
 import type { ApiMeta } from '../http/apiSchemas';
 import { requestData, requestEnvelope } from '../http/httpClient';
@@ -145,22 +150,30 @@ export const VillageService = {
     if (!Array.isArray(rows)) return [];
     return rows
       .filter((r) => r.latitude !== null && r.longitude !== null)
-      .map((r) => ({
-        id: r.id,
-        slug: r.slug,
-        name: r.name,
-        province: r.province,
-        district: r.address ?? r.province,
-        region: mapBackendRegion(r.region),
-        category: mapCraftCategory(r.craftType?.name),
-        heritage_age: r.isVerified ? 'Đã xác thực' : 'Làng nghề truyền thống',
-        short_description: r.shortDescription ?? '',
-        overview: r.shortDescription ?? '',
-        cultural_meaning: '',
-        hero_image:
-          r.thumbnailUrl ||
-          r.coverImageUrl ||
-          'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=800&q=80',
+      .map((r) => {
+        const matchedMock = VILLAGES_MOCK.find(
+          (mv) =>
+            mv.slug === r.slug ||
+            `lang-${mv.slug}` === r.slug ||
+            mv.name.toLowerCase() === r.name.toLowerCase()
+        );
+        return {
+          id: r.id,
+          slug: r.slug,
+          name: r.name,
+          province: r.province,
+          district: r.address ?? r.province,
+          region: mapBackendRegion(r.region),
+          category: mapCraftCategory(r.craftType?.name),
+          heritage_age: r.isVerified ? 'Đã xác thực' : 'Làng nghề truyền thống',
+          short_description: r.shortDescription ?? '',
+          overview: r.shortDescription ?? '',
+          cultural_meaning: '',
+          hero_image:
+            r.thumbnailUrl ||
+            r.coverImageUrl ||
+            matchedMock?.hero_image ||
+            'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=800&q=80',
         gallery: [],
         lat: r.latitude as number,
         lng: r.longitude as number,
@@ -177,9 +190,10 @@ export const VillageService = {
         history_timeline: [],
         craft_steps: [],
         sources: [],
-        status: 'PUBLISHED',
-        featured: Boolean(r.isVerified),
-      }));
+          status: 'PUBLISHED' as const,
+          featured: Boolean(r.isVerified),
+        };
+      });
   },
 
   getCraftVillages(): Promise<unknown[]> {
