@@ -31,7 +31,6 @@ import {
 } from '@/components/ui';
 import {
   HERITAGE_ASSETS,
-  PROVINCE_MAP_ASSETS,
   REGION_MAP_ASSETS,
 } from '@/constants/heritageAssets';
 import { useMobileStore } from '@/services/MobileStoreContext';
@@ -62,18 +61,6 @@ const REGION_PIN_POSITIONS: Record<string, MapCoord> = {
   'chieu-dinh-yen': { x: 48, y: 54 },
 };
 
-const PROVINCE_PIN_POSITIONS: Record<string, MapCoord> = {
-  'lang-gom-bat-trang': { x: 78, y: 50 },
-  'gom-bat-trang': { x: 78, y: 50 },
-  'lang-lua-van-phuc': { x: 50, y: 54 },
-  'tranh-dong-ho': { x: 52, y: 57 },
-  'chieu-cam-ne': { x: 54, y: 63 },
-  'da-non-nuoc': { x: 71, y: 65 },
-  'gom-thanh-ha': { x: 56, y: 40 },
-  'lang-moc-kim-bong': { x: 59, y: 44 },
-  'moc-kim-bong': { x: 59, y: 44 },
-};
-
 const MIN_SCALE = 1;
 const MAX_SCALE = 3;
 
@@ -96,7 +83,6 @@ export default function HeritageMapScreen() {
   const [mapLoading, setMapLoading] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [region, setRegion] = useState<'Tất cả' | Region>('Tất cả');
-  const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(
     storeVillages[0]?.id ?? null
   );
@@ -149,22 +135,9 @@ export default function HeritageMapScreen() {
   const allVillages =
     apiVillages && apiVillages.length > 0 ? apiVillages : storeVillages;
 
-  const regionVillages = useMemo(
+  const visibleVillages = useMemo(
     () => allVillages.filter((v) => region === 'Tất cả' || v.region === region),
     [allVillages, region]
-  );
-
-  const availableProvinces = useMemo(() => {
-    const unique = Array.from(new Set(regionVillages.map((v) => v.province)));
-    return unique.filter((p) => Boolean(PROVINCE_MAP_ASSETS[p]));
-  }, [regionVillages]);
-
-  const visibleVillages = useMemo(
-    () =>
-      selectedProvince
-        ? regionVillages.filter((v) => v.province === selectedProvince)
-        : regionVillages,
-    [regionVillages, selectedProvince]
   );
 
   const selectedVillage =
@@ -175,22 +148,11 @@ export default function HeritageMapScreen() {
     : false;
 
   const activeMapSource =
-    selectedProvince && PROVINCE_MAP_ASSETS[selectedProvince]
-      ? PROVINCE_MAP_ASSETS[selectedProvince]
-      : region !== 'Tất cả'
-        ? REGION_MAP_ASSETS[region]
-        : HERITAGE_ASSETS.vietnamMap;
+    region !== 'Tất cả' ? REGION_MAP_ASSETS[region] : HERITAGE_ASSETS.vietnamMap;
 
-  const activeMapLabel = selectedProvince
-    ? selectedProvince
-    : region !== 'Tất cả'
-      ? region
-      : 'Việt Nam';
+  const activeMapLabel = region !== 'Tất cả' ? region : 'Việt Nam';
 
   const getPinPosition = (v: Village): MapCoord => {
-    if (selectedProvince && PROVINCE_PIN_POSITIONS[v.slug]) {
-      return PROVINCE_PIN_POSITIONS[v.slug];
-    }
     if (region !== 'Tất cả' && REGION_PIN_POSITIONS[v.slug]) {
       return REGION_PIN_POSITIONS[v.slug];
     }
@@ -242,21 +204,11 @@ export default function HeritageMapScreen() {
 
   const handleSelectRegion = (nextRegion: 'Tất cả' | Region) => {
     setRegion(nextRegion);
-    setSelectedProvince(null);
     applyViewport(1, 0, 0, true);
     const firstInRegion = allVillages.find(
       (v) => nextRegion === 'Tất cả' || v.region === nextRegion
     );
     setSelectedId(firstInRegion?.id ?? null);
-  };
-
-  const handleSelectProvince = (province: string | null) => {
-    setSelectedProvince(province);
-    applyViewport(1, 0, 0, true);
-    const firstInProvince = regionVillages.find(
-      (v) => !province || v.province === province
-    );
-    setSelectedId(firstInProvince?.id ?? null);
   };
 
   const handleMapTap = (evt: GestureResponderEvent) => {
@@ -446,33 +398,6 @@ export default function HeritageMapScreen() {
               />
             ))}
           </ScrollView>
-
-          {availableProvinces.length > 0 && region !== 'Tất cả' && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterRow}
-              style={styles.filterScroll}
-            >
-              <FilterChip
-                label={`Toàn ${region}`}
-                active={!selectedProvince}
-                onPress={() => handleSelectProvince(null)}
-              />
-              {availableProvinces.map((prov) => (
-                <FilterChip
-                  key={prov}
-                  label={prov}
-                  active={selectedProvince === prov}
-                  onPress={() =>
-                    handleSelectProvince(
-                      selectedProvince === prov ? null : prov
-                    )
-                  }
-                />
-              ))}
-            </ScrollView>
-          )}
 
           <StateContainer
             uiState={mapLoading ? 'loading' : mapError ? 'error' : 'loaded'}

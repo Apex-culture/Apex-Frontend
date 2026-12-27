@@ -67,8 +67,9 @@ export default function TabsLayout() {
           paddingHorizontal: 6,
           paddingTop: 0,
           paddingBottom: 0,
+          flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'center',
+          justifyContent: 'space-around',
           ...floatingShadow,
           ...(Platform.OS === 'web'
             ? {
@@ -161,6 +162,7 @@ const floatingShadow = Platform.select({
 
 const styles = StyleSheet.create({
   tabItem: {
+    flex: 1,
     height: 60,
     paddingTop: 0,
     paddingBottom: 0,
