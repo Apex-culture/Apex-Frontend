@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Pressable,
   SafeAreaView,
@@ -19,6 +19,7 @@ import {
   SOFT_SHADOW,
   SecondaryButton,
   TactilePressable,
+  useFloatingTabBarSpacing,
   useResponsive,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
@@ -38,6 +39,20 @@ export default function ProfileScreen() {
     setUiState,
   } = useMobileStore();
   const { screenPadding, maxContentWidth } = useResponsive();
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
+  const [logoutError, setLogoutError] = useState('');
+
+  const handleLogout = async () => {
+    setLogoutError('');
+    try {
+      await logoutSession();
+      router.replace('/(tabs)');
+    } catch (error) {
+      setLogoutError(
+        error instanceof Error ? error.message : 'Không thể kết thúc phiên đăng nhập.'
+      );
+    }
+  };
 
   return (
     <HeritageMobileCanvas showTopClouds showBottomWaves>
@@ -47,6 +62,7 @@ export default function ProfileScreen() {
             styles.scroll,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
@@ -74,11 +90,7 @@ export default function ProfileScreen() {
                 SOFT_SHADOW,
               ]}
             >
-              <ApexIcon
-                name="settings"
-                size={20}
-                color={colors.brand.deepGreen}
-              />
+              <ApexIcon name="settings" size={20} color={colors.brand.deepGreen} />
             </TactilePressable>
           </View>
 
@@ -124,9 +136,7 @@ export default function ProfileScreen() {
                     variant="filled"
                     color={colors.brand.gold}
                   />
-                  <Text style={styles.statVal}>
-                    {user.unlocked_badges.length}
-                  </Text>
+                  <Text style={styles.statVal}>{user.unlocked_badges.length}</Text>
                   <Text style={styles.statLabel}>Huy hiệu</Text>
                 </View>
                 <View style={styles.statBox}>
@@ -135,9 +145,7 @@ export default function ProfileScreen() {
                     size={22}
                     color={colors.brand.jadeGreen}
                   />
-                  <Text style={styles.statVal}>
-                    {user.visited_village_ids.length}
-                  </Text>
+                  <Text style={styles.statVal}>{user.visited_village_ids.length}</Text>
                   <Text style={styles.statLabel}>Làng nghề</Text>
                 </View>
               </View>
@@ -163,11 +171,7 @@ export default function ProfileScreen() {
                     <Ionicons
                       name={unlocked ? 'ribbon' : 'lock-closed-outline'}
                       size={24}
-                      color={
-                        unlocked
-                          ? colors.brand.jadeGreen
-                          : colors.text.secondary
-                      }
+                      color={unlocked ? colors.brand.jadeGreen : colors.text.secondary}
                     />
                   </HexagonFrame>
                   <Text numberOfLines={2} style={styles.badgeName}>
@@ -188,89 +192,47 @@ export default function ProfileScreen() {
 
           {/* Menu List */}
           <View style={styles.menuCard}>
-            <Pressable
-              onPress={() => router.push('/role-select')}
-              style={styles.menuRow}
-            >
-              <Ionicons
-                name="people-outline"
-                size={20}
-                color={colors.brand.jadeGreen}
-              />
-              <Text style={styles.menuLabel}>Đổi vai trò (Khám phá / Giáo viên / Nghệ nhân)</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.text.secondary}
-              />
+            <Pressable onPress={() => router.push('/role-select')} style={styles.menuRow}>
+              <Ionicons name="people-outline" size={20} color={colors.brand.jadeGreen} />
+              <Text style={styles.menuLabel}>
+                Đổi vai trò (Khám phá / Giáo viên / Nghệ nhân)
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.text.secondary} />
             </Pressable>
 
-            <Pressable
-              onPress={() => router.push('/teacher')}
-              style={styles.menuRow}
-            >
-              <Ionicons
-                name="school-outline"
-                size={20}
-                color={colors.brand.jadeGreen}
-              />
-              <Text style={styles.menuLabel}>Không gian Giáo viên (Bài giảng 45 phút)</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.text.secondary}
-              />
+            <Pressable onPress={() => router.push('/teacher')} style={styles.menuRow}>
+              <Ionicons name="school-outline" size={20} color={colors.brand.jadeGreen} />
+              <Text style={styles.menuLabel}>
+                Không gian Giáo viên (Bài giảng 45 phút)
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.text.secondary} />
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/profile/saved')}
               style={styles.menuRow}
             >
-              <Ionicons
-                name="heart-outline"
-                size={20}
-                color={colors.brand.jadeGreen}
-              />
+              <Ionicons name="heart-outline" size={20} color={colors.brand.jadeGreen} />
               <Text style={styles.menuLabel}>Bộ sưu tập yêu thích</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.text.secondary}
-              />
+              <Ionicons name="chevron-forward" size={18} color={colors.text.secondary} />
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/profile/history')}
               style={styles.menuRow}
             >
-              <Ionicons
-                name="time-outline"
-                size={20}
-                color={colors.brand.jadeGreen}
-              />
+              <Ionicons name="time-outline" size={20} color={colors.brand.jadeGreen} />
               <Text style={styles.menuLabel}>Lịch sử khám phá</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.text.secondary}
-              />
+              <Ionicons name="chevron-forward" size={18} color={colors.text.secondary} />
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/profile/achievements')}
               style={styles.menuRow}
             >
-              <Ionicons
-                name="trophy-outline"
-                size={20}
-                color={colors.brand.gold}
-              />
+              <Ionicons name="trophy-outline" size={20} color={colors.brand.gold} />
               <Text style={styles.menuLabel}>Thành tích & Huy hiệu Di sản</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.text.secondary}
-              />
+              <Ionicons name="chevron-forward" size={18} color={colors.text.secondary} />
             </Pressable>
 
             <Pressable
@@ -288,11 +250,7 @@ export default function ProfileScreen() {
                 color={colors.brand.jadeGreen}
               />
               <Text style={styles.menuLabel}>Đóng góp câu chuyện & Tư liệu</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.text.secondary}
-              />
+              <Ionicons name="chevron-forward" size={18} color={colors.text.secondary} />
             </Pressable>
 
             <Pressable
@@ -305,11 +263,7 @@ export default function ProfileScreen() {
                 color={colors.brand.jadeGreen}
               />
               <Text style={styles.menuLabel}>Trợ giúp & Phản hồi</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.text.secondary}
-              />
+              <Ionicons name="chevron-forward" size={18} color={colors.text.secondary} />
             </Pressable>
 
             <Pressable
@@ -322,19 +276,12 @@ export default function ProfileScreen() {
                 color={colors.brand.jadeGreen}
               />
               <Text style={styles.menuLabel}>Cài đặt ứng dụng</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={colors.text.secondary}
-              />
+              <Ionicons name="chevron-forward" size={18} color={colors.text.secondary} />
             </Pressable>
 
             {isAuthenticated && (
               <Pressable
-                onPress={async () => {
-                  await logoutSession();
-                  router.replace('/(tabs)');
-                }}
+                onPress={() => void handleLogout()}
                 style={[styles.menuRow, { borderBottomWidth: 0 }]}
               >
                 <Ionicons
@@ -342,14 +289,17 @@ export default function ProfileScreen() {
                   size={20}
                   color={colors.semantic.error}
                 />
-                <Text
-                  style={[styles.menuLabel, { color: colors.semantic.error }]}
-                >
+                <Text style={[styles.menuLabel, { color: colors.semantic.error }]}>
                   Đăng xuất (Về chế độ Khách)
                 </Text>
               </Pressable>
             )}
           </View>
+          {logoutError ? (
+            <Text accessibilityRole="alert" style={styles.logoutError}>
+              {logoutError}
+            </Text>
+          ) : null}
 
           {/* QA 4-State Simulator */}
           <View style={styles.qaBox}>
@@ -361,10 +311,7 @@ export default function ProfileScreen() {
                 <Pressable
                   key={st}
                   onPress={() => setUiState(st)}
-                  style={[
-                    styles.qaBtn,
-                    uiState === st && styles.qaBtnActive,
-                  ]}
+                  style={[styles.qaBtn, uiState === st && styles.qaBtnActive]}
                 >
                   <Text
                     style={[
@@ -521,6 +468,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   qaTitle: { fontSize: 12, fontWeight: '700', color: colors.brand.deepGreen },
+  logoutError: { color: colors.semantic.error, fontSize: 13, textAlign: 'center' },
   qaRow: { flexDirection: 'row', gap: 6 },
   qaBtn: {
     flex: 1,

@@ -19,6 +19,7 @@ import {
   SOFT_SHADOW,
   StateContainer,
   TactilePressable,
+  useFloatingTabBarSpacing,
   useResponsive,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
@@ -45,6 +46,7 @@ export default function LibraryScreen() {
     'Tất cả' | LibraryMediaType | 'Thuật ngữ'
   >('Tất cả');
   const { screenPadding, maxContentWidth } = useResponsive();
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
 
   const filteredMedia = libraryMedia.filter(
     (item) => activeTab === 'Tất cả' || item.type === activeTab
@@ -58,6 +60,7 @@ export default function LibraryScreen() {
             styles.scroll,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',

@@ -19,6 +19,7 @@ import {
   SOFT_SHADOW,
   StateContainer,
   TactilePressable,
+  useFloatingTabBarSpacing,
   useResponsive,
 } from '@/components/ui';
 import {
@@ -62,7 +63,9 @@ export default function HeritageMapScreen() {
   const [region, setRegion] = useState<'Tất cả' | Region>('Tất cả');
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>(villages[0]?.id ?? '');
-  const { screenPadding, maxContentWidth } = useResponsive();
+  const { height, screenPadding, maxContentWidth } = useResponsive();
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
+  const mapMinHeight = Math.max(220, Math.min(350, height * 0.42));
 
   const regionVillages = useMemo(
     () =>
@@ -125,6 +128,7 @@ export default function HeritageMapScreen() {
             styles.container,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
@@ -182,7 +186,7 @@ export default function HeritageMapScreen() {
 
           <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
             {/* Full AI Watercolor Vietnam / Region / Province Map */}
-            <View style={styles.mapCanvas}>
+            <View style={[styles.mapCanvas, { minHeight: mapMinHeight }]}>
               <Image
                 source={activeMapSource}
                 style={styles.mapImg}

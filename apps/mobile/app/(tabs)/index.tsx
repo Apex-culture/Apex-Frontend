@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Modal,
   Pressable,
@@ -19,11 +20,7 @@ import {
   type CraftCategory,
 } from '@apex/shared';
 import { ApexBrandHeader } from '@/components/ui/ApexLogo';
-import {
-  CraftVillageCard,
-  NotificationBellButton,
-  SearchBar,
-} from '@/components/ui';
+import { CraftVillageCard, NotificationBellButton, SearchBar } from '@/components/ui';
 import { useResponsive } from '@/components/ui/useResponsive';
 import {
   HeritageMobileCanvas,
@@ -34,6 +31,9 @@ import {
   StateContainer,
   TactilePressable,
 } from '@/components/ui/Primitives';
+import { useFloatingTabBarSpacing } from '@/components/ui/useFloatingTabBarSpacing';
+import { CommunityPostCard } from '@/components/ui/CommunityPostCard';
+import { usePostsQuery } from '@/hooks/queries/useApiQueries';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { CATEGORY_ASSETS, HERITAGE_ASSETS } from '@/constants/heritageAssets';
 
@@ -99,6 +99,7 @@ export default function HomeScreen() {
   const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
   const {
     isSmallPhone,
     isTablet,
@@ -108,6 +109,7 @@ export default function HomeScreen() {
   } = useResponsive();
   const heroHeight = isTablet ? 252 : isSmallPhone ? 204 : 224;
   const activeSlide = HERO_SLIDES[heroIndex] ?? HERO_SLIDES[0];
+  const postsQuery = usePostsQuery();
 
   const filteredVillages = villages.filter((v) => {
     const matchCat = !selectedCat || v.category === selectedCat;
@@ -135,6 +137,7 @@ export default function HomeScreen() {
             styles.scroll,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
@@ -194,10 +197,7 @@ export default function HomeScreen() {
             animationType="fade"
             onRequestClose={() => setUserMenuOpen(false)}
           >
-            <Pressable
-              style={styles.menuBackdrop}
-              onPress={() => setUserMenuOpen(false)}
-            >
+            <Pressable style={styles.menuBackdrop} onPress={() => setUserMenuOpen(false)}>
               <View
                 style={[
                   styles.menuContainer,
@@ -234,9 +234,7 @@ export default function HomeScreen() {
                   <Pressable
                     onPress={() => {
                       setUserMenuOpen(false);
-                      router.push(
-                        activeRole === 'admin' ? '/admin' : '/(tabs)/profile'
-                      );
+                      router.push(activeRole === 'admin' ? '/admin' : '/(tabs)/profile');
                     }}
                     style={styles.dropdownItem}
                   >
@@ -250,9 +248,7 @@ export default function HomeScreen() {
                       color={colors.brand.jadeGreen}
                     />
                     <Text style={styles.dropdownItemText}>
-                      {activeRole === 'admin'
-                        ? 'Admin Dashboard'
-                        : 'Hồ sơ cá nhân'}
+                      {activeRole === 'admin' ? 'Admin Dashboard' : 'Hồ sơ cá nhân'}
                     </Text>
                   </Pressable>
 
@@ -371,6 +367,36 @@ export default function HomeScreen() {
               </View>
             </TactilePressable>
 
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Bảng tin làng nghề</Text>
+              <Text style={styles.seeAll}>Mới nhất</Text>
+            </View>
+            {postsQuery.isLoading ? (
+              <View style={styles.feedState}>
+                <ActivityIndicator color={colors.brand.jadeGreen} />
+                <Text style={styles.feedStateText}>Đang tải bài viết...</Text>
+              </View>
+            ) : postsQuery.isError ? (
+              <View style={styles.feedState}>
+                <Text style={styles.feedStateText}>
+                  Không thể tải bảng tin. Vui lòng thử lại.
+                </Text>
+                <Pressable onPress={() => void postsQuery.refetch()}>
+                  <Text style={styles.seeAll}>Thử lại</Text>
+                </Pressable>
+              </View>
+            ) : postsQuery.data?.length ? (
+              <View style={{ gap: 12 }}>
+                {postsQuery.data.map((post) => (
+                  <CommunityPostCard key={post.id} post={post} />
+                ))}
+              </View>
+            ) : (
+              <View style={styles.feedState}>
+                <Text style={styles.feedStateText}>Chưa có bài viết cộng đồng nào.</Text>
+              </View>
+            )}
+
             {/* Danh mục nổi bật (Illustrated rounded-square cards) */}
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}>
@@ -485,10 +511,7 @@ export default function HomeScreen() {
                   scaleTo={0.97}
                   style={styles.packCard}
                 >
-                  <Image
-                    source={CRAFT_ASSETS_IMG}
-                    style={styles.packThumb}
-                  />
+                  <Image source={CRAFT_ASSETS_IMG} style={styles.packThumb} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={styles.packTag}>
                       GÓI BÀI HỌC · {pack.estimated_minutes} PHÚT
@@ -516,19 +539,13 @@ export default function HomeScreen() {
               <Image source={LANDSCAPE_IMG} style={styles.contribBg} />
               <View style={styles.contribOverlay}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.contribTitle}>
-                    Đóng góp câu chuyện làng nghề
-                  </Text>
+                  <Text style={styles.contribTitle}>Đóng góp câu chuyện làng nghề</Text>
                   <Text style={styles.contribSub}>
                     Dành cho Nghệ nhân & Cộng tác viên lưu giữ di sản
                   </Text>
                 </View>
                 <View style={styles.contribIconCircle}>
-                  <Ionicons
-                    name="add"
-                    size={22}
-                    color={colors.surface.white}
-                  />
+                  <Ionicons name="add" size={22} color={colors.surface.white} />
                 </View>
               </View>
             </TactilePressable>
@@ -661,6 +678,19 @@ const styles = StyleSheet.create({
     fontFamily: SERIF_FONT,
   },
   seeAll: { fontSize: 13.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  feedState: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.surface.white,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+  },
+  feedStateText: { color: colors.text.secondary, fontSize: 13 },
   catScrollRow: {
     gap: 12,
     paddingVertical: 4,

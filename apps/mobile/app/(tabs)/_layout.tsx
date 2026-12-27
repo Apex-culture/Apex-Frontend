@@ -2,9 +2,9 @@ import React from 'react';
 import { Platform, StyleSheet, View, type ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radii } from '@apex/shared';
 import { ApexIcon, type ApexIconName } from '@/components/ui/ApexIcon';
+import { useFloatingTabBarSpacing } from '@/components/ui/useFloatingTabBarSpacing';
 import { useResponsive } from '@/components/ui/useResponsive';
 
 function FloatingTabIcon({
@@ -19,8 +19,8 @@ function FloatingTabIcon({
   const iconColor = focused
     ? colors.brand.jadeGreen
     : typeof color === 'string'
-    ? color
-    : colors.brand.deepGreen;
+      ? color
+      : colors.brand.deepGreen;
 
   return (
     <View style={[styles.iconPill, focused && styles.iconPillActive]}>
@@ -36,8 +36,7 @@ function FloatingTabIcon({
 
 export default function TabsLayout() {
   const { maxContentWidth } = useResponsive();
-  const insets = useSafeAreaInsets();
-  const bottomOffset = Math.max(insets.bottom, 12);
+  const { bottomOffset } = useFloatingTabBarSpacing();
 
   return (
     <Tabs
@@ -55,16 +54,18 @@ export default function TabsLayout() {
           bottom: bottomOffset,
           height: 60,
           borderRadius: radii.pill,
-          backgroundColor: 'rgba(255, 253, 245, 0.94)',
+          backgroundColor: colors.surface.cream,
           borderTopWidth: 1,
           borderWidth: 1,
           borderColor: 'rgba(230, 222, 197, 0.92)',
           paddingHorizontal: 6,
           paddingTop: 0,
           paddingBottom: 0,
-          alignItems: 'center',
-          justifyContent: 'center',
+          alignItems: 'stretch',
+          justifyContent: 'flex-start',
           ...floatingShadow,
+          zIndex: 20,
+          elevation: 20,
           ...(Platform.OS === 'web'
             ? {
                 maxWidth: Math.min(maxContentWidth - 32, 420),
@@ -109,8 +110,8 @@ export default function TabsLayout() {
                   focused
                     ? colors.brand.jadeGreen
                     : typeof color === 'string'
-                    ? color
-                    : '#3D4842'
+                      ? color
+                      : '#3D4842'
                 }
               />
             </View>
@@ -160,7 +161,7 @@ const styles = StyleSheet.create({
     paddingTop: 0,
     paddingBottom: 0,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'stretch',
   },
   tabIconWrap: {
     flex: 1,
@@ -172,7 +173,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconPill: {
-    width: 56,
+    width: '100%',
+    maxWidth: 56,
     height: 44,
     borderRadius: radii.pill,
     alignItems: 'center',

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import { SERIF_FONT, SOFT_SHADOW } from '@/components/ui';
+import { PostActionBar } from '@/components/ui/PostActionBar';
 import {
   FALLBACK_FEED_POSTS,
   PostService,
@@ -37,7 +37,7 @@ function formatRelativeDate(iso?: string | null): string {
 
 function mergeUniquePosts(
   existing: PostFeedItemDto[],
-  incoming: PostFeedItemDto[],
+  incoming: PostFeedItemDto[]
 ): PostFeedItemDto[] {
   const seen = new Set(existing.map((p) => p.id));
   const merged = [...existing];
@@ -57,11 +57,10 @@ export function SocialFeedSection() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'empty' | 'error'>(
-    'loading',
+    'loading'
   );
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const [shareToast, setShareToast] = useState<string | null>(null);
 
   const fetchFeed = useCallback(
     async (targetSort: PostFeedSort, targetPage: number, append: boolean) => {
@@ -85,7 +84,7 @@ export function SocialFeedSection() {
             targetSort === 'popular'
               ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
               : new Date(b.publishedAt ?? 0).getTime() -
-                new Date(a.publishedAt ?? 0).getTime(),
+                new Date(a.publishedAt ?? 0).getTime()
           );
           setPosts(sortedSamples);
           setHasMore(false);
@@ -94,9 +93,7 @@ export function SocialFeedSection() {
           return;
         }
 
-        setPosts((prev) =>
-          append ? mergeUniquePosts(prev, res.items) : res.items,
-        );
+        setPosts((prev) => (append ? mergeUniquePosts(prev, res.items) : res.items));
         setHasMore(res.meta.hasMore);
         setPage(targetPage);
         setStatus('loaded');
@@ -108,7 +105,7 @@ export function SocialFeedSection() {
             targetSort === 'popular'
               ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
               : new Date(b.publishedAt ?? 0).getTime() -
-                new Date(a.publishedAt ?? 0).getTime(),
+                new Date(a.publishedAt ?? 0).getTime()
           );
           setPosts(sortedSamples);
           setHasMore(false);
@@ -119,7 +116,7 @@ export function SocialFeedSection() {
         setLoadingMore(false);
       }
     },
-    [],
+    []
   );
 
   useEffect(() => {
@@ -139,7 +136,7 @@ export function SocialFeedSection() {
             sort === 'popular'
               ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
               : new Date(b.publishedAt ?? 0).getTime() -
-                new Date(a.publishedAt ?? 0).getTime(),
+                new Date(a.publishedAt ?? 0).getTime()
           );
           setPosts(sortedSamples);
           setHasMore(false);
@@ -158,7 +155,7 @@ export function SocialFeedSection() {
           sort === 'popular'
             ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
             : new Date(b.publishedAt ?? 0).getTime() -
-              new Date(a.publishedAt ?? 0).getTime(),
+              new Date(a.publishedAt ?? 0).getTime()
         );
         setPosts(sortedSamples);
         setHasMore(false);
@@ -184,23 +181,6 @@ export function SocialFeedSection() {
     fetchFeed(sort, page + 1, true);
   };
 
-  const handleSharePost = async (postId: string) => {
-    const url = `https://apex-culture.vn/posts/${encodeURIComponent(postId)}`;
-    if (
-      Platform.OS === 'web' &&
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard?.writeText
-    ) {
-      try {
-        await navigator.clipboard.writeText(url);
-      } catch {
-        // Fallback notice still displayed
-      }
-    }
-    setShareToast('Đã sao chép liên kết');
-    setTimeout(() => setShareToast(null), 2400);
-  };
-
   return (
     <View style={styles.wrapper}>
       <View style={styles.headerRow}>
@@ -222,12 +202,7 @@ export function SocialFeedSection() {
                 onPress={() => handleSortChange(key)}
                 style={[styles.sortPill, active && styles.sortPillActive]}
               >
-                <Text
-                  style={[
-                    styles.sortPillText,
-                    active && styles.sortPillTextActive,
-                  ]}
-                >
+                <Text style={[styles.sortPillText, active && styles.sortPillTextActive]}>
                   {label}
                 </Text>
               </Pressable>
@@ -235,17 +210,6 @@ export function SocialFeedSection() {
           })}
         </View>
       </View>
-
-      {shareToast && (
-        <View style={styles.toastBanner}>
-          <Ionicons
-            name="checkmark-circle"
-            size={15}
-            color={colors.brand.gold}
-          />
-          <Text style={styles.toastBannerText}>{shareToast}</Text>
-        </View>
-      )}
 
       {status === 'loading' && (
         <View style={styles.skeletonCard}>
@@ -257,11 +221,7 @@ export function SocialFeedSection() {
 
       {status === 'empty' && (
         <View style={styles.emptyCard}>
-          <Ionicons
-            name="newspaper-outline"
-            size={28}
-            color={colors.text.secondary}
-          />
+          <Ionicons name="newspaper-outline" size={28} color={colors.text.secondary} />
           <Text style={styles.emptyText}>
             Chưa có bài viết cộng đồng nào được xuất bản.
           </Text>
@@ -271,10 +231,7 @@ export function SocialFeedSection() {
       {status === 'error' && (
         <View style={styles.emptyCard}>
           <Text style={styles.errorText}>Không thể tải bảng tin.</Text>
-          <Pressable
-            onPress={() => fetchFeed(sort, 1, false)}
-            style={styles.retryBtn}
-          >
+          <Pressable onPress={() => fetchFeed(sort, 1, false)} style={styles.retryBtn}>
             <Text style={styles.retryBtnText}>Thử lại</Text>
           </Pressable>
         </View>
@@ -289,127 +246,98 @@ export function SocialFeedSection() {
               : undefined;
 
             return (
-              <Pressable
-                key={post.id}
-                onPress={() => router.push(`/posts/${post.id}` as never)}
-                style={styles.card}
-              >
-                {/* Author Header */}
-                <View style={styles.authorRow}>
-                  {post.author.avatarUrl ? (
-                    <Image
-                      source={{ uri: post.author.avatarUrl }}
-                      style={styles.avatar}
-                    />
-                  ) : (
-                    <View style={styles.avatarFallback}>
-                      <Ionicons
-                        name="person"
-                        size={16}
-                        color={colors.brand.jadeGreen}
+              <View key={post.id} style={styles.card}>
+                <Pressable
+                  onPress={() => router.push(`/posts/${post.id}` as never)}
+                  style={styles.cardContent}
+                >
+                  {/* Author Header */}
+                  <View style={styles.authorRow}>
+                    {post.author.avatarUrl ? (
+                      <Image
+                        source={{ uri: post.author.avatarUrl }}
+                        style={styles.avatar}
                       />
-                    </View>
-                  )}
+                    ) : (
+                      <View style={styles.avatarFallback}>
+                        <Ionicons
+                          name="person"
+                          size={16}
+                          color={colors.brand.jadeGreen}
+                        />
+                      </View>
+                    )}
 
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.authorNameRow}>
-                      <Text style={styles.authorName}>
-                        {post.author.fullName}
-                      </Text>
-                      {post.author.isVerifiedArtisan && (
-                        <View style={styles.artisanBadge}>
-                          <Ionicons
-                            name="star"
-                            size={11}
-                            color={colors.brand.gold}
-                          />
-                          <Text style={styles.artisanBadgeText}>
-                            Nghệ nhân xác thực
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={styles.timestamp}>
-                      {formatRelativeDate(post.publishedAt)}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Village & Region Tags */}
-                <View style={styles.tagRow}>
-                  {post.village && (
-                    <Pressable
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        router.push(`/villages/${post.village!.slug}`);
-                      }}
-                      style={styles.locationTag}
-                    >
-                      <Ionicons
-                        name="location-outline"
-                        size={13}
-                        color={colors.brand.jadeGreen}
-                      />
-                      <Text style={styles.locationTagText} numberOfLines={1}>
-                        {post.village.name}
-                        {regionLabel ? ` • ${regionLabel}` : ''}
-                      </Text>
-                    </Pressable>
-                  )}
-
-                  {post.isVerified && (
-                    <View style={styles.verifiedTag}>
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={13}
-                        color={colors.brand.jadeGreen}
-                      />
-                      <Text style={styles.verifiedTagText}>
-                        Thông tin đã xác thực
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.authorNameRow}>
+                        <Text style={styles.authorName}>{post.author.fullName}</Text>
+                        {post.author.isVerifiedArtisan && (
+                          <View style={styles.artisanBadge}>
+                            <Ionicons name="star" size={11} color={colors.brand.gold} />
+                            <Text style={styles.artisanBadgeText}>
+                              Nghệ nhân xác thực
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.timestamp}>
+                        {formatRelativeDate(post.publishedAt)}
                       </Text>
                     </View>
-                  )}
-                </View>
-
-                {/* Title & Excerpt */}
-                <Text style={styles.postTitle}>{post.title}</Text>
-                <Text style={styles.postExcerpt} numberOfLines={2}>
-                  {post.content}
-                </Text>
-
-                {/* Media Preview */}
-                {mediaUrl && (
-                  <Image source={{ uri: mediaUrl }} style={styles.postImage} />
-                )}
-
-                {/* Action / Engagement Footer */}
-                <View style={styles.footerRow}>
-                  <View style={styles.footerLeft}>
-                    <View style={styles.statItem}>
-                      <Ionicons
-                        name="heart"
-                        size={15}
-                        color={colors.semantic.error}
-                      />
-                      <Text style={styles.statText}>{post.likesCount ?? 0}</Text>
-                    </View>
-
-                    <Pressable
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        handleSharePost(post.id);
-                      }}
-                      style={styles.statItem}
-                    >
-                      <Ionicons
-                        name="share-social-outline"
-                        size={15}
-                        color={colors.text.secondary}
-                      />
-                      <Text style={styles.statText}>Chia sẻ</Text>
-                    </Pressable>
                   </View>
 
+                  {/* Village & Region Tags */}
+                  <View style={styles.tagRow}>
+                    {post.village && (
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          router.push(`/villages/${post.village!.slug}`);
+                        }}
+                        style={styles.locationTag}
+                      >
+                        <Ionicons
+                          name="location-outline"
+                          size={13}
+                          color={colors.brand.jadeGreen}
+                        />
+                        <Text style={styles.locationTagText} numberOfLines={1}>
+                          {post.village.name}
+                          {regionLabel ? ` • ${regionLabel}` : ''}
+                        </Text>
+                      </Pressable>
+                    )}
+
+                    {post.isVerified && (
+                      <View style={styles.verifiedTag}>
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={13}
+                          color={colors.brand.jadeGreen}
+                        />
+                        <Text style={styles.verifiedTagText}>Thông tin đã xác thực</Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {/* Title & Excerpt */}
+                  <Text style={styles.postTitle}>{post.title}</Text>
+                  <Text style={styles.postExcerpt} numberOfLines={2}>
+                    {post.content}
+                  </Text>
+
+                  {/* Media Preview */}
+                  {mediaUrl && (
+                    <Image source={{ uri: mediaUrl }} style={styles.postImage} />
+                  )}
+                </Pressable>
+                <PostActionBar
+                  postId={post.id}
+                  likesCount={post.likesCount ?? 0}
+                  isLiked={post.isLiked ?? false}
+                  isBookmarked={post.isBookmarked ?? false}
+                />
+                <View style={styles.commentCount}>
                   <View style={styles.statItem}>
                     <Ionicons
                       name="chatbubble-outline"
@@ -421,7 +349,7 @@ export function SocialFeedSection() {
                     </Text>
                   </View>
                 </View>
-              </Pressable>
+              </View>
             );
           })}
 
@@ -438,16 +366,10 @@ export function SocialFeedSection() {
             <Pressable
               disabled={loadingMore}
               onPress={handleLoadMore}
-              style={[
-                styles.loadMoreBtn,
-                loadingMore && { opacity: 0.65 },
-              ]}
+              style={[styles.loadMoreBtn, loadingMore && { opacity: 0.65 }]}
             >
               {loadingMore ? (
-                <ActivityIndicator
-                  size="small"
-                  color={colors.brand.jadeGreen}
-                />
+                <ActivityIndicator size="small" color={colors.brand.jadeGreen} />
               ) : (
                 <Text style={styles.loadMoreText}>Xem thêm bài viết</Text>
               )}
@@ -500,21 +422,6 @@ const styles = StyleSheet.create({
     color: colors.brand.deepGreen,
     fontWeight: '700',
   },
-  toastBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'center',
-    gap: 6,
-    backgroundColor: colors.brand.deepGreen,
-    borderRadius: radii.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  toastBannerText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: colors.surface.white,
-  },
   list: { gap: 12 },
   card: {
     backgroundColor: colors.surface.white,
@@ -524,6 +431,11 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
     ...SOFT_SHADOW,
+  },
+  cardContent: { gap: 10 },
+  commentCount: {
+    alignSelf: 'flex-end',
+    paddingTop: 2,
   },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 38, height: 38, borderRadius: 19 },

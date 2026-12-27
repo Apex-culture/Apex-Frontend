@@ -1,4 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
 import {
   ARTISANS_MOCK,
   CONTRIBUTIONS_MOCK,
@@ -66,6 +72,7 @@ interface MobileStoreValue {
   dismissAuthPrompt: () => void;
   requireAuth: (reason: string, onAuthed: () => void, title?: string) => void;
   signInDemo: (name?: string, email?: string, role?: UserRole) => void;
+  signInWithAccount: (name: string, email: string) => void;
   completeAuthSession: (payload: AuthSessionUserInput) => void;
   logoutSession: () => Promise<void>;
   signOutDemo: () => void;
@@ -94,8 +101,10 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
 
   const publicArtisans = ARTISANS_MOCK.filter(isPubliclyVisibleArtisan);
 
-  const dismissAuthPrompt = () =>
-    setAuthPrompt({ visible: false, title: undefined, reason: '' });
+  const dismissAuthPrompt = useCallback(
+    () => setAuthPrompt({ visible: false, title: undefined, reason: '' }),
+    []
+  );
 
   const requireAuth = (reason: string, onAuthed: () => void, title?: string) => {
     if (!isAuthenticated) {
@@ -116,32 +125,34 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     }
   };
 
-  const completeAuthSession = useCallback((payload: AuthSessionUserInput) => {
-    const nextName = payload.name?.trim();
-    const nextEmail = payload.email?.trim();
+  const completeAuthSession = useCallback(
+    (payload: AuthSessionUserInput) => {
+      const nextName = payload.name?.trim();
+      const nextEmail = payload.email?.trim();
 
-    setIsAuthenticated(true);
-    setUser((prev) => {
-      const nextRole =
-        payload.role ?? (prev.role === 'guest' ? 'explorer' : prev.role);
-      setActiveRole(nextRole);
-      const resolvedName = nextName || prev.name;
-      const initials = resolvedName
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(-2)
-        .map((part) => part[0]?.toUpperCase() ?? '')
-        .join('');
-      return {
-        ...prev,
-        name: resolvedName,
-        email: nextEmail || prev.email,
-        role: nextRole,
-        avatar_initials: initials || prev.avatar_initials,
-      };
-    });
-    dismissAuthPrompt();
-  }, []);
+      setIsAuthenticated(true);
+      setUser((prev) => {
+        const nextRole = payload.role ?? (prev.role === 'guest' ? 'explorer' : prev.role);
+        setActiveRole(nextRole);
+        const resolvedName = nextName || prev.name;
+        const initials = resolvedName
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(-2)
+          .map((part) => part[0]?.toUpperCase() ?? '')
+          .join('');
+        return {
+          ...prev,
+          name: resolvedName,
+          email: nextEmail || prev.email,
+          role: nextRole,
+          avatar_initials: initials || prev.avatar_initials,
+        };
+      });
+      dismissAuthPrompt();
+    },
+    [dismissAuthPrompt]
+  );
 
   useEffect(() => {
     let active = true;
@@ -170,22 +181,25 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     completeAuthSession({ name, email, role });
   };
 
+  const signInWithAccount = (name: string, email: string) => {
+    completeAuthSession({ name, email });
+  };
+
   const logoutSession = useCallback(async () => {
+    let logoutError: unknown;
     try {
       await AuthService.logout();
-    } catch {
-      // Tokens are always cleared in AuthService.logout()'s finally block
+    } catch (error) {
+      logoutError = error;
     } finally {
       setIsAuthenticated(false);
       setActiveRole('explorer');
       setUser(DEMO_USER_PROFILE);
       dismissAuthPrompt();
     }
-  }, []);
-
-  const signOutDemo = () => {
-    void logoutSession();
-  };
+    if (logoutError) throw logoutError;
+  }, [dismissAuthPrompt]);
+  const signOutDemo = () => void logoutSession();
 
   const toggleSaveVillage = (villageId: string) => {
     requireAuth('Đăng nhập để lưu làng nghề vào Bộ sưu tập yêu thích.', () => {
@@ -270,6 +284,7 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         dismissAuthPrompt,
         requireAuth,
         signInDemo,
+        signInWithAccount,
         completeAuthSession,
         logoutSession,
         signOutDemo,
