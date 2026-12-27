@@ -29,11 +29,14 @@ import {
   TactilePressable,
   useResponsive,
 } from '@/components/ui';
+import {
+  HERITAGE_ASSETS,
+  PROVINCE_MAP_ASSETS,
+  REGION_MAP_ASSETS,
+} from '@/constants/heritageAssets';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { VillageService } from '@/services/api/village.service';
 import { useAppTheme } from '@/theme/useAppTheme';
-
-const VIETNAM_MAP_IMG = require('../../assets/heritage/ai-vietnam-map.jpg');
 
 const REGIONS: Array<'Tất cả' | Region> = [
   'Tất cả',
@@ -42,14 +45,33 @@ const REGIONS: Array<'Tất cả' | Region> = [
   'Miền Nam',
 ];
 
-const REGION_VIEWPORT: Record<
-  'Tất cả' | Region,
-  { scale: number; x: number; y: number }
-> = {
-  'Tất cả': { scale: 1, x: 0, y: 0 },
-  'Miền Bắc': { scale: 1.65, x: 20, y: 88 },
-  'Miền Trung': { scale: 1.65, x: -10, y: -6 },
-  'Miền Nam': { scale: 1.65, x: 14, y: -92 },
+type MapCoord = { x: number; y: number };
+
+const REGION_PIN_POSITIONS: Record<string, MapCoord> = {
+  'lang-gom-bat-trang': { x: 60, y: 45 },
+  'gom-bat-trang': { x: 60, y: 45 },
+  'lang-lua-van-phuc': { x: 54, y: 46 },
+  'gom-dong-ho': { x: 67, y: 41 },
+  'tranh-dong-ho': { x: 67, y: 41 },
+  'chieu-cam-ne': { x: 52, y: 47 },
+  'da-non-nuoc': { x: 58, y: 48 },
+  'gom-thanh-ha': { x: 58, y: 53 },
+  'lang-moc-kim-bong': { x: 62, y: 56 },
+  'moc-kim-bong': { x: 62, y: 56 },
+  'lang-chieu-dinh-yen': { x: 48, y: 54 },
+  'chieu-dinh-yen': { x: 48, y: 54 },
+};
+
+const PROVINCE_PIN_POSITIONS: Record<string, MapCoord> = {
+  'lang-gom-bat-trang': { x: 78, y: 50 },
+  'gom-bat-trang': { x: 78, y: 50 },
+  'lang-lua-van-phuc': { x: 50, y: 54 },
+  'tranh-dong-ho': { x: 52, y: 57 },
+  'chieu-cam-ne': { x: 54, y: 63 },
+  'da-non-nuoc': { x: 71, y: 65 },
+  'gom-thanh-ha': { x: 56, y: 40 },
+  'lang-moc-kim-bong': { x: 59, y: 44 },
+  'moc-kim-bong': { x: 59, y: 44 },
 };
 
 const MIN_SCALE = 1;
@@ -69,88 +91,118 @@ function getTouchDistance(
 export default function HeritageMapScreen() {
   const router = useRouter();
   const { villages: storeVillages, user, toggleSaveVillage } = useMobileStore();
+  const theme = useAppTheme();
   const [apiVillages, setApiVillages] = useState<Village[] | null>(null);
   const [mapLoading, setMapLoading] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [region, setRegion] = useState<'Tất cả' | Region>('Tất cả');
+  const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(
     storeVillages[0]?.id ?? null
   );
   const [zoomScale, setZoomScale] = useState(1);
+  const [mapDims, setMapDims] = useState({ width: 340, height: 320 });
   const { screenPadding, maxContentWidth } = useResponsive();
-  const theme = useAppTheme();
 
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const panAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const markerCounterScale = useMemo(
-    () => Animated.divide(1, scaleAnim),
-    [scaleAnim]
-  );
 
   const mapSize = useRef({ width: 340, height: 320 });
   const currentPan = useRef({ x: 0, y: 0 });
   const currentScale = useRef(1);
-
+  const lastTapRef = useRef(0);
   const gestureState = useRef({
     isPinching: false,
-    pinchStartDist: 0,
-    pinchStartScale: 1,
-    panStartX: 0,
-    panStartY: 0,
+    startDistance: 0,
+    startScale: 1,
+    startPanX: 0,
+    startPanY: 0,
     lastTouchCount: 0,
-    lastTapAt: 0,
   });
 
   useEffect(() => {
     let active = true;
-    async function loadMapVillages() {
+    async function loadVillages() {
       setMapLoading(true);
       setMapError(null);
       try {
-        const items = await VillageService.getApprovedMapVillages();
-        if (active && items.length > 0) {
-          setApiVillages(items);
-          setSelectedId(items[0].id);
+        const list = await VillageService.getApprovedMapVillages();
+        if (!active) return;
+        if (list.length > 0) {
+          setApiVillages(list);
+          setSelectedId((prev) =>
+            prev && list.some((v) => v.id === prev) ? prev : list[0].id
+          );
         }
       } catch {
-        // Fallback smoothly to local mock villages when backend is offline
+        // Graceful fallback to shared villages store when offline
       } finally {
         if (active) setMapLoading(false);
       }
     }
-    void loadMapVillages();
+    void loadVillages();
     return () => {
       active = false;
     };
   }, []);
 
-  const sourceVillages = apiVillages ?? storeVillages;
-  const visibleVillages = useMemo(
-    () =>
-      sourceVillages.filter(
-        (v) =>
-          v.status === 'PUBLISHED' &&
-          Number.isFinite(v.lat) &&
-          Number.isFinite(v.lng) &&
-          (region === 'Tất cả' || v.region === region)
-      ),
-    [sourceVillages, region]
+  const allVillages =
+    apiVillages && apiVillages.length > 0 ? apiVillages : storeVillages;
+
+  const regionVillages = useMemo(
+    () => allVillages.filter((v) => region === 'Tất cả' || v.region === region),
+    [allVillages, region]
   );
 
-  const selectedVillage = selectedId
-    ? visibleVillages.find((v) => v.id === selectedId) ?? null
-    : null;
+  const availableProvinces = useMemo(() => {
+    const unique = Array.from(new Set(regionVillages.map((v) => v.province)));
+    return unique.filter((p) => Boolean(PROVINCE_MAP_ASSETS[p]));
+  }, [regionVillages]);
+
+  const visibleVillages = useMemo(
+    () =>
+      selectedProvince
+        ? regionVillages.filter((v) => v.province === selectedProvince)
+        : regionVillages,
+    [regionVillages, selectedProvince]
+  );
+
+  const selectedVillage =
+    visibleVillages.find((v) => v.id === selectedId) ?? null;
 
   const isSaved = selectedVillage
     ? user.saved_village_ids.includes(selectedVillage.id)
     : false;
 
-  const getClampedPan = (x: number, y: number, scale: number) => {
-    const maxOffsetX = Math.max(0, ((scale - 1) * mapSize.current.width) / 2);
-    const maxOffsetY = Math.max(0, ((scale - 1) * mapSize.current.height) / 2);
+  const activeMapSource =
+    selectedProvince && PROVINCE_MAP_ASSETS[selectedProvince]
+      ? PROVINCE_MAP_ASSETS[selectedProvince]
+      : region !== 'Tất cả'
+        ? REGION_MAP_ASSETS[region]
+        : HERITAGE_ASSETS.vietnamMap;
+
+  const activeMapLabel = selectedProvince
+    ? selectedProvince
+    : region !== 'Tất cả'
+      ? region
+      : 'Việt Nam';
+
+  const getPinPosition = (v: Village): MapCoord => {
+    if (selectedProvince && PROVINCE_PIN_POSITIONS[v.slug]) {
+      return PROVINCE_PIN_POSITIONS[v.slug];
+    }
+    if (region !== 'Tất cả' && REGION_PIN_POSITIONS[v.slug]) {
+      return REGION_PIN_POSITIONS[v.slug];
+    }
+    return v.map_pos;
+  };
+
+  const clampPan = (x: number, y: number, scale: number) => {
+    const maxX = ((scale - 1) * mapSize.current.width) / 2;
+    const maxY = ((scale - 1) * mapSize.current.height) / 2;
     return {
-      x: clamp(x, -maxOffsetX, maxOffsetX),
-      y: clamp(y, -maxOffsetY, maxOffsetY),
+      x: clamp(x, -maxX, maxX),
+      y: clamp(y, -maxY, maxY),
     };
   };
 
@@ -161,8 +213,7 @@ export default function HeritageMapScreen() {
     animate = true
   ) => {
     const clampedScale = clamp(nextScale, MIN_SCALE, MAX_SCALE);
-    const clamped = getClampedPan(nextX, nextY, clampedScale);
-
+    const clamped = clampPan(nextX, nextY, clampedScale);
     currentScale.current = clampedScale;
     currentPan.current = clamped;
     setZoomScale(Number(clampedScale.toFixed(2)));
@@ -177,68 +228,75 @@ export default function HeritageMapScreen() {
       Animated.spring(scaleAnim, {
         toValue: clampedScale,
         useNativeDriver: true,
-        friction: 8,
         tension: 65,
+        friction: 11,
       }),
       Animated.spring(panAnim, {
         toValue: clamped,
         useNativeDriver: true,
-        friction: 8,
         tension: 65,
+        friction: 11,
       }),
     ]).start();
   };
 
   const handleSelectRegion = (nextRegion: 'Tất cả' | Region) => {
     setRegion(nextRegion);
-    const target = REGION_VIEWPORT[nextRegion];
-    applyViewport(target.scale, target.x, target.y);
+    setSelectedProvince(null);
+    applyViewport(1, 0, 0, true);
+    const firstInRegion = allVillages.find(
+      (v) => nextRegion === 'Tất cả' || v.region === nextRegion
+    );
+    setSelectedId(firstInRegion?.id ?? null);
+  };
+
+  const handleSelectProvince = (province: string | null) => {
+    setSelectedProvince(province);
+    applyViewport(1, 0, 0, true);
+    const firstInProvince = regionVillages.find(
+      (v) => !province || v.province === province
+    );
+    setSelectedId(firstInProvince?.id ?? null);
   };
 
   const handleMapTap = (evt: GestureResponderEvent) => {
     const now = evt.timeStamp;
-    if (now - gestureState.current.lastTapAt < 280) {
-      // Double-tap toggles 2.0x zoom <-> 1.0x overview like Google Maps
-      if (currentScale.current > 1.35) {
-        applyViewport(1, 0, 0);
+    if (now - lastTapRef.current < 280) {
+      if (currentScale.current > 1.2) {
+        applyViewport(1, 0, 0, true);
       } else {
-        applyViewport(2, currentPan.current.x, currentPan.current.y);
+        applyViewport(2, currentPan.current.x, currentPan.current.y, true);
       }
-      gestureState.current.lastTapAt = 0;
-      return;
     }
-    gestureState.current.lastTapAt = now;
-    setSelectedId(null);
+    lastTapRef.current = now;
   };
 
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: (evt) =>
         evt.nativeEvent.touches.length >= 2,
-      onMoveShouldSetPanResponder: (evt, gesture) =>
+      onMoveShouldSetPanResponder: (evt, gs) =>
         evt.nativeEvent.touches.length >= 2 ||
-        Math.abs(gesture.dx) > 3 ||
-        Math.abs(gesture.dy) > 3,
+        (currentScale.current > 1 &&
+          (Math.abs(gs.dx) > 4 || Math.abs(gs.dy) > 4)),
       onPanResponderGrant: (evt) => {
         const touches = evt.nativeEvent.touches;
         gestureState.current.lastTouchCount = touches.length;
-        gestureState.current.panStartX = currentPan.current.x;
-        gestureState.current.panStartY = currentPan.current.y;
-
+        gestureState.current.startPanX = currentPan.current.x;
+        gestureState.current.startPanY = currentPan.current.y;
+        gestureState.current.startScale = currentScale.current;
         if (touches.length >= 2) {
           gestureState.current.isPinching = true;
-          gestureState.current.pinchStartDist = getTouchDistance(
+          gestureState.current.startDistance = getTouchDistance(
             touches[0],
             touches[1]
           );
-          gestureState.current.pinchStartScale = currentScale.current;
         } else {
           gestureState.current.isPinching = false;
         }
       },
-      onPanResponderMove: (evt, gesture) => {
+      onPanResponderMove: (evt, gs) => {
         const touches = evt.nativeEvent.touches;
-
         if (touches.length >= 2) {
           const dist = getTouchDistance(touches[0], touches[1]);
           if (
@@ -246,16 +304,18 @@ export default function HeritageMapScreen() {
             gestureState.current.lastTouchCount < 2
           ) {
             gestureState.current.isPinching = true;
-            gestureState.current.pinchStartDist = Math.max(1, dist);
-            gestureState.current.pinchStartScale = currentScale.current;
-          } else if (gestureState.current.pinchStartDist > 0) {
-            const ratio = dist / gestureState.current.pinchStartDist;
+            gestureState.current.startDistance = dist;
+            gestureState.current.startScale = currentScale.current;
+            gestureState.current.startPanX = currentPan.current.x;
+            gestureState.current.startPanY = currentPan.current.y;
+          } else if (gestureState.current.startDistance > 0) {
+            const ratio = dist / gestureState.current.startDistance;
             const nextScale = clamp(
-              gestureState.current.pinchStartScale * ratio,
+              gestureState.current.startScale * ratio,
               MIN_SCALE,
               MAX_SCALE
             );
-            const clamped = getClampedPan(
+            const clamped = clampPan(
               currentPan.current.x,
               currentPan.current.y,
               nextScale
@@ -269,21 +329,20 @@ export default function HeritageMapScreen() {
           return;
         }
 
-        // Smooth 1-finger pan (re-anchor if transitioning down from 2 fingers)
-        if (gestureState.current.lastTouchCount >= 2) {
+        if (gestureState.current.isPinching && touches.length === 1) {
           gestureState.current.isPinching = false;
-          gestureState.current.panStartX = currentPan.current.x - gesture.dx;
-          gestureState.current.panStartY = currentPan.current.y - gesture.dy;
+          gestureState.current.startPanX = currentPan.current.x - gs.dx;
+          gestureState.current.startPanY = currentPan.current.y - gs.dy;
         }
-        gestureState.current.lastTouchCount = touches.length;
 
-        const nextPan = getClampedPan(
-          gestureState.current.panStartX + gesture.dx,
-          gestureState.current.panStartY + gesture.dy,
+        const clamped = clampPan(
+          gestureState.current.startPanX + gs.dx,
+          gestureState.current.startPanY + gs.dy,
           currentScale.current
         );
-        currentPan.current = nextPan;
-        panAnim.setValue(nextPan);
+        currentPan.current = clamped;
+        panAnim.setValue(clamped);
+        gestureState.current.lastTouchCount = touches.length;
       },
       onPanResponderRelease: () => {
         gestureState.current.isPinching = false;
@@ -291,7 +350,8 @@ export default function HeritageMapScreen() {
         applyViewport(
           currentScale.current,
           currentPan.current.x,
-          currentPan.current.y
+          currentPan.current.y,
+          false
         );
       },
       onPanResponderTerminate: () => {
@@ -300,7 +360,8 @@ export default function HeritageMapScreen() {
         applyViewport(
           currentScale.current,
           currentPan.current.x,
-          currentPan.current.y
+          currentPan.current.y,
+          false
         );
       },
     })
@@ -310,6 +371,7 @@ export default function HeritageMapScreen() {
     const { width, height } = e.nativeEvent.layout;
     if (width > 0 && height > 0) {
       mapSize.current = { width, height };
+      setMapDims({ width, height });
     }
   };
 
@@ -353,9 +415,14 @@ export default function HeritageMapScreen() {
           ]}
         >
           <View style={styles.topBar}>
-            <Text style={[styles.title, { color: theme.textPrimary }]}>
-              Bản đồ làng nghề
-            </Text>
+            <View>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>
+                Bản đồ làng nghề
+              </Text>
+              <Text style={[styles.subTitle, { color: theme.textSecondary }]}>
+                Khu vực: {activeMapLabel} · {visibleVillages.length} điểm di sản
+              </Text>
+            </View>
             <ApexIcon
               name="mapPin"
               size={22}
@@ -368,7 +435,7 @@ export default function HeritageMapScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRow}
-            style={{ flexGrow: 0 }}
+            style={styles.filterScroll}
           >
             {REGIONS.map((r) => (
               <FilterChip
@@ -380,12 +447,39 @@ export default function HeritageMapScreen() {
             ))}
           </ScrollView>
 
+          {availableProvinces.length > 0 && region !== 'Tất cả' && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterRow}
+              style={styles.filterScroll}
+            >
+              <FilterChip
+                label={`Toàn ${region}`}
+                active={!selectedProvince}
+                onPress={() => handleSelectProvince(null)}
+              />
+              {availableProvinces.map((prov) => (
+                <FilterChip
+                  key={prov}
+                  label={prov}
+                  active={selectedProvince === prov}
+                  onPress={() =>
+                    handleSelectProvince(
+                      selectedProvince === prov ? null : prov
+                    )
+                  }
+                />
+              ))}
+            </ScrollView>
+          )}
+
           <StateContainer
             uiState={mapLoading ? 'loading' : mapError ? 'error' : 'loaded'}
             onRetry={() => setMapError(null)}
           >
             <View
-              style={styles.mapCanvas}
+              style={[styles.mapCanvas, { borderColor: theme.border }]}
               onLayout={handleMapLayout}
               {...panResponder.panHandlers}
             >
@@ -403,31 +497,46 @@ export default function HeritageMapScreen() {
               >
                 <Pressable style={styles.mapBackdropTap} onPress={handleMapTap}>
                   <Image
-                    source={VIETNAM_MAP_IMG}
+                    source={activeMapSource}
                     style={styles.mapImg}
                     resizeMode="cover"
                   />
                 </Pressable>
+              </Animated.View>
 
+              {/* Crisp vector markers rendered outside scaleAnim so they never pixelate */}
+              <View pointerEvents="box-none" style={styles.markersOverlay}>
                 {visibleVillages.map((v) => {
                   const active = selectedVillage?.id === v.id;
+                  const coord = getPinPosition(v);
+                  const dx = (coord.x / 100 - 0.5) * mapDims.width;
+                  const dy = (coord.y / 100 - 0.5) * mapDims.height;
+                  const tx = Animated.add(
+                    panAnim.x,
+                    Animated.multiply(dx, scaleAnim)
+                  );
+                  const ty = Animated.add(
+                    panAnim.y,
+                    Animated.multiply(dy, scaleAnim)
+                  );
+
                   return (
                     <Animated.View
                       key={v.id}
                       style={[
                         styles.pinWrap,
                         {
-                          left: `${v.map_pos.x}%`,
-                          top: `${v.map_pos.y}%`,
+                          left: mapDims.width / 2,
+                          top: mapDims.height / 2,
                           zIndex: active ? 20 : 2,
-                          transform: [{ scale: markerCounterScale }],
+                          transform: [{ translateX: tx }, { translateY: ty }],
                         },
                       ]}
                     >
                       <Pressable
                         onPress={() => setSelectedId(v.id)}
                         hitSlop={8}
-                        style={{ alignItems: 'center' }}
+                        style={styles.pinHit}
                       >
                         <View
                           style={[
@@ -441,7 +550,7 @@ export default function HeritageMapScreen() {
                               borderColor: active
                                 ? colors.brand.gold
                                 : colors.surface.white,
-                              transform: [{ scale: active ? 1.22 : 1 }],
+                              transform: [{ scale: active ? 1.15 : 1 }],
                             },
                           ]}
                         >
@@ -458,7 +567,7 @@ export default function HeritageMapScreen() {
                         </View>
                         {active && (
                           <View style={[styles.pinLabelBox, SOFT_SHADOW]}>
-                            <Text style={styles.pinLabel}>
+                            <Text style={styles.pinLabel} numberOfLines={1}>
                               {v.name
                                 .replace(/^Làng\s+/i, '')
                                 .replace(/^./, (c) => c.toUpperCase())}
@@ -469,7 +578,7 @@ export default function HeritageMapScreen() {
                     </Animated.View>
                   );
                 })}
-              </Animated.View>
+              </View>
 
               {/* Smooth Zoom & Reset Controls */}
               <View style={styles.zoomControls}>
@@ -567,10 +676,7 @@ export default function HeritageMapScreen() {
                   <View style={styles.previewTopRow}>
                     <Text
                       numberOfLines={1}
-                      style={[
-                        styles.previewTitle,
-                        { color: theme.textPrimary },
-                      ]}
+                      style={[styles.previewTitle, { color: theme.textPrimary }]}
                     >
                       {selectedVillage.name}
                     </Text>
@@ -584,11 +690,7 @@ export default function HeritageMapScreen() {
                           name="heart"
                           size={19}
                           variant={isSaved ? 'filled' : 'outline'}
-                          color={
-                            isSaved
-                              ? colors.semantic.error
-                              : theme.accent
-                          }
+                          color={isSaved ? colors.semantic.error : theme.accent}
                         />
                       </TactilePressable>
                       <Pressable
@@ -607,20 +709,14 @@ export default function HeritageMapScreen() {
 
                   <Text
                     numberOfLines={1}
-                    style={[
-                      styles.previewLocation,
-                      { color: theme.accent },
-                    ]}
+                    style={[styles.previewLocation, { color: theme.accent }]}
                   >
                     {selectedVillage.region} · {selectedVillage.district},{' '}
                     {selectedVillage.province}
                   </Text>
                   <Text
                     numberOfLines={1}
-                    style={[
-                      styles.previewSub,
-                      { color: theme.textSecondary },
-                    ]}
+                    style={[styles.previewSub, { color: theme.textSecondary }]}
                   >
                     {formatCostAndDuration(selectedVillage)}
                   </Text>
@@ -644,15 +740,26 @@ export default function HeritageMapScreen() {
                 </View>
               </View>
             ) : (
-              <View style={[styles.hintDrawer, SOFT_SHADOW]}>
-                <ApexIcon
-                  name="mapPin"
+              <View
+                style={[
+                  styles.mapHintBox,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="location-outline"
                   size={16}
-                  variant="filled"
-                  color={colors.brand.jadeGreen}
+                  color={theme.accent}
                 />
-                <Text style={styles.hintText}>
-                  Dùng 2 ngón tay để phóng to/thu nhỏ hoặc chạm điểm đánh dấu để xem thông tin.
+                <Text
+                  style={[styles.mapHintText, { color: theme.textSecondary }]}
+                >
+                  Dùng 2 ngón tay để phóng to/thu nhỏ hoặc chạm điểm đánh dấu để
+                  xem thông tin.
                 </Text>
               </View>
             )}
@@ -667,78 +774,101 @@ const styles = StyleSheet.create({
   safe: { flex: 1, zIndex: 2 },
   container: {
     flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 24,
-    gap: 12,
+    paddingTop: 12,
+    paddingBottom: 92,
+    gap: 8,
   },
   topBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 4,
+    justifyContent: 'space-between',
   },
   title: {
     fontSize: 22,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  filterRow: { gap: 8, paddingVertical: 2 },
+  subTitle: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+  filterScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+    minHeight: 40,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 3,
+  },
   mapCanvas: {
     flex: 1,
     minHeight: 280,
-    borderRadius: 24,
+    borderRadius: radii.xl,
     overflow: 'hidden',
+    borderWidth: 1,
+    backgroundColor: '#E8EBD8',
     position: 'relative',
-    backgroundColor: colors.surface.cream,
   },
   mapViewport: {
     flex: 1,
-    position: 'relative',
+    width: '100%',
+    height: '100%',
   },
   mapBackdropTap: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+  },
+  mapImg: {
+    width: '100%',
+    height: '100%',
+  },
+  markersOverlay: {
     position: 'absolute',
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
   },
-  mapImg: {
-    width: '100%',
-    height: '100%',
-  },
   pinWrap: {
     position: 'absolute',
-    alignItems: 'center',
     marginLeft: -18,
     marginTop: -18,
+    alignItems: 'center',
+  },
+  pinHit: {
+    alignItems: 'center',
   },
   pinCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 2,
-    borderColor: colors.surface.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pinLabelBox: {
     marginTop: 3,
     backgroundColor: colors.surface.white,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    maxWidth: 130,
   },
   pinLabel: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
   zoomControls: {
     position: 'absolute',
-    right: 12,
     top: 12,
+    right: 12,
     gap: 8,
     zIndex: 30,
   },
@@ -752,29 +882,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  emptyRegion: {
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    padding: 16,
+    alignItems: 'center',
+    gap: 6,
+  },
+  clearFilterLink: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
   previewCard: {
     flexDirection: 'row',
-    backgroundColor: colors.surface.white,
-    borderRadius: 20,
+    borderRadius: radii.xl,
     borderWidth: 1,
-    borderColor: colors.border.subtle,
     padding: 12,
     gap: 12,
     alignItems: 'center',
-    marginBottom: 42,
   },
   previewImg: {
-    width: 88,
-    height: 92,
-    borderRadius: radii.md,
+    width: 82,
+    height: 82,
+    borderRadius: radii.lg,
     backgroundColor: colors.surface.parchment,
   },
-  previewBody: { flex: 1 },
+  previewBody: {
+    flex: 1,
+    gap: 3,
+  },
   previewTopRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    gap: 8,
   },
   previewIconsRow: {
     flexDirection: 'row',
@@ -783,30 +924,24 @@ const styles = StyleSheet.create({
   },
   previewTitle: {
     flex: 1,
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
-    fontFamily: SERIF_FONT,
   },
   previewLocation: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
-    color: colors.brand.jadeGreen,
-    marginTop: 2,
   },
   previewSub: {
     fontSize: 12,
-    color: colors.text.secondary,
-    marginTop: 2,
   },
   drawerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 8,
+    marginTop: 4,
   },
   directionsBtn: {
-    paddingVertical: 8,
+    paddingVertical: 7,
     paddingHorizontal: 12,
   },
   detailBtn: {
@@ -814,33 +949,18 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
   },
-  emptyRegion: {
-    backgroundColor: colors.surface.white,
-    borderRadius: 18,
-    padding: 16,
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 42,
-  },
-  clearFilterLink: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.brand.jadeGreen,
-  },
-  hintDrawer: {
+  mapHintBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: colors.surface.white,
-    borderRadius: 16,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.border.subtle,
-    padding: 12,
-    marginBottom: 42,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  hintText: {
+  mapHintText: {
     flex: 1,
-    fontSize: 12.5,
-    color: colors.text.secondary,
+    fontSize: 12,
+    lineHeight: 17,
   },
 });

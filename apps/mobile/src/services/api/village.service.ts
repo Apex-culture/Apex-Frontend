@@ -34,11 +34,19 @@ function mapBackendRegion(region: BackendCraftVillageDto['region']): Region {
 }
 
 function mapLatLngToPercent(lat: number, lng: number): { x: number; y: number } {
-  // Approximate Vietnam bounding box: lat 8.5..23.4, lng 102.1..109.5
-  const x = Math.max(12, Math.min(88, ((lng - 102.1) / (109.5 - 102.1)) * 70 + 15));
-  const y = Math.max(10, Math.min(90, ((23.4 - lat) / (23.4 - 8.5)) * 78 + 10));
+  // Calibrated to ai-vietnam-map.jpg landmass: x 24..66%, y 11..84%
+  const x = Math.max(22, Math.min(68, ((lng - 102.1) / (109.5 - 102.1)) * 42 + 24));
+  const y = Math.max(11, Math.min(86, ((23.4 - lat) / (23.4 - 8.5)) * 73 + 11));
   return { x: Math.round(x), y: Math.round(y) };
 }
+
+const CATEGORY_FALLBACK_IMAGE: Record<CraftCategory, string> = {
+  Gốm: 'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=800&q=80',
+  Dệt: 'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=800&q=80',
+  Mộc: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
+  Tranh: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=800&q=80',
+  Đá: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=800&q=80',
+};
 
 function mapCraftCategory(name?: string | null): CraftCategory {
   const lower = (name ?? '').toLowerCase();
@@ -157,6 +165,7 @@ export const VillageService = {
             `lang-${mv.slug}` === r.slug ||
             mv.name.toLowerCase() === r.name.toLowerCase()
         );
+        const category = mapCraftCategory(r.craftType?.name);
         return {
           id: r.id,
           slug: r.slug,
@@ -164,7 +173,7 @@ export const VillageService = {
           province: r.province,
           district: r.address ?? r.province,
           region: mapBackendRegion(r.region),
-          category: mapCraftCategory(r.craftType?.name),
+          category,
           heritage_age: r.isVerified ? 'Đã xác thực' : 'Làng nghề truyền thống',
           short_description: r.shortDescription ?? '',
           overview: r.shortDescription ?? '',
@@ -173,7 +182,7 @@ export const VillageService = {
             r.thumbnailUrl ||
             r.coverImageUrl ||
             matchedMock?.hero_image ||
-            'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=800&q=80',
+            CATEGORY_FALLBACK_IMAGE[category],
         gallery: [],
         lat: r.latitude as number,
         lng: r.longitude as number,
@@ -185,7 +194,9 @@ export const VillageService = {
           typeof r.visitDurationMinutes === 'number'
             ? `${Math.max(1, Math.round(r.visitDurationMinutes / 60))} giờ`
             : null,
-        map_pos: mapLatLngToPercent(r.latitude as number, r.longitude as number),
+        map_pos:
+          matchedMock?.map_pos ??
+          mapLatLngToPercent(r.latitude as number, r.longitude as number),
         pin_variant: r.isVerified ? 'jade' : 'gold',
         history_timeline: [],
         craft_steps: [],
