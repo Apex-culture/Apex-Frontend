@@ -84,9 +84,6 @@ export default function OnboardingScreen() {
               onPress={() => router.push('/(auth)/login')}
               style={styles.secondaryBtn}
             />
-            <Text style={styles.footerNote}>
-              Xem tự do không cần đăng nhập • Phi thương mại
-            </Text>
           </View>
         </View>
       </SafeAreaView>
@@ -168,11 +165,5 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 48,
     borderColor: colors.brand.gold,
-  },
-  footerNote: {
-    fontSize: 12.5,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    marginTop: 2,
   },
 });

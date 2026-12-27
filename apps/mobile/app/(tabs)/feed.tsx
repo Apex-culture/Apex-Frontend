@@ -1,0 +1,108 @@
+import React from 'react';
+import {
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, radii } from '@apex/shared';
+import {
+  HeritageMobileCanvas,
+  SERIF_FONT,
+  SOFT_SHADOW,
+} from '@/components/ui/HeritageDecorations';
+import { SocialFeedSection } from '@/components/feed/SocialFeedSection';
+import { useMobileStore } from '@/services/MobileStoreContext';
+
+export default function FeedTabScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { requireAuth } = useMobileStore();
+  const fabBottom = Math.max(insets.bottom, 12) + 74;
+
+  const handleCreatePost = () => {
+    requireAuth(
+      'Đăng nhập để chia sẻ câu chuyện, hình ảnh và kinh nghiệm tham quan làng nghề cùng cộng đồng Apex.',
+      () => router.push('/contribute/new'),
+    );
+  };
+
+  return (
+    <HeritageMobileCanvas showTopClouds showBottomWaves>
+      <SafeAreaView style={styles.safe}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.titleBlock}>
+            <Text style={styles.pageTitle}>Bảng tin cộng đồng</Text>
+            <Text style={styles.pageSub}>
+              Câu chuyện trải nghiệm & chia sẻ từ nghệ nhân khắp 3 miền
+            </Text>
+          </View>
+
+          <SocialFeedSection />
+        </ScrollView>
+
+        {/* Floating "+ Đăng bài" pill button (matching mobile-home-social-feed.png) */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Đăng bài mới"
+          onPress={handleCreatePost}
+          style={[styles.fabWrap, { bottom: fabBottom }]}
+        >
+          <View style={styles.fabPill}>
+            <Ionicons name="add" size={20} color={colors.surface.white} />
+            <Text style={styles.fabText}>Đăng bài</Text>
+          </View>
+        </Pressable>
+      </SafeAreaView>
+    </HeritageMobileCanvas>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, zIndex: 2 },
+  scroll: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 152,
+    gap: 12,
+  },
+  titleBlock: { gap: 3, marginBottom: 2 },
+  pageTitle: {
+    fontSize: 23,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    fontFamily: SERIF_FONT,
+  },
+  pageSub: {
+    fontSize: 13,
+    color: colors.text.secondary,
+  },
+  fabWrap: {
+    position: 'absolute',
+    right: 16,
+    zIndex: 20,
+  },
+  fabPill: {
+    height: 48,
+    borderRadius: radii.pill,
+    backgroundColor: colors.brand.jadeGreen,
+    borderWidth: 1.5,
+    borderColor: colors.brand.gold,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 18,
+    ...SOFT_SHADOW,
+  },
+  fabText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.surface.white,
+  },
+});
