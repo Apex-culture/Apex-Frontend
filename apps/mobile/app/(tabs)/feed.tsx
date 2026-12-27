@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -36,10 +37,13 @@ export default function FeedTabScreen() {
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
+          style={styles.scrollView}
           contentContainerStyle={[
             styles.scroll,
             { paddingBottom: Math.max(152, contentPaddingBottom) },
           ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <View style={styles.titleBlock}>
             <Text style={styles.pageTitle}>Bảng tin cộng đồng</Text>
@@ -69,7 +73,15 @@ export default function FeedTabScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, zIndex: 2 },
+  safe: {
+    flex: 1,
+    zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scrollView: {
+    flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
   scroll: {
     paddingHorizontal: 16,
     paddingTop: 14,

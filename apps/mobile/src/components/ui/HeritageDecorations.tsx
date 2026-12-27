@@ -236,6 +236,7 @@ const styles = StyleSheet.create({
     backgroundColor: Platform.OS === 'web' ? '#EDE6D3' : colors.surface.cream,
     alignItems: 'center',
     paddingVertical: Platform.OS === 'web' ? 10 : 0,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
   },
   phoneCanvas: {
     flex: 1,
@@ -246,6 +247,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     ...(Platform.OS === 'web'
       ? {
+          minHeight: 0,
           borderRadius: 32,
           boxShadow: '0 18px 50px rgba(24, 63, 50, 0.14)',
         }

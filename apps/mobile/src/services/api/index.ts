@@ -34,3 +34,4 @@ export {
   type ExplorerSavedData,
 } from './user.service';
 export { HealthService, type HealthData } from './health.service';
+export { SearchService } from './search.service';

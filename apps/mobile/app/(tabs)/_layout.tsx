@@ -67,7 +67,7 @@ export default function TabsLayout() {
           elevation: 20,
           ...(Platform.OS === 'web'
             ? {
-                maxWidth: Math.min(maxContentWidth - 32, 420),
+                maxWidth: 378,
                 marginHorizontal: 'auto',
                 backdropFilter: 'blur(16px)',
               }
@@ -156,6 +156,8 @@ const floatingShadow = Platform.select({
 
 const styles = StyleSheet.create({
   tabItem: {
+    flex: 1,
+    minWidth: 0,
     height: 60,
     paddingTop: 0,
     paddingBottom: 0,
@@ -164,7 +166,6 @@ const styles = StyleSheet.create({
   },
   tabIconWrap: {
     flex: 1,
-    width: '100%',
     height: 60,
     marginTop: 0,
     marginBottom: 0,
