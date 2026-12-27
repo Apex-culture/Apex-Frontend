@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Image,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,6 +26,7 @@ import {
 } from './HeritageDecorations';
 import { TactilePressable } from './TactilePressable';
 import { useResponsive } from './useResponsive';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 export function HeritageTimeline({
   milestones,
@@ -162,6 +164,7 @@ export function HeritageScreen({
   contentStyle?: ViewStyle;
 }) {
   const { screenPadding, maxContentWidth } = useResponsive();
+  const theme = useAppTheme();
 
   const inner = (
     <StateContainer
@@ -175,11 +178,15 @@ export function HeritageScreen({
   );
 
   return (
-    <View style={styles.screenCanvas}>
-      {showTopClouds && <TopCloudsOverlay />}
+    <View style={[styles.screenCanvas, { backgroundColor: theme.surface }]}>
+      {showTopClouds && !theme.isDark && <TopCloudsOverlay />}
       {scrollable ? (
         <ScrollView
-          style={{ zIndex: layout.zIndex.content }}
+          style={{
+            flex: 1,
+            zIndex: layout.zIndex.content,
+            ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+          }}
           contentContainerStyle={[
             styles.scrollContent,
             {
@@ -191,6 +198,7 @@ export function HeritageScreen({
             showBottomWave && { paddingBottom: layout.bottomWaveSafePadding },
             contentStyle,
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {inner}
@@ -221,8 +229,10 @@ const styles = StyleSheet.create({
   screenCanvas: {
     flex: 1,
     backgroundColor: colors.surface.cream,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
   },
   scrollContent: {
+    flexGrow: 1,
     paddingTop: 12,
     paddingBottom: 32,
   },

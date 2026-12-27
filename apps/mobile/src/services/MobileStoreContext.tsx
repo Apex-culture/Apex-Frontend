@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   ARTISANS_MOCK,
   CONTRIBUTIONS_MOCK,
@@ -10,18 +17,37 @@ import {
   QUIZ_QUESTIONS_MOCK,
   VILLAGES_MOCK,
   isPubliclyVisibleArtisan,
+  matchesVietnameseQuery,
   type Artisan,
   type ContributionSubmission,
+  type CraftCategory,
   type GlossaryTerm,
   type HeritageBadge,
   type LearningPack,
   type LibraryMediaItem,
   type QuizQuestion,
+  type Region,
+  type SearchResponse,
+  type SearchSuggestionItem,
+  type SearchVillageResult,
   type UiDemoState,
   type UserProfile,
   type UserRole,
   type Village,
 } from '@apex/shared';
+import { AuthService } from './api/auth.service';
+import { SearchService } from './api/search.service';
+import { clearAuthTokens } from './tokenStorage';
+
+export function mapApiRoleToUserRole(role?: string): UserRole {
+  const normalized = role?.trim().toLowerCase();
+  if (normalized === 'artisan' || normalized === 'contributor') {
+    return 'contributor';
+  }
+  if (normalized === 'teacher') return 'teacher';
+  if (normalized === 'admin') return 'admin';
+  return 'explorer';
+}
 
 interface AuthPromptState {
   visible: boolean;
@@ -30,8 +56,12 @@ interface AuthPromptState {
 }
 
 export interface AuthSessionUserInput {
+  id?: string;
   name?: string;
   email?: string;
+  phone_number?: string | null;
+  avatar_url?: string | null;
+  bio?: string | null;
   role?: UserRole;
 }
 
@@ -50,12 +80,26 @@ interface MobileStoreValue {
   selectRole: (role: UserRole) => void;
   uiState: UiDemoState;
   setUiState: (s: UiDemoState) => void;
+  darkMode: boolean;
+  setDarkMode: (value: boolean) => void;
+  toggleDarkMode: () => void;
   authPrompt: AuthPromptState;
   dismissAuthPrompt: () => void;
   requireAuth: (reason: string, onAuthed: () => void, title?: string) => void;
   signInDemo: (name?: string, email?: string, role?: UserRole) => void;
+  signInWithAccount: (name: string, email: string) => void;
   completeAuthSession: (payload: AuthSessionUserInput) => void;
+  logoutSession: () => Promise<void>;
   signOutDemo: () => void;
+  updateProfile: (payload: {
+    name: string;
+    email?: string;
+    phone_number?: string | null;
+    bio?: string | null;
+    avatar_url?: string | null;
+    is_verified_artisan?: boolean;
+    artisan_label?: string | null;
+  }) => void;
   toggleSaveVillage: (villageId: string) => void;
   toggleSaveMedia: (mediaId: string) => void;
   completeLearningPack: (packId: string) => void;
@@ -63,26 +107,53 @@ interface MobileStoreValue {
   submitContribution: (
     payload: Omit<ContributionSubmission, 'id' | 'status' | 'submitted_at'>
   ) => void;
+  searchQuery: string;
+  searchResults: SearchResponse | null;
+  suggestions: SearchSuggestionItem[];
+  isSearching: boolean;
+  searchError: string | null;
+  setSearchQuery: (q: string) => void;
+  executeSearch: (q?: string) => Promise<void>;
+  clearSearch: () => void;
+  selectedRegion: 'Tất cả' | Region;
+  selectedCraftCategory: 'Tất cả' | CraftCategory;
+  setSelectedRegion: (region: 'Tất cả' | Region) => void;
+  setSelectedCraftCategory: (category: 'Tất cả' | CraftCategory) => void;
+  clearAllFilters: () => void;
 }
 
 const MobileStoreContext = createContext<MobileStoreValue | null>(null);
+
+const PUBLISHED_VILLAGES = VILLAGES_MOCK.filter((v) => v.status === 'PUBLISHED');
+const PUBLIC_ARTISANS = ARTISANS_MOCK.filter(isPubliclyVisibleArtisan);
 
 export function MobileStoreProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<UserProfile>(DEMO_USER_PROFILE);
   const [activeRole, setActiveRole] = useState<UserRole>('explorer');
   const [uiState, setUiState] = useState<UiDemoState>('loaded');
+  const [darkMode, setDarkMode] = useState(false);
+  const toggleDarkMode = () => setDarkMode((prev) => !prev);
   const [contributions, setContributions] =
     useState<ContributionSubmission[]>(CONTRIBUTIONS_MOCK);
+  const [searchQuery, setSearchQueryState] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResponse | null>(null);
+  const [suggestions, setSuggestions] = useState<SearchSuggestionItem[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [selectedRegion, setSelectedRegion] = useState<'Tất cả' | Region>('Tất cả');
+  const [selectedCraftCategory, setSelectedCraftCategory] = useState<'Tất cả' | CraftCategory>('Tất cả');
   const [authPrompt, setAuthPrompt] = useState<AuthPromptState>({
     visible: false,
     reason: '',
   });
 
-  const publicArtisans = ARTISANS_MOCK.filter(isPubliclyVisibleArtisan);
+  const publicArtisans = PUBLIC_ARTISANS;
 
-  const dismissAuthPrompt = () =>
-    setAuthPrompt({ visible: false, title: undefined, reason: '' });
+  const dismissAuthPrompt = useCallback(
+    () => setAuthPrompt({ visible: false, title: undefined, reason: '' }),
+    []
+  );
 
   const requireAuth = (reason: string, onAuthed: () => void, title?: string) => {
     if (!isAuthenticated) {
@@ -98,43 +169,135 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       ...prev,
       role,
     }));
-    if (role === 'contributor' || role === 'teacher') {
-      setIsAuthenticated(true);
+  };
+
+  const computeInitials = (value: string): string => {
+    const parts = value.trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
     }
+    return (value.trim().slice(0, 2) || 'AP').toUpperCase();
   };
 
-  const completeAuthSession = (payload: AuthSessionUserInput) => {
-    const nextName = payload.name?.trim();
-    const nextEmail = payload.email?.trim();
-    const nextRole = payload.role ?? (user.role === 'guest' ? 'explorer' : user.role);
+  const completeAuthSession = useCallback(
+    (payload: AuthSessionUserInput) => {
+      const nextName = payload.name?.trim();
+      const nextEmail = payload.email?.trim();
 
-    setIsAuthenticated(true);
-    setActiveRole(nextRole);
-    setUser((prev) => {
-      const resolvedName = nextName || prev.name;
-      const initials = resolvedName
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(-2)
-        .map((part) => part[0]?.toUpperCase() ?? '')
-        .join('');
-      return {
-        ...prev,
-        name: resolvedName,
-        email: nextEmail || prev.email,
-        role: nextRole,
-        avatar_initials: initials || prev.avatar_initials,
-      };
-    });
-    dismissAuthPrompt();
-  };
+      setIsAuthenticated(true);
+      setContributions([]);
+      setUser((prev) => {
+        const nextRole =
+          payload.role ?? (prev.role === 'guest' ? 'explorer' : prev.role);
+        setActiveRole(nextRole);
+        const resolvedName =
+          nextName ||
+          (nextEmail ? nextEmail.split('@')[0] : '') ||
+          prev.name;
+        return {
+          ...prev,
+          id: payload.id || prev.id,
+          name: resolvedName,
+          email: nextEmail || prev.email,
+          phone_number:
+            payload.phone_number !== undefined
+              ? payload.phone_number
+              : prev.phone_number,
+          avatar_url:
+            payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+          bio: payload.bio !== undefined ? payload.bio : prev.bio,
+          role: nextRole,
+          avatar_initials: computeInitials(resolvedName),
+          points: 0,
+          completed_lessons: [],
+          unlocked_badges: [],
+          saved_village_ids: [],
+          saved_media_ids: [],
+          visited_village_ids: [],
+        };
+      });
+      dismissAuthPrompt();
+    },
+    [dismissAuthPrompt]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const restoreSession = async () => {
+      const hasToken = await AuthService.hasSession();
+      if (!hasToken || !active) return;
+      try {
+        const me = await AuthService.getMe();
+        if (!active) return;
+        completeAuthSession({
+          id: me.id,
+          name: me.fullName ?? me.name,
+          email: me.email,
+          phone_number: me.phoneNumber ?? null,
+          avatar_url: me.avatarUrl ?? null,
+          bio: me.bio ?? null,
+          role: mapApiRoleToUserRole(me.role),
+        });
+      } catch {
+        await clearAuthTokens();
+      }
+    };
+    void restoreSession();
+    return () => {
+      active = false;
+    };
+  }, [completeAuthSession]);
 
   const signInDemo = (name?: string, email?: string, role?: UserRole) => {
     completeAuthSession({ name, email, role });
   };
 
-  const signOutDemo = () => {
-    setIsAuthenticated(false);
+  const signInWithAccount = (name: string, email: string) => {
+    completeAuthSession({ name, email });
+  };
+
+  const logoutSession = useCallback(async () => {
+    let logoutError: unknown;
+    try {
+      await AuthService.logout();
+    } catch (error) {
+      logoutError = error;
+    } finally {
+      setIsAuthenticated(false);
+      setActiveRole('explorer');
+      setUser(DEMO_USER_PROFILE);
+      setContributions(CONTRIBUTIONS_MOCK);
+      dismissAuthPrompt();
+    }
+    if (logoutError) throw logoutError;
+  }, [dismissAuthPrompt]);
+  const signOutDemo = () => void logoutSession();
+
+  const updateProfile: MobileStoreValue['updateProfile'] = (payload) => {
+    const trimmedName = payload.name.trim();
+    const nextName = trimmedName || user.name;
+
+    setUser((prev) => ({
+      ...prev,
+      name: nextName,
+      email: payload.email !== undefined ? payload.email.trim() : prev.email,
+      phone_number:
+        payload.phone_number !== undefined
+          ? payload.phone_number
+          : prev.phone_number,
+      avatar_initials: computeInitials(nextName),
+      bio: payload.bio !== undefined ? payload.bio : prev.bio,
+      avatar_url:
+        payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+      is_verified_artisan:
+        payload.is_verified_artisan !== undefined
+          ? payload.is_verified_artisan
+          : prev.is_verified_artisan,
+      artisan_label:
+        payload.artisan_label !== undefined
+          ? payload.artisan_label
+          : prev.artisan_label,
+    }));
   };
 
   const toggleSaveVillage = (villageId: string) => {
@@ -199,36 +362,216 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     setContributions((prev) => [newItem, ...prev]);
   };
 
+  const toLocalSearchVillage = useCallback(
+    (v: Village): SearchVillageResult => ({
+      id: v.id,
+      name: v.name,
+      slug: v.slug,
+      province: v.province,
+      region: v.region,
+      craftType: v.category,
+      shortDescription: v.short_description,
+      thumbnailUrl: v.hero_image,
+      latitude: v.lat ?? null,
+      longitude: v.lng ?? null,
+      isVerified: true,
+    }),
+    []
+  );
+
+  const buildLocalSearchFallback = useCallback(
+    (q: string): SearchResponse => {
+      const matched = PUBLISHED_VILLAGES.filter((v) =>
+        matchesVietnameseQuery(
+          q,
+          v.name,
+          v.province,
+          v.district,
+          v.category,
+          v.short_description
+        )
+      ).map(toLocalSearchVillage);
+      const isEmpty = matched.length === 0;
+      return {
+        query: q,
+        villages: matched,
+        posts: [],
+        isEmpty,
+        featuredVillages: isEmpty
+          ? PUBLISHED_VILLAGES.slice(0, 4).map(toLocalSearchVillage)
+          : [],
+      };
+    },
+    [toLocalSearchVillage]
+  );
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const items = await SearchService.getSuggestions(trimmed, 8);
+        if (!cancelled) {
+          setSuggestions(items);
+        }
+      } catch {
+        if (!cancelled) {
+          const localMatches: SearchSuggestionItem[] = PUBLISHED_VILLAGES.filter(
+            (v) =>
+              matchesVietnameseQuery(
+                trimmed,
+                v.name,
+                v.province,
+                v.category,
+                v.short_description
+              )
+          )
+            .slice(0, 8)
+            .map((v) => ({
+              id: v.id,
+              type: 'village',
+              title: v.name,
+              subtitle: `${v.category} • ${v.province}`,
+              slug: v.slug,
+              villageId: v.id,
+            }));
+          setSuggestions(localMatches);
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery]);
+
+  const setSearchQuery = useCallback((q: string) => {
+    setSearchQueryState(q);
+    if (q.trim().length < 2) {
+      setSuggestions([]);
+    }
+    if (!q.trim()) {
+      setSearchResults(null);
+      setSearchError(null);
+    }
+  }, []);
+
+  const executeSearch = useCallback(
+    async (explicitQuery?: string) => {
+      const target = (explicitQuery ?? searchQuery).trim();
+      setSearchQueryState(explicitQuery ?? searchQuery);
+      if (!target) {
+        setSearchResults(null);
+        setSuggestions([]);
+        setSearchError(null);
+        return;
+      }
+
+      setIsSearching(true);
+      setSearchError(null);
+      try {
+        const response = await SearchService.search(target);
+        setSearchResults(response);
+      } catch {
+        setSearchResults(buildLocalSearchFallback(target));
+      } finally {
+        setIsSearching(false);
+      }
+    },
+    [searchQuery, buildLocalSearchFallback]
+  );
+
+  const clearSearch = useCallback(() => {
+    setSearchQueryState('');
+    setSearchResults(null);
+    setSuggestions([]);
+    setSearchError(null);
+  }, []);
+
+  const clearAllFilters = useCallback(() => {
+    setSelectedRegion('Tất cả');
+    setSelectedCraftCategory('Tất cả');
+    clearSearch();
+  }, [clearSearch]);
+
+  const contextValue = useMemo<MobileStoreValue>(
+    () => ({
+      villages: PUBLISHED_VILLAGES,
+      publicArtisans,
+      glossary: GLOSSARY_TERMS_MOCK,
+      libraryMedia: LIBRARY_MEDIA_MOCK,
+      learningPacks: LEARNING_PACKS_MOCK,
+      quizQuestions: QUIZ_QUESTIONS_MOCK,
+      badges: HERITAGE_BADGES_MOCK,
+      contributions,
+      isAuthenticated,
+      user,
+      activeRole,
+      selectRole,
+      uiState,
+      setUiState,
+      darkMode,
+      setDarkMode,
+      toggleDarkMode,
+      authPrompt,
+      dismissAuthPrompt,
+      requireAuth,
+      signInDemo,
+      signInWithAccount,
+      completeAuthSession,
+      logoutSession,
+      signOutDemo,
+      updateProfile,
+      toggleSaveVillage,
+      toggleSaveMedia,
+      completeLearningPack,
+      unlockBadge,
+      submitContribution,
+      searchQuery,
+      searchResults,
+      suggestions,
+      isSearching,
+      searchError,
+      setSearchQuery,
+      executeSearch,
+      clearSearch,
+      selectedRegion,
+      selectedCraftCategory,
+      setSelectedRegion,
+      setSelectedCraftCategory,
+      clearAllFilters,
+    }),
+    [
+      publicArtisans,
+      contributions,
+      isAuthenticated,
+      user,
+      activeRole,
+      uiState,
+      darkMode,
+      authPrompt,
+      logoutSession,
+      searchQuery,
+      searchResults,
+      suggestions,
+      isSearching,
+      searchError,
+      setSearchQuery,
+      executeSearch,
+      clearSearch,
+      selectedRegion,
+      selectedCraftCategory,
+      clearAllFilters,
+    ]
+  );
+
   return (
-    <MobileStoreContext.Provider
-      value={{
-        villages: VILLAGES_MOCK.filter((v) => v.status === 'PUBLISHED'),
-        publicArtisans,
-        glossary: GLOSSARY_TERMS_MOCK,
-        libraryMedia: LIBRARY_MEDIA_MOCK,
-        learningPacks: LEARNING_PACKS_MOCK,
-        quizQuestions: QUIZ_QUESTIONS_MOCK,
-        badges: HERITAGE_BADGES_MOCK,
-        contributions,
-        isAuthenticated,
-        user,
-        activeRole,
-        selectRole,
-        uiState,
-        setUiState,
-        authPrompt,
-        dismissAuthPrompt,
-        requireAuth,
-        signInDemo,
-        completeAuthSession,
-        signOutDemo,
-        toggleSaveVillage,
-        toggleSaveMedia,
-        completeLearningPack,
-        unlockBadge,
-        submitContribution,
-      }}
-    >
+    <MobileStoreContext.Provider value={contextValue}>
       {children}
     </MobileStoreContext.Provider>
   );

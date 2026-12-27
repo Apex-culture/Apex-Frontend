@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import { useMobileStore } from '@/services/MobileStoreContext';
@@ -13,6 +13,7 @@ import { SERIF_FONT, SOFT_SHADOW } from './HeritageDecorations';
  */
 export function AuthRequiredModal() {
   const router = useRouter();
+  const pathname = usePathname();
   const { authPrompt, dismissAuthPrompt } = useMobileStore();
 
   return (
@@ -41,7 +42,10 @@ export function AuthRequiredModal() {
             label="Đăng nhập ngay"
             onPress={() => {
               dismissAuthPrompt();
-              router.push('/(auth)/login');
+              router.push({
+                pathname: '/(auth)/login',
+                params: { returnUrl: pathname },
+              });
             }}
             style={styles.primaryBtn}
           />

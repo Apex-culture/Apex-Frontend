@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Image,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -13,15 +14,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, type LibraryMediaType } from '@apex/shared';
 import {
   ApexIcon,
-  FilterChip,
   HeritageMobileCanvas,
+  HybridFilterBar,
   SERIF_FONT,
   SOFT_SHADOW,
   StateContainer,
   TactilePressable,
+  useFloatingTabBarSpacing,
   useResponsive,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 const TABS: Array<'Tất cả' | LibraryMediaType | 'Thuật ngữ'> = [
   'Tất cả',
@@ -41,10 +44,12 @@ export default function LibraryScreen() {
     uiState,
     setUiState,
   } = useMobileStore();
+  const theme = useAppTheme();
   const [activeTab, setActiveTab] = useState<
     'Tất cả' | LibraryMediaType | 'Thuật ngữ'
   >('Tất cả');
   const { screenPadding, maxContentWidth } = useResponsive();
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
 
   const filteredMedia = libraryMedia.filter(
     (item) => activeTab === 'Tất cả' || item.type === activeTab
@@ -54,48 +59,62 @@ export default function LibraryScreen() {
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
+          style={styles.scrollView}
           contentContainerStyle={[
             styles.scroll,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
             },
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-        <Text style={styles.title}>Thư viện & Kho Video</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
+          Thư viện & Kho Video
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Tư liệu văn hóa số chuẩn trích dẫn & video quy trình chế tác có phụ đề
         </Text>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8 }}
-        >
-          {TABS.map((t) => (
-            <FilterChip
-              key={t}
-              label={t}
-              active={activeTab === t}
-              onPress={() => setActiveTab(t)}
-            />
-          ))}
-        </ScrollView>
+        <HybridFilterBar
+          dropdownTitle="Loại tư liệu"
+          options={TABS.map((t) => ({ key: t, label: t }))}
+          selectedKey={activeTab}
+          onSelect={(key) =>
+            setActiveTab(key as 'Tất cả' | LibraryMediaType | 'Thuật ngữ')
+          }
+        />
 
         <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
           {activeTab === 'Thuật ngữ' ? (
             <View style={{ gap: 10 }}>
               {glossary.map((g) => (
-                <View key={g.id} style={styles.termCard}>
+                <View
+                  key={g.id}
+                  style={[
+                    styles.termCard,
+                    {
+                      backgroundColor: theme.surfaceCard,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
                   <View style={styles.termHeader}>
-                    <Text style={styles.termTitle}>{g.term}</Text>
+                    <Text style={[styles.termTitle, { color: theme.textPrimary }]}>
+                      {g.term}
+                    </Text>
                     <Text style={styles.termCat}>{g.category}</Text>
                   </View>
-                  <Text style={styles.termDef}>{g.definition}</Text>
-                  <Text style={styles.termCtx}>Ví dụ: {g.example_context}</Text>
+                  <Text style={[styles.termDef, { color: theme.textPrimary }]}>
+                    {g.definition}
+                  </Text>
+                  <Text style={[styles.termCtx, { color: theme.textSecondary }]}>
+                    Ví dụ: {g.example_context}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -181,11 +200,19 @@ export default function LibraryScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, zIndex: 2 },
+  safe: {
+    flex: 1,
+    zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scrollView: {
+    flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
   scroll: {
     paddingHorizontal: 18,
     paddingTop: 14,
-    paddingBottom: 70,
+    paddingBottom: 112,
     gap: 14,
   },
   title: {

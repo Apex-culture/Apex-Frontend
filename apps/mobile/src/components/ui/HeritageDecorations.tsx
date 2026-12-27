@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { colors } from '@apex/shared';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 const TOP_CLOUDS_IMG = require('../../../assets/heritage/ai-top-clouds.jpg');
 const BOTTOM_WAVE_IMG = require('../../../assets/heritage/ai-bottom-wave.jpg');
@@ -203,12 +204,27 @@ export function HeritageMobileCanvas({
   showBottomWaves?: boolean;
   style?: ViewStyle;
 }) {
+  const theme = useAppTheme();
   return (
-    <View style={styles.outerBackdrop}>
-      <View style={[styles.phoneCanvas, style]}>
-        {showTopClouds && <TopCloudsOverlay />}
+    <View
+      style={[
+        styles.outerBackdrop,
+        {
+          backgroundColor:
+            Platform.OS === 'web' ? theme.webBackdrop : theme.surface,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.phoneCanvas,
+          { backgroundColor: theme.surface },
+          style,
+        ]}
+      >
+        {showTopClouds && !theme.isDark && <TopCloudsOverlay />}
         {children}
-        {showBottomWaves && <BottomHeritageWaves />}
+        {showBottomWaves && !theme.isDark && <BottomHeritageWaves />}
       </View>
     </View>
   );
@@ -220,6 +236,7 @@ const styles = StyleSheet.create({
     backgroundColor: Platform.OS === 'web' ? '#EDE6D3' : colors.surface.cream,
     alignItems: 'center',
     paddingVertical: Platform.OS === 'web' ? 10 : 0,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
   },
   phoneCanvas: {
     flex: 1,
@@ -230,6 +247,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     ...(Platform.OS === 'web'
       ? {
+          minHeight: 0,
           borderRadius: 32,
           boxShadow: '0 18px 50px rgba(24, 63, 50, 0.14)',
         }

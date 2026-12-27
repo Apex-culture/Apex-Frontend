@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,9 +8,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { BRAND_INFO, colors, radii, type UserRole } from '@apex/shared';
+import { BRAND_INFO, colors, radii } from '@apex/shared';
 import {
   ApexHeader,
   ApexLotusMark,
@@ -21,21 +21,11 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { useLoginMutation } from '@/hooks/queries';
-import { useMobileStore } from '@/services/MobileStoreContext';
+import { mapApiRoleToUserRole, useMobileStore } from '@/services/MobileStoreContext';
 import { isAppApiError } from '@/services/http/apiError';
 import { safeBack } from '@/utils/navigation';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function mapApiRoleToUserRole(role?: string): UserRole {
-  const normalized = role?.trim().toLowerCase();
-  if (normalized === 'artisan' || normalized === 'contributor') {
-    return 'contributor';
-  }
-  if (normalized === 'teacher') return 'teacher';
-  if (normalized === 'admin') return 'admin';
-  return 'explorer';
-}
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -43,6 +33,7 @@ export default function LoginScreen() {
     registered?: string;
     email?: string;
     accountType?: string;
+    returnUrl?: string;
   }>();
   const { completeAuthSession } = useMobileStore();
   const loginMutation = useLoginMutation();
@@ -67,8 +58,8 @@ export default function LoginScreen() {
       setError('Vui lòng nhập địa chỉ email hợp lệ.');
       return;
     }
-    if (password.length < 6) {
-      setError('Mật khẩu cần tối thiểu 6 ký tự.');
+    if (password.length < 8) {
+      setError('Mật khẩu cần tối thiểu 8 ký tự.');
       return;
     }
 
@@ -78,29 +69,37 @@ export default function LoginScreen() {
         email: trimmedEmail,
         password,
       });
+      const mappedRole = mapApiRoleToUserRole(response.user.role);
       completeAuthSession({
+        id: response.user.id,
         name: response.user.fullName ?? response.user.name,
         email: response.user.email,
-        role: mapApiRoleToUserRole(response.user.role),
+        phone_number: response.user.phoneNumber ?? null,
+        avatar_url: response.user.avatarUrl ?? null,
+        bio: response.user.bio ?? null,
+        role: mappedRole,
       });
-      router.replace('/(tabs)');
+      const returnUrl = params.returnUrl;
+      const safeReturnUrl =
+        typeof returnUrl === 'string' &&
+        returnUrl.startsWith('/') &&
+        !returnUrl.startsWith('//') &&
+        !returnUrl.startsWith('/\\')
+          ? (returnUrl as Href)
+          : '/(tabs)';
+      router.replace(mappedRole === 'admin' ? '/admin' : safeReturnUrl);
     } catch (err) {
-      if (
-        isAppApiError(err) &&
-        (err.code === 'NETWORK_ERROR' || err.code === 'TIMEOUT')
-      ) {
-        // Offline / local preview fallback when backend server is not running
-        completeAuthSession({
-          email: trimmedEmail,
-          role: 'explorer',
-        });
-        router.replace('/(tabs)');
-        return;
+      let message = 'Đăng nhập không thành công. Vui lòng thử lại.';
+      if (isAppApiError(err)) {
+        if (
+          err.statusCode === 401 ||
+          err.category === 'AUTHENTICATION_ERROR'
+        ) {
+          message = 'Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.';
+        } else {
+          message = err.message;
+        }
       }
-
-      const message = isAppApiError(err)
-        ? err.message
-        : 'Đăng nhập không thành công. Vui lòng thử lại.';
       setError(message);
     }
   };
@@ -181,7 +180,8 @@ export default function LoginScreen() {
               />
               <Pressable
                 onPress={() => setShowPassword((prev) => !prev)}
-                hitSlop={8}
+                hitSlop={10}
+                style={styles.eyeBtn}
                 accessibilityRole="button"
                 accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
@@ -307,9 +307,18 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14.5,
     color: colors.text.primary,
     paddingVertical: 0,
+  },
+  eyeBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    zIndex: 2,
   },
   forgotLink: {
     alignSelf: 'flex-end',

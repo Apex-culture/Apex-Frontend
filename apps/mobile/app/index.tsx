@@ -1,5 +1,13 @@
 import React from 'react';
-import { Image, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { BRAND_INFO, colors, radii } from '@apex/shared';
 import {
@@ -22,8 +30,9 @@ export default function OnboardingScreen() {
   return (
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
-        <View
-          style={[
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={[
             styles.container,
             {
               maxWidth: maxContentWidth,
@@ -32,6 +41,7 @@ export default function OnboardingScreen() {
               paddingBottom: isSmallPhone ? 28 : 44,
             },
           ]}
+          showsVerticalScrollIndicator={false}
         >
           {/* Top Brand Wordmark & Heritage Tag */}
           <View style={styles.brandBlock}>
@@ -84,11 +94,8 @@ export default function OnboardingScreen() {
               onPress={() => router.push('/(auth)/login')}
               style={styles.secondaryBtn}
             />
-            <Text style={styles.footerNote}>
-              Xem tự do không cần đăng nhập • Phi thương mại
-            </Text>
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </HeritageMobileCanvas>
   );
@@ -98,13 +105,19 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scrollView: {
+    flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
   },
   container: {
-    flex: 1,
+    flexGrow: 1,
     width: '100%',
     alignSelf: 'center',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 16,
   },
   brandBlock: {
     alignItems: 'center',
@@ -168,11 +181,5 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 48,
     borderColor: colors.brand.gold,
-  },
-  footerNote: {
-    fontSize: 12.5,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    marginTop: 2,
   },
 });

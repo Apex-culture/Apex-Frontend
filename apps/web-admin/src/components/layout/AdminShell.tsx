@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   ShieldCheck,
+  UserCircle2,
   Users,
 } from 'lucide-react';
 import { BRAND_INFO, type UiDemoState } from '@apex/shared';
@@ -33,12 +34,31 @@ const UI_STATES: Array<{ value: UiDemoState; label: string }> = [
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session, logoutAdmin, uiState, setUiState, contributions } =
+  const { session, isHydrating, logoutAdmin, uiState, setUiState, contributions } =
     useAdminStore();
+
+  useEffect(() => {
+    if (pathname !== '/login' && !isHydrating && !session) {
+      router.replace('/login');
+    }
+  }, [isHydrating, pathname, router, session]);
 
   if (pathname === '/login') {
     return <>{children}</>;
   }
+
+  if (isHydrating || !session) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF6E9] text-sm font-medium text-[#183F32]">
+        Đang xác thực phiên Quản trị viên...
+      </div>
+    );
+  }
+
+  const handleLogout = async () => {
+    await logoutAdmin();
+    router.replace('/login');
+  };
 
   const pendingCount = contributions.filter(
     (c) => c.status === 'PENDING' || c.status === 'REVISION_REQUESTED'
@@ -108,10 +128,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <button
             type="button"
-            onClick={() => {
-              logoutAdmin();
-              router.push('/login');
-            }}
+            onClick={() => void handleLogout()}
             className="flex w-full items-center justify-center gap-2 rounded-full border border-[#D6B85A]/40 px-3 py-2 text-xs font-medium text-[#FAF6E9] transition hover:bg-[#17634B]"
           >
             <LogOut className="h-3.5 w-3.5" />
@@ -132,25 +149,43 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </h1>
           </div>
 
-          {/* 4-State UI Demo Switcher */}
-          <div className="flex items-center gap-2 rounded-full border border-[#E6DEC5] bg-[#FAF6E9] p-1">
-            <span className="pl-2.5 text-xs font-medium text-[#5C6660]">
-              Test 4 trạng thái UI:
-            </span>
-            {UI_STATES.map((st) => (
+          <div className="flex flex-wrap items-center gap-3">
+            {/* 4-State UI Demo Switcher */}
+            <div className="flex items-center gap-2 rounded-full border border-[#E6DEC5] bg-[#FAF6E9] p-1">
+              <span className="pl-2.5 text-xs font-medium text-[#5C6660]">
+                Test 4 trạng thái UI:
+              </span>
+              {UI_STATES.map((st) => (
+                <button
+                  key={st.value}
+                  type="button"
+                  onClick={() => setUiState(st.value)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    uiState === st.value
+                      ? 'bg-[#17634B] text-[#FFFDF5]'
+                      : 'text-[#183F32] hover:bg-[#F3EBD3]'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Top-Right Username & Log Out */}
+            <div className="flex items-center gap-2 rounded-full border border-[#E6DEC5] bg-[#FAF6E9] py-1 pl-3 pr-1.5">
+              <UserCircle2 className="h-4 w-4 text-[#17634B]" />
+              <span className="max-w-[160px] truncate text-xs font-semibold text-[#183F32]">
+                {session.name}
+              </span>
               <button
-                key={st.value}
                 type="button"
-                onClick={() => setUiState(st.value)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                  uiState === st.value
-                    ? 'bg-[#17634B] text-[#FFFDF5]'
-                    : 'text-[#183F32] hover:bg-[#F3EBD3]'
-                }`}
+                onClick={() => void handleLogout()}
+                className="flex items-center gap-1.5 rounded-full border border-[#C0392B]/40 bg-[#C0392B]/10 px-3 py-1 text-xs font-semibold text-[#C0392B] transition hover:bg-[#C0392B] hover:text-[#FFFDF5]"
               >
-                {st.label}
+                <LogOut className="h-3.5 w-3.5" />
+                Đăng xuất
               </button>
-            ))}
+            </div>
           </div>
         </header>
 
