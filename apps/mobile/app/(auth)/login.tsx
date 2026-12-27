@@ -73,8 +73,12 @@ export default function LoginScreen() {
       });
       const mappedRole = mapApiRoleToUserRole(response.user.role);
       completeAuthSession({
+        id: response.user.id,
         name: response.user.fullName ?? response.user.name,
         email: response.user.email,
+        phone_number: response.user.phoneNumber ?? null,
+        avatar_url: response.user.avatarUrl ?? null,
+        bio: response.user.bio ?? null,
         role: mappedRole,
       });
       if (mappedRole === 'admin') {

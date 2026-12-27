@@ -25,6 +25,7 @@ import {
 } from './HeritageDecorations';
 import { TactilePressable } from './TactilePressable';
 import { useResponsive } from './useResponsive';
+import { useAppTheme } from '@/theme/useAppTheme';
 
 export function HeritageTimeline({
   milestones,
@@ -162,6 +163,7 @@ export function HeritageScreen({
   contentStyle?: ViewStyle;
 }) {
   const { screenPadding, maxContentWidth } = useResponsive();
+  const theme = useAppTheme();
 
   const inner = (
     <StateContainer
@@ -175,8 +177,8 @@ export function HeritageScreen({
   );
 
   return (
-    <View style={styles.screenCanvas}>
-      {showTopClouds && <TopCloudsOverlay />}
+    <View style={[styles.screenCanvas, { backgroundColor: theme.surface }]}>
+      {showTopClouds && !theme.isDark && <TopCloudsOverlay />}
       {scrollable ? (
         <ScrollView
           style={{ zIndex: layout.zIndex.content }}
