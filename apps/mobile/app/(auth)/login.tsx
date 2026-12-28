@@ -45,6 +45,9 @@ export default function LoginScreen() {
   );
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
 
   const registeredNotice =
@@ -128,14 +131,29 @@ export default function LoginScreen() {
 
           <View style={styles.field}>
             <Text style={styles.label}>Email</Text>
-            <View style={styles.inputRow}>
-              <Ionicons name="mail-outline" size={18} color={colors.text.secondary} />
+            <View
+              style={[
+                styles.inputRow,
+                focusedField === 'email' && styles.inputRowFocused,
+              ]}
+            >
+              <Ionicons
+                name="mail-outline"
+                size={19}
+                color={
+                  focusedField === 'email'
+                    ? colors.brand.jadeGreen
+                    : colors.text.secondary
+                }
+              />
               <TextInput
                 value={email}
                 onChangeText={(value) => {
                   setEmail(value);
                   if (error) setError(null);
                 }}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => setFocusedField(null)}
                 placeholder="minh.anh@apex-culture.vn"
                 placeholderTextColor={colors.text.secondary}
                 keyboardType="email-address"
@@ -149,11 +167,20 @@ export default function LoginScreen() {
 
           <View style={styles.field}>
             <Text style={styles.label}>Mật khẩu</Text>
-            <View style={styles.inputRow}>
+            <View
+              style={[
+                styles.inputRow,
+                focusedField === 'password' && styles.inputRowFocused,
+              ]}
+            >
               <Ionicons
                 name="lock-closed-outline"
-                size={18}
-                color={colors.text.secondary}
+                size={19}
+                color={
+                  focusedField === 'password'
+                    ? colors.brand.jadeGreen
+                    : colors.text.secondary
+                }
               />
               <TextInput
                 value={password}
@@ -161,6 +188,8 @@ export default function LoginScreen() {
                   setPassword(value);
                   if (error) setError(null);
                 }}
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField(null)}
                 placeholder="••••••••••"
                 placeholderTextColor={colors.text.secondary}
                 secureTextEntry={!showPassword}
@@ -279,7 +308,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     fontWeight: '600',
     color: colors.brand.deepGreen,
   },
@@ -287,16 +316,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 48,
-    backgroundColor: colors.surface.cream,
-    borderWidth: 1,
+    height: 50,
+    backgroundColor: '#F8F4E8',
+    borderWidth: 1.5,
     borderColor: colors.border.subtle,
-    borderRadius: radii.md,
+    borderRadius: 16,
     paddingHorizontal: 14,
+  },
+  inputRowFocused: {
+    backgroundColor: '#FFFFFF',
+    borderColor: colors.brand.jadeGreen,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 0 0 3.5px rgba(23, 99, 75, 0.13)',
+      },
+      default: {
+        shadowColor: colors.brand.jadeGreen,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.14,
+        shadowRadius: 8,
+        elevation: 2,
+      },
+    }),
   },
   input: {
     flex: 1,
-    fontSize: 14.5,
+    fontSize: 15.5,
     color: colors.text.primary,
     paddingVertical: 0,
   },
