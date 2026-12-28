@@ -52,9 +52,9 @@ export async function loginAdminApi(
     body: JSON.stringify({ email, password }),
   });
 
-  const payload = (await response.json().catch(() => null)) as
-    | ApiEnvelope<WebAuthTokensResponse>
-    | null;
+  const payload = (await response
+    .json()
+    .catch(() => null)) as ApiEnvelope<WebAuthTokensResponse> | null;
 
   if (!response.ok || !payload?.data) {
     throw new Error(
@@ -79,14 +79,12 @@ export async function getMeApi(accessToken: string): Promise<WebAuthUser> {
     },
   });
 
-  const payload = (await response.json().catch(() => null)) as
-    | ApiEnvelope<WebAuthUser>
-    | null;
+  const payload = (await response
+    .json()
+    .catch(() => null)) as ApiEnvelope<WebAuthUser> | null;
 
   if (!response.ok || !payload?.data) {
-    throw new Error(
-      extractErrorMessage(payload, 'Phiên đăng nhập đã hết hạn.')
-    );
+    throw new Error(extractErrorMessage(payload, 'Phiên đăng nhập đã hết hạn.'));
   }
 
   return payload.data;

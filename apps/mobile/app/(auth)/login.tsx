@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii } from '@apex/shared';
 import {
@@ -21,10 +21,7 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { useLoginMutation } from '@/hooks/queries';
-import {
-  mapApiRoleToUserRole,
-  useMobileStore,
-} from '@/services/MobileStoreContext';
+import { mapApiRoleToUserRole, useMobileStore } from '@/services/MobileStoreContext';
 import { isAppApiError } from '@/services/http/apiError';
 import { safeBack } from '@/utils/navigation';
 
@@ -36,6 +33,7 @@ export default function LoginScreen() {
     registered?: string;
     email?: string;
     accountType?: string;
+    returnUrl?: string;
   }>();
   const { completeAuthSession } = useMobileStore();
   const loginMutation = useLoginMutation();
@@ -81,11 +79,15 @@ export default function LoginScreen() {
         bio: response.user.bio ?? null,
         role: mappedRole,
       });
-      if (mappedRole === 'admin') {
-        router.replace('/admin');
-      } else {
-        router.replace('/(tabs)');
-      }
+      const returnUrl = params.returnUrl;
+      const safeReturnUrl =
+        typeof returnUrl === 'string' &&
+        returnUrl.startsWith('/') &&
+        !returnUrl.startsWith('//') &&
+        !returnUrl.startsWith('/\\')
+          ? (returnUrl as Href)
+          : '/(tabs)';
+      router.replace(mappedRole === 'admin' ? '/admin' : safeReturnUrl);
     } catch (err) {
       const message = isAppApiError(err)
         ? err.message

@@ -1029,8 +1029,15 @@ export default function ProfileScreen() {
                           );
                         })}
                         {apiSaved.posts.map((post) => (
-                          <View
+                          <Pressable
                             key={post.bookmarkId}
+                            accessibilityRole="button"
+                            onPress={() =>
+                              router.push({
+                                pathname: '/posts/[postId]',
+                                params: { postId: post.id },
+                              })
+                            }
                             style={[
                               styles.myPostCard,
                               SOFT_SHADOW,
@@ -1059,7 +1066,7 @@ export default function ProfileScreen() {
                               {post.likesCount} lượt thích ·{' '}
                               {post.commentsCount} bình luận
                             </Text>
-                          </View>
+                          </Pressable>
                         ))}
                       </View>
                     )
