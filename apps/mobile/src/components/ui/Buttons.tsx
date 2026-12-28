@@ -125,15 +125,15 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     color: colors.text.onPrimary,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '600',
     letterSpacing: 0.15,
   },
   goldBtn: {
     backgroundColor: colors.brand.gold,
     borderRadius: radii.pill,
-    paddingVertical: 8,
-    paddingHorizontal: 15,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   },
   goldBtnText: {
     color: colors.text.onGold,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
   secondaryBtn: {
@@ -149,14 +149,14 @@ const styles = StyleSheet.create({
     borderWidth: 1.25,
     borderColor: 'rgba(214, 184, 90, 0.55)',
     borderRadius: radii.pill,
-    paddingVertical: 11,
+    paddingVertical: 12,
     paddingHorizontal: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryBtnText: {
     color: colors.brand.deepGreen,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
   },
 });

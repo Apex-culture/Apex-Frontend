@@ -17,7 +17,9 @@ export const SERIF_FONT = Platform.select({
 });
 
 export const SANS_FONT = Platform.select({
-  web: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
+  web: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  ios: 'System',
+  android: 'Roboto',
   default: undefined,
 });
 

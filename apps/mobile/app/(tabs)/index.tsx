@@ -636,9 +636,9 @@ const styles = StyleSheet.create({
     lineHeight: 35,
   },
   heroSubtitle: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     color: 'rgba(255, 255, 255, 0.94)',
-    lineHeight: 19,
+    lineHeight: 20,
     marginTop: 6,
   },
   heroCtaBtn: {
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   heroCtaText: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -692,12 +692,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.jadeGreen,
   },
   sectionTitle: {
-    fontSize: 19.5,
+    fontSize: 21,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  seeAll: { fontSize: 13.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  seeAll: { fontSize: 14.5, fontWeight: '600', color: colors.brand.jadeGreen },
   catScrollRow: {
     gap: 12,
     paddingVertical: 4,
@@ -728,7 +728,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   catLabel: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -757,18 +757,18 @@ const styles = StyleSheet.create({
   },
   packThumb: { width: 64, height: 64, borderRadius: radii.md },
   packTag: {
-    fontSize: 10,
+    fontSize: 11.5,
     fontWeight: '700',
     color: colors.brand.brown,
   },
   packTitle: {
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
   packAction: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
     color: colors.brand.jadeGreen,
   },
@@ -778,7 +778,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.white,
     alignItems: 'center',
   },
-  emptyInlineText: { fontSize: 13, color: colors.text.secondary },
+  emptyInlineText: { fontSize: 14.5, color: colors.text.secondary },
   contributeCard: {
     height: 92,
     borderRadius: 22,
@@ -797,12 +797,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   contribTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  contribSub: { fontSize: 12, color: colors.text.secondary, marginTop: 2 },
+  contribSub: { fontSize: 13.5, color: colors.text.secondary, marginTop: 2 },
   contribIconCircle: {
     width: 38,
     height: 38,
