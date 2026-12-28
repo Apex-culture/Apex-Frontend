@@ -1,4 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
 import {
   ARTISANS_MOCK,
   CONTRIBUTIONS_MOCK,
@@ -74,6 +80,7 @@ interface MobileStoreValue {
   dismissAuthPrompt: () => void;
   requireAuth: (reason: string, onAuthed: () => void, title?: string) => void;
   signInDemo: (name?: string, email?: string, role?: UserRole) => void;
+  signInWithAccount: (name: string, email: string) => void;
   completeAuthSession: (payload: AuthSessionUserInput) => void;
   logoutSession: () => Promise<void>;
   signOutDemo: () => void;
@@ -114,8 +121,10 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
 
   const publicArtisans = ARTISANS_MOCK.filter(isPubliclyVisibleArtisan);
 
-  const dismissAuthPrompt = () =>
-    setAuthPrompt({ visible: false, title: undefined, reason: '' });
+  const dismissAuthPrompt = useCallback(
+    () => setAuthPrompt({ visible: false, title: undefined, reason: '' }),
+    []
+  );
 
   const requireAuth = (reason: string, onAuthed: () => void, title?: string) => {
     if (!isAuthenticated) {
@@ -141,46 +150,49 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     return (value.trim().slice(0, 2) || 'AP').toUpperCase();
   };
 
-  const completeAuthSession = useCallback((payload: AuthSessionUserInput) => {
-    const nextName = payload.name?.trim();
-    const nextEmail = payload.email?.trim();
+  const completeAuthSession = useCallback(
+    (payload: AuthSessionUserInput) => {
+      const nextName = payload.name?.trim();
+      const nextEmail = payload.email?.trim();
 
-    setIsAuthenticated(true);
-    setContributions([]);
-    setUser((prev) => {
-      const nextRole =
-        payload.role ?? (prev.role === 'guest' ? 'explorer' : prev.role);
-      setActiveRole(nextRole);
-      const resolvedName =
-        nextName ||
-        (nextEmail ? nextEmail.split('@')[0] : '') ||
-        prev.name;
-      return {
-        ...prev,
-        id: payload.id || prev.id,
-        name: resolvedName,
-        email: nextEmail || prev.email,
-        phone_number:
-          payload.phone_number !== undefined
-            ? payload.phone_number
-            : prev.phone_number,
-        avatar_url:
-          payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
-        cover_url:
-          payload.cover_url !== undefined ? payload.cover_url : prev.cover_url,
-        bio: payload.bio !== undefined ? payload.bio : prev.bio,
-        role: nextRole,
-        avatar_initials: computeInitials(resolvedName),
-        points: 0,
-        completed_lessons: [],
-        unlocked_badges: [],
-        saved_village_ids: [],
-        saved_media_ids: [],
-        visited_village_ids: [],
-      };
-    });
-    dismissAuthPrompt();
-  }, []);
+      setIsAuthenticated(true);
+      setContributions([]);
+      setUser((prev) => {
+        const nextRole =
+          payload.role ?? (prev.role === 'guest' ? 'explorer' : prev.role);
+        setActiveRole(nextRole);
+        const resolvedName =
+          nextName ||
+          (nextEmail ? nextEmail.split('@')[0] : '') ||
+          prev.name;
+        return {
+          ...prev,
+          id: payload.id || prev.id,
+          name: resolvedName,
+          email: nextEmail || prev.email,
+          phone_number:
+            payload.phone_number !== undefined
+              ? payload.phone_number
+              : prev.phone_number,
+          avatar_url:
+            payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+          cover_url:
+            payload.cover_url !== undefined ? payload.cover_url : prev.cover_url,
+          bio: payload.bio !== undefined ? payload.bio : prev.bio,
+          role: nextRole,
+          avatar_initials: computeInitials(resolvedName),
+          points: 0,
+          completed_lessons: [],
+          unlocked_badges: [],
+          saved_village_ids: [],
+          saved_media_ids: [],
+          visited_village_ids: [],
+        };
+      });
+      dismissAuthPrompt();
+    },
+    [dismissAuthPrompt]
+  );
 
   useEffect(() => {
     let active = true;
@@ -213,11 +225,16 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     completeAuthSession({ name, email, role });
   };
 
+  const signInWithAccount = (name: string, email: string) => {
+    completeAuthSession({ name, email });
+  };
+
   const logoutSession = useCallback(async () => {
+    let logoutError: unknown;
     try {
       await AuthService.logout();
-    } catch {
-      // Tokens are always cleared in AuthService.logout()'s finally block
+    } catch (error) {
+      logoutError = error;
     } finally {
       setIsAuthenticated(false);
       setActiveRole('explorer');
@@ -225,11 +242,9 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       setContributions(CONTRIBUTIONS_MOCK);
       dismissAuthPrompt();
     }
-  }, []);
-
-  const signOutDemo = () => {
-    void logoutSession();
-  };
+    if (logoutError) throw logoutError;
+  }, [dismissAuthPrompt]);
+  const signOutDemo = () => void logoutSession();
 
   const updateProfile: MobileStoreValue['updateProfile'] = (payload) => {
     const trimmedName = payload.name.trim();
@@ -346,6 +361,7 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         dismissAuthPrompt,
         requireAuth,
         signInDemo,
+        signInWithAccount,
         completeAuthSession,
         logoutSession,
         signOutDemo,
