@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -66,11 +66,17 @@ function toCommunityPost(post: PostFeedItemDto): CommunityPost {
 }
 
 export default function CommunityPostDetailScreen() {
-  const { postId } = useLocalSearchParams<{ postId: string }>();
+  const { postId, focus } = useLocalSearchParams<{
+    postId: string;
+    focus?: string;
+  }>();
   const router = useRouter();
   const theme = useAppTheme();
   const { screenPadding, maxContentWidth, isSmallPhone, isTablet } =
     useResponsive();
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrolledToCommentsRef = useRef(false);
+  const [commentsOffsetY, setCommentsOffsetY] = useState<number | null>(null);
 
   const fallbackPost = FALLBACK_FEED_POSTS.find((item) => item.id === postId);
   const postQuery = usePostQuery(postId, !fallbackPost);
@@ -80,6 +86,30 @@ export default function CommunityPostDetailScreen() {
     ? REGION_LABELS[fallbackPost.village.region]
     : undefined;
   const imageHeight = isTablet ? 320 : isSmallPhone ? 190 : 225;
+  const shouldFocusComments = focus === 'comments';
+
+  useEffect(() => {
+    scrolledToCommentsRef.current = false;
+  }, [postId, focus]);
+
+  useEffect(() => {
+    if (
+      !shouldFocusComments ||
+      !post ||
+      commentsOffsetY === null ||
+      scrolledToCommentsRef.current
+    ) {
+      return;
+    }
+    scrolledToCommentsRef.current = true;
+    const timer = setTimeout(() => {
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(0, commentsOffsetY - 12),
+        animated: true,
+      });
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [shouldFocusComments, post, commentsOffsetY]);
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.surface }]}>
@@ -130,6 +160,7 @@ export default function CommunityPostDetailScreen() {
           </View>
         ) : (
           <ScrollView
+            ref={scrollViewRef}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[
@@ -278,18 +309,25 @@ export default function CommunityPostDetailScreen() {
 
               <PostActionBar
                 postId={post.id}
-                likesCount={post.likes_count}
-                isLiked={post.is_liked}
-                isBookmarked={post.is_bookmarked}
+                likesCount={post.likes_count ?? 0}
+                isLiked={Boolean(post.is_liked)}
+                isBookmarked={Boolean(post.is_bookmarked)}
               />
             </View>
 
-            <PostCommentsSection
-              key={post.id}
-              postId={post.id}
-              initialCount={post.comments_count}
-              disabled={Boolean(fallbackPost)}
-            />
+            <View
+              onLayout={(event) => {
+                setCommentsOffsetY(event.nativeEvent.layout.y);
+              }}
+            >
+              <PostCommentsSection
+                key={post.id}
+                postId={post.id}
+                initialCount={post.comments_count ?? 0}
+                disabled={Boolean(fallbackPost)}
+                autoFocusComposer={shouldFocusComments}
+              />
+            </View>
           </ScrollView>
         )}
       </KeyboardAvoidingView>
