@@ -40,6 +40,9 @@ interface BookmarkOverride {
   bookmarked: boolean;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function formatLikeCount(count: number) {
   if (count < 1000) return String(count);
   const formatted = (count / 1000).toFixed(count >= 100_000 ? 0 : 1);
@@ -80,6 +83,10 @@ export function PostActionBar({
 
   const performLike = async () => {
     if (busy.current) return;
+    if (!UUID_REGEX.test(postId)) {
+      setNotice('Bài viết mẫu ngoại tuyến — vui lòng tải lại bảng tin từ máy chủ.');
+      return;
+    }
     busy.current = true;
     setIsBusy(true);
     const prevOverride = likeOverride;
@@ -119,6 +126,10 @@ export function PostActionBar({
 
   const performBookmark = async () => {
     if (busy.current) return;
+    if (!UUID_REGEX.test(postId)) {
+      setNotice('Bài viết mẫu ngoại tuyến — vui lòng tải lại bảng tin từ máy chủ.');
+      return;
+    }
     busy.current = true;
     setIsBusy(true);
     const prevOverride = bookmarkOverride;
