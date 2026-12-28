@@ -1,6 +1,5 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -8,14 +7,14 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radii } from '@apex/shared';
+import { colors } from '@apex/shared';
 import {
+  BackToTopPill,
   HeritageMobileCanvas,
   SERIF_FONT,
-  SOFT_SHADOW,
-} from '@/components/ui/HeritageDecorations';
+  SocialSpeedDialFab,
+} from '@/components/ui';
 import { SocialFeedSection } from '@/components/feed/SocialFeedSection';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
@@ -23,19 +22,30 @@ export default function FeedTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { requireAuth } = useMobileStore();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [showBackTop, setShowBackTop] = useState(false);
   const fabBottom = Math.max(insets.bottom, 12) + 74;
 
   const handleCreatePost = () => {
     requireAuth(
       'Đăng nhập để chia sẻ câu chuyện, hình ảnh và kinh nghiệm tham quan làng nghề cùng cộng đồng Apex.',
-      () => router.push('/posts/create'),
+      () => router.push('/posts/create')
     );
   };
 
   return (
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.scroll}
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            const y = e.nativeEvent.contentOffset.y;
+            if (y > 220 && !showBackTop) setShowBackTop(true);
+            else if (y <= 220 && showBackTop) setShowBackTop(false);
+          }}
+        >
           <View style={styles.titleBlock}>
             <Text style={styles.pageTitle}>Bảng tin cộng đồng</Text>
             <Text style={styles.pageSub}>
@@ -46,18 +56,36 @@ export default function FeedTabScreen() {
           <SocialFeedSection />
         </ScrollView>
 
-        {/* Floating "+ Đăng bài" pill button (matching mobile-home-social-feed.png) */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Đăng bài mới"
-          onPress={handleCreatePost}
-          style={[styles.fabWrap, { bottom: fabBottom }]}
-        >
-          <View style={styles.fabPill}>
-            <Ionicons name="add" size={20} color={colors.surface.white} />
-            <Text style={styles.fabText}>Đăng bài</Text>
-          </View>
-        </Pressable>
+        <BackToTopPill
+          visible={showBackTop}
+          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+          style={{ bottom: fabBottom }}
+        />
+
+        <SocialSpeedDialFab
+          bottomOffset={fabBottom}
+          actions={[
+            {
+              key: 'create-post',
+              label: 'Đăng bài chia sẻ',
+              icon: 'create-outline',
+              highlight: true,
+              onPress: handleCreatePost,
+            },
+            {
+              key: 'open-map',
+              label: 'Bản đồ làng nghề',
+              icon: 'map-outline',
+              onPress: () => router.push('/(tabs)/map'),
+            },
+            {
+              key: 'spotlight',
+              label: 'Khám phá di sản',
+              icon: 'sparkles-outline',
+              onPress: () => router.push('/spotlight'),
+            },
+          ]}
+        />
       </SafeAreaView>
     </HeritageMobileCanvas>
   );
@@ -73,36 +101,13 @@ const styles = StyleSheet.create({
   },
   titleBlock: { gap: 3, marginBottom: 2 },
   pageTitle: {
-    fontSize: 23,
+    fontSize: 25,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
   pageSub: {
-    fontSize: 13,
-    color: colors.text.secondary,
-  },
-  fabWrap: {
-    position: 'absolute',
-    right: 16,
-    zIndex: 20,
-  },
-  fabPill: {
-    height: 48,
-    borderRadius: radii.pill,
-    backgroundColor: colors.brand.jadeGreen,
-    borderWidth: 1.5,
-    borderColor: colors.brand.gold,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 18,
-    ...SOFT_SHADOW,
-  },
-  fabText: {
     fontSize: 14,
-    fontWeight: '700',
-    color: colors.surface.white,
+    color: colors.text.secondary,
   },
 });

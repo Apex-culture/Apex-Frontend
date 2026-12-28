@@ -26,8 +26,10 @@ import {
 } from '@apex/shared';
 import {
   ApexIcon,
+  BookmarkPopButton,
   HeritageMobileCanvas,
   HybridFilterBar,
+  PulsePinRing,
   SERIF_FONT,
   SOFT_SHADOW,
   SearchBar,
@@ -792,24 +794,27 @@ export default function HeritageMapScreen() {
                         hitSlop={8}
                         style={styles.pinHit}
                       >
-                        <View
-                          style={[
-                            styles.photoPinRing,
-                            SOFT_SHADOW,
-                            active && styles.photoPinRingActive,
-                          ]}
-                        >
-                          <Image
-                            source={{ uri: v.hero_image }}
-                            style={styles.photoPinImg}
-                          />
-                          {(villageSocialStats[v.slug]?.count ?? 0) > 0 && (
-                            <View style={styles.photoPinCountBadge}>
-                              <Text style={styles.photoPinCountText}>
-                                {villageSocialStats[v.slug].count}
-                              </Text>
-                            </View>
-                          )}
+                        <View style={styles.photoPinAnchor}>
+                          {active && <PulsePinRing size={48} />}
+                          <View
+                            style={[
+                              styles.photoPinRing,
+                              SOFT_SHADOW,
+                              active && styles.photoPinRingActive,
+                            ]}
+                          >
+                            <Image
+                              source={{ uri: v.hero_image }}
+                              style={styles.photoPinImg}
+                            />
+                            {(villageSocialStats[v.slug]?.count ?? 0) > 0 && (
+                              <View style={styles.photoPinCountBadge}>
+                                <Text style={styles.photoPinCountText}>
+                                  {villageSocialStats[v.slug].count}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
                         </View>
                         <View
                           style={[
@@ -1062,28 +1067,11 @@ export default function HeritageMapScreen() {
                     { borderTopColor: theme.border },
                   ]}
                 >
-                  <TactilePressable
+                  <BookmarkPopButton
+                    saved={isSaved}
                     onPress={() => toggleSaveVillage(selectedVillage.id)}
-                    scaleTo={0.9}
-                    accessibilityLabel={
-                      isSaved ? 'Bỏ lưu làng nghề' : 'Lưu làng nghề'
-                    }
-                    style={[
-                      styles.iconActionBtn,
-                      {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255,255,255,0.08)'
-                          : colors.surface.parchment,
-                      },
-                    ]}
-                  >
-                    <ApexIcon
-                      name="heart"
-                      size={18}
-                      variant={isSaved ? 'filled' : 'outline'}
-                      color={isSaved ? colors.semantic.error : theme.accent}
-                    />
-                  </TactilePressable>
+                    size={40}
+                  />
 
                   <TactilePressable
                     onPress={() => router.push('/(tabs)/feed')}
@@ -1305,6 +1293,12 @@ const styles = StyleSheet.create({
   },
   pinHit: {
     alignItems: 'center',
+  },
+  photoPinAnchor: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   photoPinRing: {
     width: 44,

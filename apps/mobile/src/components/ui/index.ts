@@ -1,3 +1,4 @@
+export * from './ApexAnimations';
 export * from './ApexIcon';
 export * from './ApexLogo';
 export * from './AuthRequiredModal';

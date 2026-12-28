@@ -116,7 +116,9 @@ const styles = StyleSheet.create({
   primaryBtn: {
     backgroundColor: colors.brand.jadeGreen,
     borderRadius: radii.pill,
-    paddingVertical: 14,
+    borderBottomWidth: 4,
+    borderBottomColor: '#0D3D2E',
+    paddingVertical: 13,
     paddingHorizontal: 24,
     flexDirection: 'row',
     alignItems: 'center',
@@ -132,6 +134,8 @@ const styles = StyleSheet.create({
   goldBtn: {
     backgroundColor: colors.brand.gold,
     borderRadius: radii.pill,
+    borderBottomWidth: 3,
+    borderBottomColor: '#9E8231',
     paddingVertical: 9,
     paddingHorizontal: 16,
     flexDirection: 'row',
