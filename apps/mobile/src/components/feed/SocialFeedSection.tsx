@@ -11,7 +11,13 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
-import { SERIF_FONT, SOFT_SHADOW } from '@/components/ui';
+import {
+  AnimatedLikePill,
+  HeritageShimmerBlock,
+  HeritageToastBanner,
+  SERIF_FONT,
+  SOFT_SHADOW,
+} from '@/components/ui';
 import {
   FALLBACK_FEED_POSTS,
   PostService,
@@ -62,6 +68,11 @@ export function SocialFeedSection() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [shareToast, setShareToast] = useState<string | null>(null);
+  const [likedPostIds, setLikedPostIds] = useState<Record<string, boolean>>({});
+
+  const togglePostLike = (postId: string) => {
+    setLikedPostIds((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  };
 
   const fetchFeed = useCallback(
     async (targetSort: PostFeedSort, targetPage: number, append: boolean) => {
@@ -236,22 +247,13 @@ export function SocialFeedSection() {
         </View>
       </View>
 
-      {shareToast && (
-        <View style={styles.toastBanner}>
-          <Ionicons
-            name="checkmark-circle"
-            size={15}
-            color={colors.brand.gold}
-          />
-          <Text style={styles.toastBannerText}>{shareToast}</Text>
-        </View>
-      )}
+      <HeritageToastBanner message={shareToast} visible={Boolean(shareToast)} />
 
       {status === 'loading' && (
         <View style={styles.skeletonCard}>
-          <View style={styles.skeletonLineShort} />
-          <View style={styles.skeletonLineFull} />
-          <View style={styles.skeletonImage} />
+          <HeritageShimmerBlock width="45%" height={13} />
+          <HeritageShimmerBlock width="90%" height={16} />
+          <HeritageShimmerBlock width="100%" height={150} borderRadius={14} />
         </View>
       )}
 
@@ -386,14 +388,14 @@ export function SocialFeedSection() {
                 {/* Action / Engagement Footer */}
                 <View style={styles.footerRow}>
                   <View style={styles.footerLeft}>
-                    <View style={styles.statItem}>
-                      <Ionicons
-                        name="heart"
-                        size={15}
-                        color={colors.semantic.error}
-                      />
-                      <Text style={styles.statText}>{post.likesCount ?? 0}</Text>
-                    </View>
+                    <AnimatedLikePill
+                      liked={Boolean(likedPostIds[post.id])}
+                      count={
+                        (post.likesCount ?? 0) +
+                        (likedPostIds[post.id] ? 1 : 0)
+                      }
+                      onPress={() => togglePostLike(post.id)}
+                    />
 
                     <Pressable
                       onPress={(e) => {
@@ -404,7 +406,7 @@ export function SocialFeedSection() {
                     >
                       <Ionicons
                         name="share-social-outline"
-                        size={15}
+                        size={16}
                         color={colors.text.secondary}
                       />
                       <Text style={styles.statText}>Chia sẻ</Text>
