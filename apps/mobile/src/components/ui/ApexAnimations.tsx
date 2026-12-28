@@ -38,12 +38,14 @@ export function AnimatedLikePill({
   count,
   onPress,
   label = 'Thích',
+  showLabel = false,
   style,
 }: {
   liked: boolean;
   count: number;
   onPress: () => void;
   label?: string;
+  showLabel?: boolean;
   style?: ViewStyle;
 }) {
   const heartScale = useRef(new Animated.Value(1)).current;
@@ -58,11 +60,11 @@ export function AnimatedLikePill({
     }).start();
 
     if (liked) {
-      heartScale.setValue(0.65);
+      heartScale.setValue(0.6);
       Animated.spring(heartScale, {
         toValue: 1,
         friction: 4,
-        tension: 140,
+        tension: 150,
         useNativeDriver: true,
       }).start();
     }
@@ -73,28 +75,29 @@ export function AnimatedLikePill({
 
   const translateBase = slideAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, -34],
+    outputRange: [0, -24],
   });
   const translateActive = slideAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [34, 0],
+    outputRange: [24, 0],
   });
 
   return (
     <Pressable
       onPress={onPress}
+      hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${count}`}
-      style={[styles.likePill, SOFT_SHADOW, style]}
+      style={[styles.likePill, style]}
     >
-      <View style={styles.likePillLeft}>
-        <Animated.View style={{ transform: [{ scale: heartScale }] }}>
-          <Ionicons
-            name={liked ? 'heart' : 'heart-outline'}
-            size={18}
-            color={liked ? colors.semantic.error : colors.text.secondary}
-          />
-        </Animated.View>
+      <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+        <Ionicons
+          name={liked ? 'heart' : 'heart-outline'}
+          size={19}
+          color={liked ? colors.semantic.error : colors.text.secondary}
+        />
+      </Animated.View>
+      {showLabel && (
         <Text
           style={[
             styles.likePillText,
@@ -103,13 +106,8 @@ export function AnimatedLikePill({
         >
           {label}
         </Text>
-      </View>
-      <View
-        style={[
-          styles.likeCountSlot,
-          liked && { backgroundColor: colors.semantic.errorBg },
-        ]}
-      >
+      )}
+      <View style={styles.likeCountSlot}>
         <Animated.Text
           style={[
             styles.likeCountNum,
@@ -1013,22 +1011,12 @@ export function HeritageRangeSlider({
 }
 
 const styles = StyleSheet.create({
-  // 1. Sliding Like Pill
+  // 1. Sliding Like Counter (Frameless & Clean)
   likePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 38,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface.white,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    overflow: 'hidden',
-  },
-  likePillLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
+    height: 26,
   },
   likePillText: {
     fontSize: 13.5,
@@ -1036,23 +1024,22 @@ const styles = StyleSheet.create({
     color: colors.brand.deepGreen,
   },
   likeCountSlot: {
-    minWidth: 38,
-    height: '100%',
-    borderLeftWidth: 1,
-    borderLeftColor: colors.border.subtle,
-    alignItems: 'center',
+    minWidth: 28,
+    height: 22,
+    alignItems: 'flex-start',
     justifyContent: 'center',
     overflow: 'hidden',
     position: 'relative',
   },
   likeCountNum: {
     position: 'absolute',
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     color: colors.text.secondary,
   },
   likeCountNumActive: {
     color: colors.semantic.error,
+    fontWeight: '700',
   },
 
   // 2. AI Glow Button
