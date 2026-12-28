@@ -10,6 +10,8 @@ export interface CommunityPost {
   comments_count: number;
   is_liked: boolean;
   is_bookmarked: boolean;
+  isVerified?: boolean;
+  isEdited?: boolean;
   publishedAt: string | null;
   author: {
     id: string;
