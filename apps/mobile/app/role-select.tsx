@@ -17,7 +17,7 @@ import {
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 interface RoleOption {
-  id: Extract<UserRole, 'explorer' | 'teacher' | 'contributor'>;
+  id: Extract<UserRole, 'explorer' | 'contributor'>;
   title: string;
   badge: string;
   description: string;
@@ -29,33 +29,23 @@ interface RoleOption {
 const ROLE_OPTIONS: RoleOption[] = [
   {
     id: 'explorer',
-    title: 'Người trẻ & Người khám phá',
-    badge: 'Không cần đăng nhập',
+    title: 'Thành viên & Người khám phá',
+    badge: 'Khám phá tự do',
     description:
-      'Khám phá bản đồ làng nghề Việt Nam, xem quy trình thủ công, học thẻ nhanh và làm Quiz mở khóa Huy hiệu Di sản.',
-    highlights: 'Bản đồ • Thư viện • Quiz Huy hiệu',
+      'Khám phá bản đồ làng nghề Việt Nam, xem bảng tin cộng đồng, lưu địa điểm và lập lịch trình trải nghiệm với AI.',
+    highlights: 'Bản đồ • Bảng tin • AI Trip Planner',
     icon: 'mapPin',
     targetRoute: '/(tabs)',
   },
   {
-    id: 'teacher',
-    title: 'Giáo viên & Giảng viên',
-    badge: 'Giáo dục địa phương',
-    description:
-      'Truy cập bộ bài giảng 45 phút, chế độ trình chiếu chữ lớn độ tương phản cao và nguồn trích dẫn chính thức.',
-    highlights: 'Slide trình chiếu • Nguồn trích dẫn • Quiz lớp học',
-    icon: 'bookOpen',
-    targetRoute: '/teacher',
-  },
-  {
     id: 'contributor',
-    title: 'Nghệ nhân & Cộng tác viên',
-    badge: 'Ghi công & Đồng thuận',
+    title: 'Nghệ nhân & Người đóng góp',
+    badge: 'Xác thực & Minh chứng',
     description:
-      'Gửi ảnh, video quy trình, câu chuyện đời nghề và xem trước hồ sơ trước khi biên tập viên xuất bản.',
-    highlights: 'Đóng góp tư liệu • Xem trước • Cam kết phi thương mại',
+      'Chia sẻ câu chuyện làng nghề, gửi ảnh/video kèm nguồn minh chứng để Admin duyệt và gắn nhãn xác thực.',
+    highlights: 'Đăng bài chia sẻ • Minh chứng • Hồ sơ nghệ nhân',
     icon: 'camera',
-    targetRoute: '/contribute',
+    targetRoute: '/(tabs)/profile',
   },
 ];
 
@@ -63,9 +53,7 @@ export default function RoleSelectScreen() {
   const router = useRouter();
   const { activeRole, selectRole } = useMobileStore();
   const [picked, setPicked] = useState<RoleOption['id']>(
-    activeRole === 'teacher' || activeRole === 'contributor'
-      ? activeRole
-      : 'explorer'
+    activeRole === 'contributor' ? activeRole : 'explorer'
   );
 
   const selectedOption =

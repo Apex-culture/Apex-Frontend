@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import { SERIF_FONT, SOFT_SHADOW } from '@/components/ui';
@@ -169,6 +169,28 @@ export function SocialFeedSection() {
     };
   }, [sort]);
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void PostService.getFeed({
+        sort,
+        page: 1,
+        limit: Math.max(PAGE_LIMIT, page * PAGE_LIMIT),
+      })
+        .then((res) => {
+          if (!active || res.items.length === 0) return;
+          setPosts(res.items);
+          setHasMore(res.meta.hasMore);
+        })
+        .catch(() => {
+          // Keep current visible list on silent focus sync failure
+        });
+      return () => {
+        active = false;
+      };
+    }, [sort, page])
+  );
+
   const handleSortChange = (nextSort: PostFeedSort) => {
     if (nextSort === sort) return;
     setStatus('loading');
@@ -282,6 +304,7 @@ export function SocialFeedSection() {
                       </View>
                       <Text style={styles.timestamp}>
                         {formatRelativeDate(post.publishedAt)}
+                        {post.isEdited ? ' · Đã chỉnh sửa' : ''}
                       </Text>
                     </View>
                   </View>
@@ -333,9 +356,37 @@ export function SocialFeedSection() {
                 </Pressable>
                 <PostActionBar
                   postId={post.id}
-                  likesCount={post.likesCount ?? 0}
-                  isLiked={post.isLiked ?? false}
-                  isBookmarked={post.isBookmarked ?? false}
+                  likesCount={post.likesCount ?? post.likes_count ?? 0}
+                  isLiked={post.isLiked ?? post.is_liked ?? false}
+                  isBookmarked={post.isBookmarked ?? post.is_bookmarked ?? false}
+                  onLikeChanged={({ isLiked: nextLiked, likesCount: nextCount }) => {
+                    setPosts((prev) =>
+                      prev.map((item) =>
+                        item.id === post.id
+                          ? {
+                              ...item,
+                              isLiked: nextLiked,
+                              is_liked: nextLiked,
+                              likesCount: nextCount,
+                              likes_count: nextCount,
+                            }
+                          : item
+                      )
+                    );
+                  }}
+                  onBookmarkChanged={(nextBookmarked) => {
+                    setPosts((prev) =>
+                      prev.map((item) =>
+                        item.id === post.id
+                          ? {
+                              ...item,
+                              isBookmarked: nextBookmarked,
+                              is_bookmarked: nextBookmarked,
+                            }
+                          : item
+                      )
+                    );
+                  }}
                 />
                 <View style={styles.commentCount}>
                   <View style={styles.statItem}>

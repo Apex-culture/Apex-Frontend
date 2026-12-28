@@ -36,8 +36,10 @@ export function CommunityPostCard({ post }: { post: CommunityPost }) {
                 : 'Cộng đồng Apex'}
             </Text>
           </View>
-          {post.author.role === 'ARTISAN' ? (
-            <Text style={styles.roleBadge}>Nghệ nhân</Text>
+          {post.author.isVerifiedArtisan || post.author.role === 'ARTISAN' ? (
+            <Text style={styles.roleBadge}>
+              {post.author.isVerifiedArtisan ? 'Nghệ nhân xác thực' : 'Nghệ nhân'}
+            </Text>
           ) : null}
         </View>
         <Text numberOfLines={2} style={styles.title}>
