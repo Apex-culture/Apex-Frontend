@@ -45,20 +45,25 @@ All colors must be imported from `@apex/shared` (`packages/shared/src/theme/colo
 
 ---
 
-## 2. Typography & Hierarchy (Vietnamese Diacritic Safe)
+## 2. Typography & Hierarchy — Social-App Standard (Facebook / Instagram Scale)
 
-> **Critical rule for Vietnamese:** Serif font must declare `"Playfair Display", "Noto Serif", "Times New Roman", serif` — **NEVER** fall back to `Georgia`, to avoid broken Vietnamese diacritics (e.g., `"gôˊm"`).
+> **Cross-platform Social-App Font Stack:**
+> - **UI & Reading Sans-Serif (`SANS_FONT`):** `Inter` (Web) / native `System` SF Pro (iOS) / `Roboto` (Android) — crisp, familiar legibility matching Facebook & Instagram mobile apps.
+> - **Heritage Display Serif (`SERIF_FONT`):** `"Playfair Display", "Noto Serif", "Times New Roman", serif` — used selectively for Brand Wordmark, Hero titles, and Screen/Section headings. **NEVER** fall back to `Georgia`, to avoid broken Vietnamese diacritics (e.g., `"gôˊm"`).
+> - **Minimum Legibility Rule:** Readable body text must be **15–16px** (line-height `1.45×–1.5×`). Metadata, timestamps, and locations must be **>= 13px**. Reserve **12px** strictly for compact badges/pills (`micro`); avoid `< 12px` for any readable copy.
 
 | Level | Token (`typography.sizes.*`) | Font Family | Size / LineHeight | Weight | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Display** | `display` | `Playfair Display` | `28px / 36px` | `700 Bold` | Onboarding title (*"Khám phá làng nghề Việt Nam"*) |
-| **H1** | `h1` | `Playfair Display` | `24px / 32px` | `700 Bold` | Village Name, Artisan Name, *"Xin chào!"* |
-| **H2** | `h2` | `Playfair Display` | `20px / 28px` | `600 SemiBold` | Section titles (*"Danh mục nổi bật"*, *"Hành trình làng nghề"*) |
-| **H3** | `h3` | `Inter` | `17px / 24px` | `600 SemiBold` | Village card title, Quiz question, user name |
-| **Body** | `body` | `Inter` | `15px / 22px` | `400 Regular` | Village description, artisan bio, Quiz explanation |
-| **Button** | `button` | `Inter` | `15px / 20px` | `600 SemiBold` | All primary and secondary pill buttons |
-| **Label** | `label` | `Inter` | `13px / 18px` | `500 Medium` | Filter chips, title tags, process step labels |
-| **Caption** | `caption` | `Inter` | `12px / 16px` | `400 Regular` | Secondary locations, citation sources, tab bar labels |
+| **Display** | `display` | `Playfair Display` | `30px / 38px` | `700 Bold` | Onboarding display, Hero Banner headline (*"Tinh hoa nghề Việt"*) |
+| **H1** | `h1` | `Playfair Display` | `26px / 34px` | `700 Bold` | Screen titles (*"Bản đồ làng nghề"*, Village Name, Artisan Name) |
+| **H2** | `h2` | `Playfair Display` | `21px / 28px` | `700 Bold` | Section headers (*"Danh mục nổi bật"*, *"Làng nghề tiêu biểu"*) |
+| **H3** | `h3` | `Inter / System` | `17px / 23px` | `700 Bold` | Village card title, Social feed post title, author name |
+| **Body** | `body` | `Inter / System` | `16px / 24px` | `400 Regular` | Main reading body, social post content, village overview, quiz options |
+| **Body Small** | `bodySm` | `Inter / System` | `15px / 21px` | `400 Regular` | Secondary descriptions, comments, search input placeholder |
+| **Button** | `button` | `Inter / System` | `15–16px / 20px` | `600 SemiBold` | All primary (`16px`) and secondary (`15px`) pill buttons |
+| **Label** | `label` | `Inter / System` | `14px / 19px` | `600 SemiBold` | Filter chips, category labels, social action labels, location chips |
+| **Caption** | `caption` | `Inter / System` | `13px / 18px` | `500 Medium` | Locations, timestamps, post stats, citation sources |
+| **Micro** | `micro` | `Inter / System` | `12px / 16px` | `600 SemiBold` | Category badges, pin labels, notification counts only |
 
 ---
 
@@ -72,7 +77,10 @@ All assets are managed in `apps/mobile/src/constants/heritageAssets.ts`.
 | `topClouds` | `ai-top-clouds.jpg` | Onboarding, Home, Profile, Auth, Quiz, Lists | Top edge (`top: 0`), height `88–110px`, blend with `multiply` (Web) / `opacity: 0.85` (Native) |
 | `bottomWave` | `ai-bottom-wave.jpg` | Onboarding, Quiz, Artisan Detail, Auth, Support | Bottom edge (`bottom: 0`), height `88–110px`, gold clouds on left + jade mountain waves on right |
 | `onboardingPottery` | `ai-onboarding-pottery.jpg` | Onboarding (`app/index.tsx`) | Center hero image, soft rounded corners or faded edge into `#FAF6E9` |
-| `vietnamMap` | `ai-vietnam-map.jpg` | Craft Map (`app/(tabs)/map.tsx`) | Interactive map canvas with pins placed by `village.map_pos` (`x%`, `y%`) |
+| `vietnamMap` | `ai-vietnam-map.jpg` | Craft Map (`app/(tabs)/map.tsx`) | Interactive whole-Vietnam watercolor map canvas |
+| `REGION_MAP_ASSETS` | `maps/map-region-*.jpg` | Craft Map (`app/(tabs)/map.tsx`) | Regional watercolor maps (`Miền Bắc`, `Miền Trung`, `Miền Nam`) |
+| `PROVINCE_MAP_ASSETS` | `maps/map-province-*.jpg` | Craft Map (`app/(tabs)/map.tsx`) | Detailed province watercolor maps (`Hà Nội`, `Bắc Ninh`, `Đà Nẵng`, `Quảng Nam`, `Đồng Tháp`) |
+| `CATEGORY_ASSETS` | `items/item-*.jpg` | Home (`app/(tabs)/index.tsx`) | Illustrated craft category cards (`Gốm`, `Mộc`, `Dệt`, `Tranh`, `Đá`) |
 
 *(When adding new decor assets like `decor-jade-hills-gold`, `decor-ai-misty-mountains`, `decor-cloud-cluster`, or `decor-village-gate`, place them in `assets/heritage/` and register a new key in `heritageAssets.ts`.)*
 
@@ -125,8 +133,9 @@ All standard components live in `apps/mobile/src/components/ui/`:
    - Option: `#FFFDF5` background, `#E6DEC5` border, `14px` radius; when selected, turns `#17634B` with `#FFFDF5` text and white check icon on the right.
    - Progress Bar: `#FFFDF5` pill container with thin border, `#17634B` fill bar, bold `#17634B` `%` or `Câu X/Y` label.
 10. **Notification Bell Button (`NotificationBellButton`):** `42px` round `#FFFDF5` button with soft shadow, `#183F32` `bell` icon, `#C0392B` unread dot badge at top-right.
-11. **Bottom Tab Bar:** 4 tabs (`Trang chủ`, `Bản đồ`, `Khám phá`, `Cá nhân`), `#FFFDF5` background, `#E6DEC5` top border, `#17634B` active, `#5C6660` inactive.
-12. **4 Required UI States (`StateContainer`):** Every screen must support `Loaded`, `Loading` (`#F3EBD3` skeleton), `Empty` (friendly icon + message + back/clear filter CTA), and `Error` (clear message + *"Thử lại"* button).
+11. **Bottom Tab Bar:** 5 floating capsule tabs (`Trang chủ`, `Bản đồ`, `Bảng tin`, `Khám phá`, `Cá nhân`), `#FFFDF5` translucent capsule, `#E6DEC5` border, `#17634B` active pill.
+12. **Social Map Card (`app/(tabs)/map.tsx`):** Circular photo-bubble markers (`44×44px`) with live community post count badge + 2-tier floating preview card (top: thumbnail, title, category pill, location, social proof stack; bottom: full-width single-line 4-action bar `Save`, `Feed`, `Đường đi`, `Chi tiết →` — never wrap CTA buttons onto 2 lines).
+13. **4 Required UI States (`StateContainer`):** Every screen must support `Loaded`, `Loading` (`#F3EBD3` skeleton), `Empty` (friendly icon + message + back/clear filter CTA), and `Error` (clear message + *"Thử lại"* button).
 
 ---
 
@@ -148,3 +157,37 @@ All standard components live in `apps/mobile/src/components/ui/`:
 | Broken Vietnamese diacritics (`gôˊm`) | Falling back to `Georgia` on Web/iOS | Use `SERIF_FONT` (`Playfair Display` + `Noto Serif`) |
 | Screen looks cluttered | Too many images/decors placed too close | Keep `paddingHorizontal: 16`, section gap `20px–24px`, max 2 decors per screen |
 | CTA button lost on banner photo | Missing dark scrim behind text/button | Add `colors.overlay.bannerScrim` overlay before rendering text & `GoldPillButton` |
+
+---
+
+## 7. Micro-Interaction & Motion System (`ApexAnimations`)
+
+All standard mobile micro-interactions live in `apps/mobile/src/components/ui/ApexAnimations.tsx` (re-exported via `@/components/ui`) and `Buttons.tsx`. They are built with cross-platform React Native `Animated` + `StyleSheet` and tuned to **Imperial Jade (`#17634B`) · Antique Gold (`#D6B85A`) · Warm Dó Paper (`#FAF6E9`)**.
+
+### 7.1. Standard Animated Components Catalog
+
+| Component | Effect & Behavior | Standard Screen Placement |
+| :--- | :--- | :--- |
+| `PrimaryButton` / `GoldPillButton` | 3D tactile bottom lip (`borderBottomWidth: 4`) + spring press feedback | Global primary & gold CTAs |
+| `AnimatedLikePill` | Heart pop spring + vertical sliding counter (`68 → 69`) | Social Feed (`SocialFeedSection`) & Post Detail |
+| `ApexAiGlowButton` | Pulsing gold-jade aura + sparkle icon for AI flows | AI Itinerary & discovery CTAs |
+| `BackToTopPill` | Floating jade circle that smoothly expands to `"Lên đầu trang"` pill | Feed (`feed.tsx`), Home, long lists |
+| `HeritageThemeSwitch` | Animated Day/Night scenic or Cosmic jade orb toggle (`variant="scenic" \| "cosmic"`) | Dark Mode toggle in Settings (`settings.tsx`) |
+| `OverlapStatCard` | Top gold/jade accent strip slides smoothly behind stat card on press/hover | Profile (`profile.tsx`) & Achievements |
+| `HeritageWheelLoader` | Rotating terracotta & antique-gold craft wheel loader | Initial loading / AI generation states |
+| `HeritageShimmerBlock` | Warm Dó-paper (`#F3EBD3`) pulsing skeleton block | Feed & Village card loading skeletons |
+| `BookmarkPopButton` | Bookmark bounce + expanding gold sparkle ring | Craft Map Social Card (`map.tsx`), Village Detail |
+| `PulsePinRing` | Radar ripple ring around the active Social Photo-Pin | Craft Map (`map.tsx`) active marker |
+| `HeritageFlipCard` | Interactive 180° 3D Y-axis flip card for trivia & heritage badges | Learning Packs & Achievements |
+| `HeritageToastBanner` | Slide-down deep-green toast pill with gold checkmark | Save village, post created, copy link |
+| `SocialSpeedDialFab` | Floating `+` button rotating 45° to reveal 3 quick social shortcuts | Community Feed (`feed.tsx`) |
+| `NeobrutalistButton` | Crisp `#183F32` 2px border + 4px hard offset shadow snapping on press | Featured editorial CTAs & highlights |
+| `Tilt3DButton` | Gold-bordered interactive highlight button with hover/press lift | Web / Tablet featured cards |
+| `HeritageRangeSlider` | Recessed parchment groove + gold metallic knob slider (`km` / `VNĐ`) | Distance / budget filters |
+
+### 7.2. Auth Form Input Focus Rule (No Browser Orange Outline)
+- Always suppress the default browser focus outline globally in `apps/mobile/app/+html.tsx` (`input:focus, textarea:focus, select:focus { outline: none !important; }`).
+- Auth inputs (`login.tsx`, `register.tsx`, `forgot-password.tsx`) use **Jade Glow Ring**: idle `#F8F4E8` with `1.5px` `#E6DEC5` border (`borderRadius: 16`, `height: 50`), transitioning on focus to `#FFFFFF` fill, `#17634B` border, soft jade halo (`rgba(23, 99, 75, 0.13)`), and jade left icon.
+
+### 7.3. Open-Source Animation Credits (MIT License)
+Micro-interactions in `ApexAnimations.tsx` and `Buttons.tsx` incorporate designs adapted from [Uiverse.io](https://uiverse.io) under the MIT License: `Galahhad`, `carlosepcc`, `vinodjangid07`, `3HugaDa3`, `satyamchaudharydev`, `Priyanshu02020`, `Nawsome`, `Spacious74`, `vaibhavchandranv`, `MuhammadHasann`, and `Stavros2410`.
