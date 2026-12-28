@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   colors,
   matchesVietnameseQuery,
@@ -162,6 +163,8 @@ export default function HeritageMapScreen() {
   const [zoomScale, setZoomScale] = useState(1);
   const [mapDims, setMapDims] = useState({ width: 340, height: 320 });
   const { screenPadding, maxContentWidth } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const bottomSafePadding = Math.max(insets.bottom, 12) + 76;
 
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const panAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
@@ -549,6 +552,7 @@ export default function HeritageMapScreen() {
             styles.container,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: bottomSafePadding,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
@@ -1161,8 +1165,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, zIndex: 2 },
   container: {
     flex: 1,
-    paddingTop: 12,
-    paddingBottom: 92,
+    paddingTop: 10,
     gap: 8,
   },
   topBar: {
@@ -1257,7 +1260,7 @@ const styles = StyleSheet.create({
   },
   mapCanvas: {
     flex: 1,
-    minHeight: 280,
+    minHeight: 200,
     borderRadius: radii.xl,
     overflow: 'hidden',
     borderWidth: 1,
