@@ -16,13 +16,21 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radii, type Region, type Village } from '@apex/shared';
+import {
+  colors,
+  matchesVietnameseQuery,
+  radii,
+  type CraftCategory,
+  type Region,
+  type Village,
+} from '@apex/shared';
 import {
   ApexIcon,
-  FilterChip,
   HeritageMobileCanvas,
+  HybridFilterBar,
   SERIF_FONT,
   SOFT_SHADOW,
+  SearchBar,
   StateContainer,
   TactilePressable,
   useResponsive,
@@ -47,6 +55,15 @@ const REGIONS: Array<'Tất cả' | Region> = [
   'Miền Bắc',
   'Miền Trung',
   'Miền Nam',
+];
+
+const CRAFT_CATEGORIES: Array<'Tất cả' | CraftCategory> = [
+  'Tất cả',
+  'Gốm',
+  'Mộc',
+  'Dệt',
+  'Tranh',
+  'Đá',
 ];
 
 const PROVINCES_WITH_MAPS_BY_REGION: Record<Region, string[]> = {
@@ -130,8 +147,13 @@ export default function HeritageMapScreen() {
   );
   const [mapLoading, setMapLoading] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [region, setRegion] = useState<'Tất cả' | Region>('Tất cả');
+  const [craftCategory, setCraftCategory] = useState<'Tất cả' | CraftCategory>(
+    'Tất cả'
+  );
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
+  const [provinceMenuOpen, setProvinceMenuOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(
     storeVillages[0]?.id ?? null
   );
@@ -211,28 +233,48 @@ export default function HeritageMapScreen() {
     apiVillages && apiVillages.length > 0 ? apiVillages : storeVillages;
 
   const regionVillages = useMemo(
-    () => allVillages.filter((v) => region === 'Tất cả' || v.region === region),
-    [allVillages, region]
-  );
-
-  const availableProvinces = useMemo(() => {
-    if (region === 'Tất cả') return [];
-    return PROVINCES_WITH_MAPS_BY_REGION[region].filter((prov) =>
-      Boolean(resolveProvinceMapAsset(prov))
-    );
-  }, [region]);
-
-  const visibleVillages = useMemo(
     () =>
-      selectedProvince
-        ? regionVillages.filter(
-            (v) =>
-              normalizeProvinceName(v.province).toLowerCase() ===
-              normalizeProvinceName(selectedProvince).toLowerCase()
-          )
-        : regionVillages,
-    [regionVillages, selectedProvince]
+      allVillages.filter((v) => {
+        const matchRegion = region === 'Tất cả' || v.region === region;
+        const matchCraft =
+          craftCategory === 'Tất cả' || v.category === craftCategory;
+        return matchRegion && matchCraft;
+      }),
+    [allVillages, region, craftCategory]
   );
+
+  const getFixedProvincesForRegion = (targetRegion: string): string[] => {
+    if (targetRegion === 'Tất cả') return [];
+    const list = PROVINCES_WITH_MAPS_BY_REGION[targetRegion as Region] ?? [];
+    return list.filter((prov) => Boolean(resolveProvinceMapAsset(prov)));
+  };
+
+  const availableProvinces = useMemo(
+    () => getFixedProvincesForRegion(region),
+    [region]
+  );
+
+  const visibleVillages = useMemo(() => {
+    const byProvince = selectedProvince
+      ? regionVillages.filter(
+          (v) =>
+            normalizeProvinceName(v.province).toLowerCase() ===
+            normalizeProvinceName(selectedProvince).toLowerCase()
+        )
+      : regionVillages;
+
+    if (!searchQuery.trim()) return byProvince;
+    return byProvince.filter((v) =>
+      matchesVietnameseQuery(
+        searchQuery,
+        v.name,
+        v.province,
+        v.district,
+        v.category,
+        v.short_description
+      )
+    );
+  }, [regionVillages, selectedProvince, searchQuery]);
 
   const selectedVillage =
     visibleVillages.find((v) => v.id === selectedId) ?? null;
@@ -317,9 +359,12 @@ export default function HeritageMapScreen() {
   const handleSelectRegion = (nextRegion: 'Tất cả' | Region) => {
     setRegion(nextRegion);
     setSelectedProvince(null);
+    setProvinceMenuOpen(false);
     applyViewport(1, 0, 0, true);
     const firstInRegion = allVillages.find(
-      (v) => nextRegion === 'Tất cả' || v.region === nextRegion
+      (v) =>
+        (nextRegion === 'Tất cả' || v.region === nextRegion) &&
+        (craftCategory === 'Tất cả' || v.category === craftCategory)
     );
     setSelectedId(firstInRegion?.id ?? null);
   };
@@ -330,15 +375,27 @@ export default function HeritageMapScreen() {
       if (inferredRegion) setRegion(inferredRegion);
     }
     setSelectedProvince(province);
+    setProvinceMenuOpen(false);
     applyViewport(1, 0, 0, true);
     const pool = province ? allVillages : regionVillages;
     const firstInProvince = pool.find(
       (v) =>
-        !province ||
-        normalizeProvinceName(v.province).toLowerCase() ===
-          normalizeProvinceName(province).toLowerCase()
+        (!province ||
+          normalizeProvinceName(v.province).toLowerCase() ===
+            normalizeProvinceName(province).toLowerCase()) &&
+        (craftCategory === 'Tất cả' || v.category === craftCategory)
     );
     setSelectedId(firstInProvince?.id ?? null);
+  };
+
+  const handleResetAllFilters = () => {
+    setRegion('Tất cả');
+    setCraftCategory('Tất cả');
+    setSelectedProvince(null);
+    setSearchQuery('');
+    setProvinceMenuOpen(false);
+    applyViewport(1, 0, 0, true);
+    setSelectedId(allVillages[0]?.id ?? null);
   };
 
   const handleMapTap = (evt: GestureResponderEvent) => {
@@ -505,52 +562,171 @@ export default function HeritageMapScreen() {
                 Khu vực: {activeMapLabel} · {visibleVillages.length} điểm di sản
               </Text>
             </View>
-            <ApexIcon
-              name="mapPin"
-              size={22}
-              variant="filled"
-              color={theme.accent}
-            />
+            {region !== 'Tất cả' && availableProvinces.length > 0 ? (
+              <Pressable
+                onPress={() => setProvinceMenuOpen((o) => !o)}
+                style={[
+                  styles.provinceDropdownBtn,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: selectedProvince ? theme.accent : theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.provinceDropdownText,
+                    { color: theme.textPrimary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {selectedProvince ?? 'Chọn tỉnh'}
+                </Text>
+                <Ionicons
+                  name={provinceMenuOpen ? 'chevron-up' : 'chevron-down'}
+                  size={15}
+                  color={theme.accent}
+                />
+              </Pressable>
+            ) : (
+              <ApexIcon
+                name="mapPin"
+                size={22}
+                variant="filled"
+                color={theme.accent}
+              />
+            )}
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterRow}
-            style={styles.filterScroll}
-          >
-            {REGIONS.map((r) => (
-              <FilterChip
-                key={r}
-                label={r}
-                active={region === r}
-                onPress={() => handleSelectRegion(r)}
-              />
-            ))}
-          </ScrollView>
+          {provinceMenuOpen &&
+            region !== 'Tất cả' &&
+            availableProvinces.length > 0 && (
+              <View
+                style={[
+                  styles.provinceMenu,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Pressable
+                  onPress={() => handleSelectProvince(null)}
+                  style={[
+                    styles.provinceMenuItem,
+                    { borderBottomColor: theme.border },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.provinceMenuItemText,
+                      {
+                        color: !selectedProvince
+                          ? theme.accent
+                          : theme.textPrimary,
+                      },
+                    ]}
+                  >
+                    Toàn {region}
+                  </Text>
+                  {!selectedProvince && (
+                    <Ionicons
+                      name="checkmark"
+                      size={16}
+                      color={theme.accent}
+                    />
+                  )}
+                </Pressable>
+                {availableProvinces.map((prov, idx) => (
+                  <Pressable
+                    key={prov}
+                    onPress={() => handleSelectProvince(prov)}
+                    style={[
+                      styles.provinceMenuItem,
+                      { borderBottomColor: theme.border },
+                      idx === availableProvinces.length - 1 && {
+                        borderBottomWidth: 0,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.provinceMenuItemText,
+                        {
+                          color:
+                            selectedProvince === prov
+                              ? theme.accent
+                              : theme.textPrimary,
+                        },
+                      ]}
+                    >
+                      {prov}
+                    </Text>
+                    {selectedProvince === prov && (
+                      <Ionicons
+                        name="checkmark"
+                        size={16}
+                        color={theme.accent}
+                      />
+                    )}
+                  </Pressable>
+                ))}
+              </View>
+            )}
 
-          {region !== 'Tất cả' && availableProvinces.length > 0 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterRow}
-              style={styles.filterScroll}
-            >
-              <FilterChip
-                label={`Toàn ${region}`}
-                active={selectedProvince === null}
-                onPress={() => handleSelectProvince(null)}
-              />
-              {availableProvinces.map((province) => (
-                <FilterChip
-                  key={province}
-                  label={province}
-                  active={selectedProvince === province}
-                  onPress={() => handleSelectProvince(province)}
-                />
-              ))}
-            </ScrollView>
-          )}
+          <SearchBar
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Tìm làng nghề trên bản đồ..."
+          />
+
+          <HybridFilterBar
+            options={REGIONS.map((r) => ({ key: r, label: r }))}
+            selectedKey={region}
+            onSelect={(key) => handleSelectRegion(key as 'Tất cả' | Region)}
+            dropdownTitle="Vùng miền"
+            secondaryFilter={{
+              title: 'Nghề thủ công',
+              options: CRAFT_CATEGORIES.map((c) => ({ key: c, label: c })),
+              selectedKey: craftCategory,
+              onSelect: (key) =>
+                setCraftCategory(key as 'Tất cả' | CraftCategory),
+            }}
+            tertiaryFilter={
+              region !== 'Tất cả' && availableProvinces.length > 0
+                ? {
+                    title: 'Tỉnh / Thành phố',
+                    options: [
+                      { key: 'ALL', label: `Toàn ${region}` },
+                      ...availableProvinces.map((p) => ({ key: p, label: p })),
+                    ],
+                    selectedKey: selectedProvince ?? 'ALL',
+                    onSelect: (key) =>
+                      handleSelectProvince(key === 'ALL' ? null : key),
+                  }
+                : undefined
+            }
+            getTertiaryFilter={(draftRegion) => {
+              const provs = getFixedProvincesForRegion(draftRegion);
+              if (draftRegion === 'Tất cả' || provs.length === 0) {
+                return undefined;
+              }
+              return {
+                title: 'Tỉnh / Thành phố',
+                options: [
+                  { key: 'ALL', label: `Toàn ${draftRegion}` },
+                  ...provs.map((p) => ({ key: p, label: p })),
+                ],
+                selectedKey:
+                  draftRegion === region ? selectedProvince ?? 'ALL' : 'ALL',
+                onSelect: (key) =>
+                  handleSelectProvince(key === 'ALL' ? null : key),
+              };
+            }}
+            onResetAll={handleResetAllFilters}
+          />
 
           <StateContainer
             uiState={mapLoading ? 'loading' : mapError ? 'error' : 'loaded'}
@@ -754,7 +930,7 @@ export default function HeritageMapScreen() {
                 >
                   Chưa có làng nghề nào tại {selectedProvince ?? region}.
                 </Text>
-                <Pressable onPress={() => handleSelectRegion('Tất cả')}>
+                <Pressable onPress={handleResetAllFilters}>
                   <Text
                     style={[styles.clearFilterLink, { color: theme.accent }]}
                   >
@@ -1015,16 +1191,42 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     marginTop: 2,
   },
-  filterScroll: {
-    flexGrow: 0,
-    flexShrink: 0,
-    minHeight: 40,
-  },
-  filterRow: {
+  provinceDropdownBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 3,
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    maxWidth: 150,
+  },
+  provinceDropdownText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  provinceMenu: {
+    position: 'absolute',
+    top: 62,
+    right: 16,
+    minWidth: 185,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    zIndex: 50,
+    elevation: 16,
+    overflow: 'hidden',
+  },
+  provinceMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+  },
+  provinceMenuItemText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   mapScopeOverlay: {
     position: 'absolute',

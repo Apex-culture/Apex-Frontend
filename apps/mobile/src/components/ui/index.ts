@@ -6,6 +6,7 @@ export * from './Cards';
 export * from './Feedback';
 export * from './HeritageDecorations';
 export * from './HeritageLayout';
+export * from './HybridFilterBar';
 export * from './Inputs';
 export * from './TactilePressable';
 export * from './useResponsive';
