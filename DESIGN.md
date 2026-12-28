@@ -157,3 +157,37 @@ All standard components live in `apps/mobile/src/components/ui/`:
 | Broken Vietnamese diacritics (`gôˊm`) | Falling back to `Georgia` on Web/iOS | Use `SERIF_FONT` (`Playfair Display` + `Noto Serif`) |
 | Screen looks cluttered | Too many images/decors placed too close | Keep `paddingHorizontal: 16`, section gap `20px–24px`, max 2 decors per screen |
 | CTA button lost on banner photo | Missing dark scrim behind text/button | Add `colors.overlay.bannerScrim` overlay before rendering text & `GoldPillButton` |
+
+---
+
+## 7. Micro-Interaction & Motion System (`ApexAnimations`)
+
+All standard mobile micro-interactions live in `apps/mobile/src/components/ui/ApexAnimations.tsx` (re-exported via `@/components/ui`) and `Buttons.tsx`. They are built with cross-platform React Native `Animated` + `StyleSheet` and tuned to **Imperial Jade (`#17634B`) · Antique Gold (`#D6B85A`) · Warm Dó Paper (`#FAF6E9`)**.
+
+### 7.1. Standard Animated Components Catalog
+
+| Component | Effect & Behavior | Standard Screen Placement |
+| :--- | :--- | :--- |
+| `PrimaryButton` / `GoldPillButton` | 3D tactile bottom lip (`borderBottomWidth: 4`) + spring press feedback | Global primary & gold CTAs |
+| `AnimatedLikePill` | Heart pop spring + vertical sliding counter (`68 → 69`) | Social Feed (`SocialFeedSection`) & Post Detail |
+| `ApexAiGlowButton` | Pulsing gold-jade aura + sparkle icon for AI flows | AI Itinerary & discovery CTAs |
+| `BackToTopPill` | Floating jade circle that smoothly expands to `"Lên đầu trang"` pill | Feed (`feed.tsx`), Home, long lists |
+| `HeritageThemeSwitch` | Animated Day/Night scenic or Cosmic jade orb toggle (`variant="scenic" \| "cosmic"`) | Dark Mode toggle in Settings (`settings.tsx`) |
+| `OverlapStatCard` | Top gold/jade accent strip slides smoothly behind stat card on press/hover | Profile (`profile.tsx`) & Achievements |
+| `HeritageWheelLoader` | Rotating terracotta & antique-gold craft wheel loader | Initial loading / AI generation states |
+| `HeritageShimmerBlock` | Warm Dó-paper (`#F3EBD3`) pulsing skeleton block | Feed & Village card loading skeletons |
+| `BookmarkPopButton` | Bookmark bounce + expanding gold sparkle ring | Craft Map Social Card (`map.tsx`), Village Detail |
+| `PulsePinRing` | Radar ripple ring around the active Social Photo-Pin | Craft Map (`map.tsx`) active marker |
+| `HeritageFlipCard` | Interactive 180° 3D Y-axis flip card for trivia & heritage badges | Learning Packs & Achievements |
+| `HeritageToastBanner` | Slide-down deep-green toast pill with gold checkmark | Save village, post created, copy link |
+| `SocialSpeedDialFab` | Floating `+` button rotating 45° to reveal 3 quick social shortcuts | Community Feed (`feed.tsx`) |
+| `NeobrutalistButton` | Crisp `#183F32` 2px border + 4px hard offset shadow snapping on press | Featured editorial CTAs & highlights |
+| `Tilt3DButton` | Gold-bordered interactive highlight button with hover/press lift | Web / Tablet featured cards |
+| `HeritageRangeSlider` | Recessed parchment groove + gold metallic knob slider (`km` / `VNĐ`) | Distance / budget filters |
+
+### 7.2. Auth Form Input Focus Rule (No Browser Orange Outline)
+- Always suppress the default browser focus outline globally in `apps/mobile/app/+html.tsx` (`input:focus, textarea:focus, select:focus { outline: none !important; }`).
+- Auth inputs (`login.tsx`, `register.tsx`, `forgot-password.tsx`) use **Jade Glow Ring**: idle `#F8F4E8` with `1.5px` `#E6DEC5` border (`borderRadius: 16`, `height: 50`), transitioning on focus to `#FFFFFF` fill, `#17634B` border, soft jade halo (`rgba(23, 99, 75, 0.13)`), and jade left icon.
+
+### 7.3. Open-Source Animation Credits (MIT License)
+Micro-interactions in `ApexAnimations.tsx` and `Buttons.tsx` incorporate designs adapted from [Uiverse.io](https://uiverse.io) under the MIT License: `Galahhad`, `carlosepcc`, `vinodjangid07`, `3HugaDa3`, `satyamchaudharydev`, `Priyanshu02020`, `Nawsome`, `Spacious74`, `vaibhavchandranv`, `MuhammadHasann`, and `Stavros2410`.
