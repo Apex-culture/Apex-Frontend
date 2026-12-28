@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Image,
   Modal,
@@ -20,6 +20,8 @@ import {
 } from '@apex/shared';
 import { ApexBrandHeader } from '@/components/ui/ApexLogo';
 import {
+  ApexAiGlowButton,
+  BackToTopPill,
   CraftVillageCard,
   NotificationBellButton,
   SearchBar,
@@ -101,6 +103,8 @@ export default function HomeScreen() {
   const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [showBackTop, setShowBackTop] = useState(false);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const {
     isSmallPhone,
     isTablet,
@@ -133,6 +137,13 @@ export default function HomeScreen() {
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
+          ref={scrollRef}
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            const y = e.nativeEvent.contentOffset.y;
+            if (y > 260 && !showBackTop) setShowBackTop(true);
+            else if (y <= 260 && showBackTop) setShowBackTop(false);
+          }}
           contentContainerStyle={[
             styles.scroll,
             {
@@ -539,6 +550,20 @@ export default function HomeScreen() {
               ))}
             </ScrollView>
 
+            {/* Apex AI Quick Discovery Strip */}
+            <View style={[styles.aiBannerRow, SOFT_SHADOW]}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={styles.contribTitle}>Gợi ý hành trình cùng Apex</Text>
+                <Text style={styles.contribSub}>
+                  Khám phá tuyến làng nghề & câu chuyện nghệ nhân nổi bật
+                </Text>
+              </View>
+              <ApexAiGlowButton
+                label="Khám phá AI"
+                onPress={() => router.push('/spotlight')}
+              />
+            </View>
+
             {/* Community Contribution Banner with Watercolor Landscape */}
             <TactilePressable
               onPress={() =>
@@ -571,6 +596,11 @@ export default function HomeScreen() {
             </TactilePressable>
           </StateContainer>
         </ScrollView>
+        <BackToTopPill
+          visible={showBackTop}
+          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+          style={{ bottom: 92 }}
+        />
       </SafeAreaView>
     </HeritageMobileCanvas>
   );
@@ -636,9 +666,9 @@ const styles = StyleSheet.create({
     lineHeight: 35,
   },
   heroSubtitle: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     color: 'rgba(255, 255, 255, 0.94)',
-    lineHeight: 19,
+    lineHeight: 20,
     marginTop: 6,
   },
   heroCtaBtn: {
@@ -652,7 +682,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   heroCtaText: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -692,12 +722,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.jadeGreen,
   },
   sectionTitle: {
-    fontSize: 19.5,
+    fontSize: 21,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  seeAll: { fontSize: 13.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  seeAll: { fontSize: 14.5, fontWeight: '600', color: colors.brand.jadeGreen },
   catScrollRow: {
     gap: 12,
     paddingVertical: 4,
@@ -728,7 +758,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   catLabel: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -757,18 +787,18 @@ const styles = StyleSheet.create({
   },
   packThumb: { width: 64, height: 64, borderRadius: radii.md },
   packTag: {
-    fontSize: 10,
+    fontSize: 11.5,
     fontWeight: '700',
     color: colors.brand.brown,
   },
   packTitle: {
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
   packAction: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
     color: colors.brand.jadeGreen,
   },
@@ -778,7 +808,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.white,
     alignItems: 'center',
   },
-  emptyInlineText: { fontSize: 13, color: colors.text.secondary },
+  emptyInlineText: { fontSize: 14.5, color: colors.text.secondary },
+  aiBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surface.white,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    padding: 14,
+  },
   contributeCard: {
     height: 92,
     borderRadius: 22,
@@ -797,12 +837,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   contribTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  contribSub: { fontSize: 12, color: colors.text.secondary, marginTop: 2 },
+  contribSub: { fontSize: 13.5, color: colors.text.secondary, marginTop: 2 },
   contribIconCircle: {
     width: 38,
     height: 38,
