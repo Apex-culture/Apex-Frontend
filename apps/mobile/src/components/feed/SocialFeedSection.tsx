@@ -395,18 +395,31 @@ export function SocialFeedSection() {
                     );
                   }}
                 />
-                <View style={styles.commentCount}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Xem và viết bình luận, ${post.commentsCount ?? post.comments_count ?? 0} bình luận`}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/posts/[postId]',
+                      params: { postId: post.id, focus: 'comments' },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.commentCount,
+                    pressed && styles.commentCountPressed,
+                  ]}
+                >
                   <View style={styles.statItem}>
                     <Ionicons
                       name="chatbubble-outline"
-                      size={14}
-                      color={colors.text.secondary}
+                      size={15}
+                      color={colors.brand.jadeGreen}
                     />
-                    <Text style={styles.statText}>
-                      {post.commentsCount ?? 0} bình luận
+                    <Text style={styles.commentCountText}>
+                      {post.commentsCount ?? post.comments_count ?? 0} bình luận
                     </Text>
                   </View>
-                </View>
+                </Pressable>
               </View>
             );
           })}
@@ -493,7 +506,20 @@ const styles = StyleSheet.create({
   cardContent: { gap: 10 },
   commentCount: {
     alignSelf: 'flex-end',
-    paddingTop: 2,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
+  },
+  commentCountPressed: {
+    backgroundColor: colors.surface.parchment,
+    opacity: 0.85,
+  },
+  commentCountText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.brand.jadeGreen,
   },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 38, height: 38, borderRadius: 19 },

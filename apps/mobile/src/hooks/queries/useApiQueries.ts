@@ -429,6 +429,15 @@ export function useCreateCommentMutation(postId: string) {
         (post: CommunityPost | undefined) =>
           post ? { ...post, comments_count: result.commentsCount } : post
       );
+      queryClient.setQueryData<CommunityPost[]>(
+        queryKeys.posts.list(),
+        (posts) =>
+          posts?.map((post) =>
+            post.id === postId
+              ? { ...post, comments_count: result.commentsCount }
+              : post
+          )
+      );
     },
   });
 }
@@ -491,6 +500,15 @@ export function useDeleteCommentMutation(postId: string) {
         queryKeys.posts.detail(postId),
         (post: CommunityPost | undefined) =>
           post ? { ...post, comments_count: result.commentsCount } : post
+      );
+      queryClient.setQueryData<CommunityPost[]>(
+        queryKeys.posts.list(),
+        (posts) =>
+          posts?.map((post) =>
+            post.id === postId
+              ? { ...post, comments_count: result.commentsCount }
+              : post
+          )
       );
     },
   });
