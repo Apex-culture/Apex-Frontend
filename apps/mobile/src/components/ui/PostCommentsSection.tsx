@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { colors, radii } from '@apex/shared';
 import {
   useCreateCommentMutation,
@@ -23,9 +24,12 @@ import {
   COMMENT_REPORT_REASONS,
   REPORT_DESCRIPTION_MAX_LENGTH,
   type CommentReportReason,
+  type CommentsPageResult,
   type PostComment,
 } from '@/services/api/comment.service';
+import { isAppApiError } from '@/services/http/apiError';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { queryKeys } from '@/services/query/queryKeys';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { PrimaryButton, SecondaryButton } from './Buttons';
 import { SERIF_FONT, SOFT_SHADOW } from './HeritageDecorations';
@@ -35,6 +39,7 @@ interface PostCommentsSectionProps {
   postId: string;
   initialCount?: number;
   disabled?: boolean;
+  autoFocusComposer?: boolean;
 }
 
 function formatRelativeTime(iso: string): string {
@@ -54,8 +59,10 @@ export function PostCommentsSection({
   postId,
   initialCount = 0,
   disabled = false,
+  autoFocusComposer = false,
 }: PostCommentsSectionProps) {
-  const { isAuthenticated, requireAuth } = useMobileStore();
+  const queryClient = useQueryClient();
+  const { isAuthenticated, activeRole, requireAuth } = useMobileStore();
   const theme = useAppTheme();
   const { width, isSmallPhone, isTablet } = useResponsive();
   const commentsQuery = usePostCommentsQuery(postId, !disabled);
@@ -73,6 +80,7 @@ export function PostCommentsSection({
     null
   );
   const [reportNote, setReportNote] = useState('');
+  const [reportError, setReportError] = useState('');
   const [notice, setNotice] = useState('');
   const modalMaxWidth = Math.min(width - 32, isTablet ? 460 : 380);
   const bodyTextColor = theme.isDark ? theme.textPrimary : colors.text.primary;
@@ -155,6 +163,13 @@ export function PostCommentsSection({
       setEditText('');
       setNotice('Đã cập nhật bình luận.');
     } catch (error) {
+      if (isAppApiError(error) && error.statusCode === 404) {
+        setEditingId(null);
+        setEditText('');
+        void commentsQuery.refetch();
+        setNotice('Bình luận không còn tồn tại.');
+        return;
+      }
       setNotice(
         error instanceof Error
           ? error.message
@@ -175,6 +190,11 @@ export function PostCommentsSection({
       setNotice('Đã xóa bình luận.');
     } catch (error) {
       setDeleteTarget(null);
+      if (isAppApiError(error) && error.statusCode === 404) {
+        void commentsQuery.refetch();
+        setNotice('Bình luận không còn tồn tại.');
+        return;
+      }
       setNotice(
         error instanceof Error
           ? error.message
@@ -187,26 +207,58 @@ export function PostCommentsSection({
     setReportTarget(comment);
     setReportReason(null);
     setReportNote('');
+    setReportError('');
   };
 
   const handleCloseReport = () => {
     setReportTarget(null);
     setReportReason(null);
     setReportNote('');
+    setReportError('');
   };
 
   const handleSubmitReport = async () => {
     if (!reportTarget || !reportReason || !canSubmitReport) return;
+    setReportError('');
+    const targetCommentId = reportTarget.id;
     try {
       await reportMutation.mutateAsync({
-        commentId: reportTarget.id,
+        commentId: targetCommentId,
         reason: reportReason,
         description: trimmedReportNote || undefined,
       });
       handleCloseReport();
       setNotice('Đã ghi nhận báo cáo vi phạm. Quản trị viên sẽ xem xét.');
     } catch (error) {
-      setNotice(
+      if (isAppApiError(error) && error.statusCode === 409) {
+        queryClient.setQueryData<InfiniteData<CommentsPageResult>>(
+          queryKeys.comments.list(postId),
+          (data) =>
+            data
+              ? {
+                  ...data,
+                  pages: data.pages.map((page) => ({
+                    ...page,
+                    comments: page.comments.map((comment) =>
+                      comment.id === targetCommentId
+                        ? { ...comment, hasReported: true }
+                        : comment
+                    ),
+                  })),
+                }
+              : data
+        );
+        handleCloseReport();
+        setNotice('Bạn đã báo cáo bình luận này trước đó.');
+        return;
+      }
+      if (isAppApiError(error) && error.statusCode === 404) {
+        handleCloseReport();
+        void commentsQuery.refetch();
+        setNotice('Bình luận này đã bị xóa.');
+        return;
+      }
+      setReportError(
         error instanceof Error
           ? error.message
           : 'Không thể gửi báo cáo. Vui lòng thử lại.'
@@ -217,7 +269,8 @@ export function PostCommentsSection({
   const handleGuestLogin = () => {
     requireAuth(
       'Đăng nhập để viết bình luận, hỏi kinh nghiệm tham quan và trao đổi cùng cộng đồng làng nghề.',
-      () => void commentsQuery.refetch()
+      () => void commentsQuery.refetch(),
+      'Đăng nhập để bình luận'
     );
   };
 
@@ -262,6 +315,7 @@ export function PostCommentsSection({
             >
               <TextInput
                 accessibilityLabel="Ô nhập bình luận mới"
+                autoFocus={autoFocusComposer}
                 multiline
                 placeholder="Hỏi thêm kinh nghiệm đi trải nghiệm hoặc góp ý thông tin..."
                 placeholderTextColor={theme.textSecondary}
@@ -270,6 +324,11 @@ export function PostCommentsSection({
                 editable={!createMutation.isPending}
                 style={[styles.input, { color: bodyTextColor }]}
               />
+              {draftOverLimit ? (
+                <Text style={styles.limitWarningText}>
+                  Bình luận tối đa {COMMENT_MAX_LENGTH} ký tự.
+                </Text>
+              ) : null}
               <View style={styles.composerFooter}>
                 <Text
                   style={[
@@ -449,6 +508,11 @@ export function PostCommentsSection({
                           editable={!updateMutation.isPending}
                           style={[styles.editInput, { color: bodyTextColor }]}
                         />
+                        {editOverLimit ? (
+                          <Text style={styles.limitWarningText}>
+                            Bình luận tối đa {COMMENT_MAX_LENGTH} ký tự.
+                          </Text>
+                        ) : null}
                         <View style={styles.editFooter}>
                           <Text
                             style={[
@@ -543,6 +607,20 @@ export function PostCommentsSection({
                               <Text style={styles.deleteActionText}>Xóa</Text>
                             </Pressable>
                           </>
+                        ) : activeRole === 'admin' ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Xóa bình luận vi phạm"
+                            onPress={() => setDeleteTarget(comment)}
+                            style={styles.actionBtn}
+                          >
+                            <Ionicons
+                              name="trash-outline"
+                              size={14}
+                              color={colors.semantic.error}
+                            />
+                            <Text style={styles.deleteActionText}>Xóa</Text>
+                          </Pressable>
                         ) : comment.hasReported ? (
                           <View style={styles.reportedBadge}>
                             <Ionicons
@@ -682,7 +760,10 @@ export function PostCommentsSection({
                     key={option.value}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
-                    onPress={() => setReportReason(option.value)}
+                    onPress={() => {
+                      setReportReason(option.value);
+                      if (reportError) setReportError('');
+                    }}
                     style={[
                       styles.reasonItem,
                       {
@@ -722,7 +803,10 @@ export function PostCommentsSection({
               placeholder="Ghi chú thêm (không bắt buộc, tối đa 300 ký tự)..."
               placeholderTextColor={theme.textSecondary}
               value={reportNote}
-              onChangeText={setReportNote}
+              onChangeText={(value) => {
+                setReportNote(value);
+                if (reportError) setReportError('');
+              }}
               editable={!reportMutation.isPending}
               style={[
                 styles.reportInput,
@@ -742,6 +826,16 @@ export function PostCommentsSection({
             >
               {trimmedReportNote.length}/{REPORT_DESCRIPTION_MAX_LENGTH}
             </Text>
+            {reportNoteOverLimit ? (
+              <Text style={styles.limitWarningText}>
+                Ghi chú tối đa {REPORT_DESCRIPTION_MAX_LENGTH} ký tự.
+              </Text>
+            ) : null}
+            {reportError ? (
+              <Text accessibilityLiveRegion="polite" style={styles.modalError}>
+                {reportError}
+              </Text>
+            ) : null}
             <View style={styles.modalButtons}>
               <Pressable
                 accessibilityRole="button"
@@ -835,6 +929,17 @@ const styles = StyleSheet.create({
   charCountError: {
     color: colors.semantic.error,
     fontWeight: '700',
+  },
+  limitWarningText: {
+    color: colors.semantic.error,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  modalError: {
+    color: colors.semantic.error,
+    fontSize: 12.5,
+    fontWeight: '600',
+    marginTop: 6,
   },
   sendBtn: {
     minWidth: 74,

@@ -26,7 +26,15 @@ export function AuthRequiredModal() {
       <View style={styles.backdrop}>
         <View style={[styles.card, SOFT_SHADOW]}>
           <View style={styles.iconCircle}>
-            <Ionicons name="bookmark-outline" size={28} color={colors.brand.jadeGreen} />
+            <Ionicons
+              name={
+                authPrompt.title?.toLowerCase().includes('bình luận')
+                  ? 'chatbubble-ellipses-outline'
+                  : 'bookmark-outline'
+              }
+              size={28}
+              color={colors.brand.jadeGreen}
+            />
           </View>
 
           <Text style={styles.eyebrow}>Dành cho Thành viên & Nghệ nhân</Text>

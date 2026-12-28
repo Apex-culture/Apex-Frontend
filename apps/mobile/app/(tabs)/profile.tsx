@@ -785,21 +785,44 @@ export default function ProfileScreen() {
                                         {post.likesCount}
                                       </Text>
                                     </View>
-                                    <View style={styles.metricItem}>
+                                    <Pressable
+                                      disabled={post.status !== 'PUBLISHED'}
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`Xem và viết bình luận, ${post.commentsCount} bình luận`}
+                                      onPress={() =>
+                                        router.push({
+                                          pathname: '/posts/[postId]',
+                                          params: {
+                                            postId: post.id,
+                                            focus: 'comments',
+                                          },
+                                        })
+                                      }
+                                      style={styles.metricItem}
+                                    >
                                       <Ionicons
                                         name="chatbubble-outline"
                                         size={15}
-                                        color={theme.textSecondary}
+                                        color={
+                                          post.status === 'PUBLISHED'
+                                            ? colors.brand.jadeGreen
+                                            : theme.textSecondary
+                                        }
                                       />
                                       <Text
                                         style={[
                                           styles.metricText,
-                                          { color: theme.textSecondary },
+                                          {
+                                            color:
+                                              post.status === 'PUBLISHED'
+                                                ? colors.brand.jadeGreen
+                                                : theme.textSecondary,
+                                          },
                                         ]}
                                       >
                                         {post.commentsCount}
                                       </Text>
-                                    </View>
+                                    </Pressable>
                                     <View style={styles.metricItem}>
                                       <Ionicons
                                         name="arrow-redo-outline"
