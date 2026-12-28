@@ -10,12 +10,15 @@ export interface CommunityPost {
   comments_count: number;
   is_liked: boolean;
   is_bookmarked: boolean;
+  isVerified?: boolean;
+  isEdited?: boolean;
   publishedAt: string | null;
   author: {
     id: string;
     fullName: string;
     avatarUrl: string | null;
     role: string;
+    isVerifiedArtisan?: boolean;
   };
   village: {
     id: string;
@@ -82,9 +85,15 @@ export interface PostFeedItemDto {
   likesCount: number;
   commentsCount: number;
   sharesCount: number;
+  likes_count?: number;
+  comments_count?: number;
   isLiked?: boolean;
   isBookmarked?: boolean;
+  is_liked?: boolean;
+  is_bookmarked?: boolean;
   isVerified?: boolean;
+  isEdited?: boolean;
+  editedAt?: string | null;
   verifiedLabel?: string | null;
   publishedAt?: string | null;
   author: PostFeedAuthorDto;
@@ -218,6 +227,57 @@ export const FALLBACK_FEED_POSTS: PostFeedItemDto[] = [
   },
 ];
 
+export type CreatePostStatus = 'PUBLISHED' | 'PRIVATE';
+export type PostRegionCode = 'NORTH' | 'CENTRAL' | 'SOUTH';
+
+export interface CreatePostMediaInput {
+  mediaType: 'IMAGE' | 'VIDEO';
+  url: string;
+  caption?: string;
+  sortOrder?: number;
+}
+
+export interface CreatePostEvidenceInput {
+  title: string;
+  sourceUrl?: string;
+  imageUrl?: string;
+  artisanInterviewed?: string;
+  description?: string;
+}
+
+export interface CreatePostPayload {
+  status: CreatePostStatus;
+  villageId?: string;
+  proposedVillageName?: string;
+  proposedVillageProvince?: string;
+  proposedVillageRegion?: PostRegionCode;
+  title: string;
+  content?: string;
+  media?: CreatePostMediaInput[];
+  evidences?: CreatePostEvidenceInput[];
+}
+
+export interface UploadedMediaResponseDto {
+  url: string;
+  relativeUrl: string;
+  mediaType: 'IMAGE' | 'VIDEO';
+  mimeType: string;
+  size: number;
+}
+
+export interface CreatedPostResponseDto extends PostFeedItemDto {
+  status: CreatePostStatus;
+  priorityModeration?: boolean;
+  evidences?: Array<{
+    id: string;
+    title: string;
+    sourceUrl?: string | null;
+    imageUrl?: string | null;
+    artisanInterviewed?: string | null;
+    description?: string | null;
+  }>;
+}
+
 export const PostService = {
   getFeed(params?: {
     sort?: PostFeedSort;
@@ -302,6 +362,63 @@ export const PostService = {
       url: '/bookmarks',
       method: 'GET',
       params: { type, page, limit },
+      requiresAuth: true,
+    });
+  },
+
+  uploadMedia(asset: {
+    uri: string;
+    name: string;
+    mimeType: string;
+    webFile?: Blob | File;
+  }): Promise<UploadedMediaResponseDto> {
+    const formData = new FormData();
+    if (asset.webFile) {
+      formData.append('file', asset.webFile, asset.name);
+    } else {
+      formData.append('file', {
+        uri: asset.uri,
+        name: asset.name,
+        type: asset.mimeType,
+      } as unknown as Blob);
+    }
+
+    return requestData<UploadedMediaResponseDto>({
+      url: '/posts/media',
+      method: 'POST',
+      data: formData,
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      requiresAuth: true,
+    });
+  },
+
+  createPost(payload: CreatePostPayload): Promise<CreatedPostResponseDto> {
+    return requestData<CreatedPostResponseDto>({
+      url: '/posts',
+      method: 'POST',
+      data: payload,
+      requiresAuth: true,
+    });
+  },
+
+  updatePost(
+    postId: string,
+    payload: Partial<CreatePostPayload>
+  ): Promise<CreatedPostResponseDto> {
+    return requestData<CreatedPostResponseDto>({
+      url: `/posts/${encodeURIComponent(postId)}`,
+      method: 'PATCH',
+      data: payload,
+      requiresAuth: true,
+    });
+  },
+
+  deletePost(postId: string): Promise<{ deleted: boolean; postId: string }> {
+    return requestData<{ deleted: boolean; postId: string }>({
+      url: `/posts/${encodeURIComponent(postId)}`,
+      method: 'DELETE',
       requiresAuth: true,
     });
   },

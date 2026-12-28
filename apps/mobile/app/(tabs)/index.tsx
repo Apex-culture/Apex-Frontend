@@ -102,7 +102,6 @@ export default function HomeScreen() {
   const [heroIndex, setHeroIndex] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const { contentPaddingBottom } = useFloatingTabBarSpacing();
-  const theme = useAppTheme();
   const {
     isSmallPhone,
     isTablet,
@@ -540,7 +539,6 @@ export default function HomeScreen() {
                 {learningPacks.length} gói
               </Text>
             </View>
-            </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -622,6 +620,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  greeting: { gap: 2 },
+  greetTitle: {
+    fontSize: 25,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    fontFamily: SERIF_FONT,
+  },
+  greetSub: { fontSize: 13, color: colors.text.secondary },
   searchBarBright: {
     height: 48,
     backgroundColor: '#FFFFFF',

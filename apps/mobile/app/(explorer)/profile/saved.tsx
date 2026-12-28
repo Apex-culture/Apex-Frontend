@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -80,7 +81,10 @@ export default function SavedCollectionScreen() {
               </Pressable>
             </View>
           ) : items.length ? (
-            <View style={styles.list}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.list}
+            >
               {items.map((item) =>
                 item.targetType === 'POST' && item.post ? (
                   <CommunityPostCard key={item.targetId} post={item.post} />
@@ -127,7 +131,7 @@ export default function SavedCollectionScreen() {
                   onPress={() => void bookmarksQuery.fetchNextPage()}
                 />
               ) : null}
-            </View>
+            </ScrollView>
           ) : (
             <View style={styles.state}>
               <Text style={styles.stateTitle}>

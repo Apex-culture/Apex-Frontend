@@ -53,6 +53,7 @@ export interface AuthSessionUserInput {
   email?: string;
   phone_number?: string | null;
   avatar_url?: string | null;
+  cover_url?: string | null;
   bio?: string | null;
   role?: UserRole;
 }
@@ -89,6 +90,7 @@ interface MobileStoreValue {
     phone_number?: string | null;
     bio?: string | null;
     avatar_url?: string | null;
+    cover_url?: string | null;
     is_verified_artisan?: boolean;
     artisan_label?: string | null;
   }) => void;
@@ -174,6 +176,8 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
               : prev.phone_number,
           avatar_url:
             payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+          cover_url:
+            payload.cover_url !== undefined ? payload.cover_url : prev.cover_url,
           bio: payload.bio !== undefined ? payload.bio : prev.bio,
           role: nextRole,
           avatar_initials: computeInitials(resolvedName),
@@ -258,6 +262,8 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       bio: payload.bio !== undefined ? payload.bio : prev.bio,
       avatar_url:
         payload.avatar_url !== undefined ? payload.avatar_url : prev.avatar_url,
+      cover_url:
+        payload.cover_url !== undefined ? payload.cover_url : prev.cover_url,
       is_verified_artisan:
         payload.is_verified_artisan !== undefined
           ? payload.is_verified_artisan

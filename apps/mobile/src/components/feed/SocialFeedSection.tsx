@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import { SERIF_FONT, SOFT_SHADOW } from '@/components/ui';
@@ -169,6 +169,28 @@ export function SocialFeedSection() {
     };
   }, [sort]);
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void PostService.getFeed({
+        sort,
+        page: 1,
+        limit: Math.max(PAGE_LIMIT, page * PAGE_LIMIT),
+      })
+        .then((res) => {
+          if (!active || res.items.length === 0) return;
+          setPosts(res.items);
+          setHasMore(res.meta.hasMore);
+        })
+        .catch(() => {
+          // Keep current visible list on silent focus sync failure
+        });
+      return () => {
+        active = false;
+      };
+    }, [sort, page])
+  );
+
   const handleSortChange = (nextSort: PostFeedSort) => {
     if (nextSort === sort) return;
     setStatus('loading');
@@ -282,6 +304,7 @@ export function SocialFeedSection() {
                       </View>
                       <Text style={styles.timestamp}>
                         {formatRelativeDate(post.publishedAt)}
+                        {post.isEdited ? ' · Đã chỉnh sửa' : ''}
                       </Text>
                     </View>
                   </View>
@@ -333,22 +356,63 @@ export function SocialFeedSection() {
                 </Pressable>
                 <PostActionBar
                   postId={post.id}
-                  likesCount={post.likesCount ?? 0}
-                  isLiked={post.isLiked ?? false}
-                  isBookmarked={post.isBookmarked ?? false}
+                  likesCount={post.likesCount ?? post.likes_count ?? 0}
+                  isLiked={post.isLiked ?? post.is_liked ?? false}
+                  isBookmarked={post.isBookmarked ?? post.is_bookmarked ?? false}
+                  onLikeChanged={({ isLiked: nextLiked, likesCount: nextCount }) => {
+                    setPosts((prev) =>
+                      prev.map((item) =>
+                        item.id === post.id
+                          ? {
+                              ...item,
+                              isLiked: nextLiked,
+                              is_liked: nextLiked,
+                              likesCount: nextCount,
+                              likes_count: nextCount,
+                            }
+                          : item
+                      )
+                    );
+                  }}
+                  onBookmarkChanged={(nextBookmarked) => {
+                    setPosts((prev) =>
+                      prev.map((item) =>
+                        item.id === post.id
+                          ? {
+                              ...item,
+                              isBookmarked: nextBookmarked,
+                              is_bookmarked: nextBookmarked,
+                            }
+                          : item
+                      )
+                    );
+                  }}
                 />
-                <View style={styles.commentCount}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Xem và viết bình luận, ${post.commentsCount ?? post.comments_count ?? 0} bình luận`}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/posts/[postId]',
+                      params: { postId: post.id, focus: 'comments' },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.commentCount,
+                    pressed && styles.commentCountPressed,
+                  ]}
+                >
                   <View style={styles.statItem}>
                     <Ionicons
                       name="chatbubble-outline"
-                      size={14}
-                      color={colors.text.secondary}
+                      size={15}
+                      color={colors.brand.jadeGreen}
                     />
-                    <Text style={styles.statText}>
-                      {post.commentsCount ?? 0} bình luận
+                    <Text style={styles.commentCountText}>
+                      {post.commentsCount ?? post.comments_count ?? 0} bình luận
                     </Text>
                   </View>
-                </View>
+                </Pressable>
               </View>
             );
           })}
@@ -435,7 +499,20 @@ const styles = StyleSheet.create({
   cardContent: { gap: 10 },
   commentCount: {
     alignSelf: 'flex-end',
-    paddingTop: 2,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
+  },
+  commentCountPressed: {
+    backgroundColor: colors.surface.parchment,
+    opacity: 0.85,
+  },
+  commentCountText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.brand.jadeGreen,
   },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 38, height: 38, borderRadius: 19 },
