@@ -1,5 +1,13 @@
 import React from 'react';
-import { Image, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import {
+  Image,
+  Platform,
+  StatusBar,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { colors } from '@apex/shared';
 import { useAppTheme } from '@/theme/useAppTheme';
@@ -207,6 +215,12 @@ export function HeritageMobileCanvas({
   style?: ViewStyle;
 }) {
   const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const androidTopInset =
+    Platform.OS === 'android'
+      ? Math.max(insets.top, StatusBar.currentHeight ?? 0)
+      : 0;
+
   return (
     <View
       style={[
@@ -220,7 +234,10 @@ export function HeritageMobileCanvas({
       <View
         style={[
           styles.phoneCanvas,
-          { backgroundColor: theme.surface },
+          {
+            backgroundColor: theme.surface,
+            paddingTop: androidTopInset,
+          },
           style,
         ]}
       >
