@@ -10,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, type UiDemoState } from '@apex/shared';
 import { PrimaryButton, SecondaryButton } from './Buttons';
+import { HeritageWheelLoader } from './ApexAnimations';
 import { SOFT_SHADOW } from './HeritageDecorations';
 import { HeritageLoader } from './HeritageLoader';
 
@@ -145,7 +146,7 @@ export function StateContainer({
     return (
       <View style={styles.skeletonWrap}>
         <View style={[styles.stateBox, SOFT_SHADOW, { margin: 0 }]}>
-          <HeritageLoader size="lg" />
+          <HeritageWheelLoader size={88} />
           <Text style={styles.stateTitle}>Đang tải tư liệu di sản...</Text>
           <Text style={styles.stateDesc}>
             Kết nối kho dữ liệu làng nghề Việt Nam

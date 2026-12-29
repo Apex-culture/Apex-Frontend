@@ -27,6 +27,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Circle, Ellipse, Line, Path } from 'react-native-svg';
 import { colors, radii } from '@apex/shared';
 import { SERIF_FONT, SOFT_SHADOW } from './HeritageDecorations';
 
@@ -417,52 +418,188 @@ export function OverlapStatCard({
 }
 
 /* --------------------------------------------------------------------------
- * 6. Terracotta Wheel Loader (Nawsome/wet-mayfly-23) & Shimmer Skeleton
+ * 6. Terracotta Hamster Wheel Loader (Nawsome/wet-mayfly-23) & Shimmer Skeleton
  * -------------------------------------------------------------------------- */
 export function HeritageWheelLoader({
-  size = 54,
+  size = 86,
   label,
 }: {
   size?: number;
   label?: string;
 }) {
-  const spin = useRef(new Animated.Value(0)).current;
+  const wheelSpin = useRef(new Animated.Value(0)).current;
+  const runCycle = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(spin, {
+    const spinLoop = Animated.loop(
+      Animated.timing(wheelSpin, {
         toValue: 1,
         duration: 1000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
     );
-    loop.start();
-    return () => loop.stop();
-  }, [spin]);
+    const runLoop = Animated.loop(
+      Animated.timing(runCycle, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+    spinLoop.start();
+    runLoop.start();
+    return () => {
+      spinLoop.stop();
+      runLoop.stop();
+    };
+  }, [wheelSpin, runCycle]);
 
-  const rotate = spin.interpolate({
+  const wheelRotate = wheelSpin.interpolate({
     inputRange: [0, 1],
     outputRange: ['0deg', '-360deg'],
   });
+  const bodyBounceY = runCycle.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, -2.5, 0],
+  });
+  const bodyTilt = runCycle.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['3deg', '-2deg', '3deg'],
+  });
+  const frontLegRotate = runCycle.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['32deg', '-28deg', '32deg'],
+  });
+  const backLegRotate = runCycle.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['-34deg', '26deg', '-34deg'],
+  });
+
+  const scale = size / 100;
 
   return (
     <View style={styles.loaderWrap}>
-      <Animated.View
-        style={[
-          styles.wheelOuter,
-          {
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            transform: [{ rotate }],
-          },
-        ]}
+      <View
+        style={{
+          width: size,
+          height: size,
+          alignItems: 'center',
+          justifyContent: 'center',
+          position: 'relative',
+        }}
       >
-        <View style={styles.wheelSpokeH} />
-        <View style={styles.wheelSpokeV} />
-        <View style={styles.wheelHub} />
-      </Animated.View>
+        {/* Spinning Spokes Behind Hamster */}
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { transform: [{ rotate: wheelRotate }] },
+          ]}
+        >
+          <Svg width={size} height={size} viewBox="0 0 100 100">
+            <Circle
+              cx="50"
+              cy="50"
+              r="44"
+              fill="#FAF6E9"
+              stroke="#D6B85A"
+              strokeWidth="5"
+            />
+            <Line x1="50" y1="8" x2="50" y2="92" stroke="#E2CC88" strokeWidth="2.5" />
+            <Line x1="8" y1="50" x2="92" y2="50" stroke="#E2CC88" strokeWidth="2.5" />
+            <Line x1="20" y1="20" x2="80" y2="80" stroke="#E2CC88" strokeWidth="2" />
+            <Line x1="80" y1="20" x2="20" y2="80" stroke="#E2CC88" strokeWidth="2" />
+            <Circle cx="50" cy="50" r="6" fill="#17634B" />
+          </Svg>
+        </Animated.View>
+
+        {/* Running Terracotta Hamster */}
+        <Animated.View
+          style={{
+            position: 'absolute',
+            bottom: 11 * scale,
+            width: 66 * scale,
+            height: 44 * scale,
+            transform: [{ translateY: bodyBounceY }, { rotate: bodyTilt }],
+          }}
+        >
+          {/* Animated Back Legs */}
+          <Animated.View
+            style={{
+              position: 'absolute',
+              right: 12 * scale,
+              bottom: 1 * scale,
+              transform: [{ rotate: backLegRotate }],
+            }}
+          >
+            <Svg width={16 * scale} height={16 * scale} viewBox="0 0 16 16">
+              <Path d="M4 2 L12 2 L10 13 L5 13 Z" fill="#C97A4A" />
+              <Ellipse cx="8" cy="14" rx="4" ry="2" fill="#E89A8A" />
+            </Svg>
+          </Animated.View>
+
+          {/* Animated Front Legs */}
+          <Animated.View
+            style={{
+              position: 'absolute',
+              left: 14 * scale,
+              bottom: 1 * scale,
+              transform: [{ rotate: frontLegRotate }],
+            }}
+          >
+            <Svg width={14 * scale} height={15 * scale} viewBox="0 0 14 15">
+              <Path d="M4 2 L10 2 L9 12 L5 12 Z" fill="#E8B98A" />
+              <Ellipse cx="7" cy="13" rx="3.5" ry="2" fill="#F4C2B2" />
+            </Svg>
+          </Animated.View>
+
+          {/* Hamster Body, Head, Ear, Eye, Nose & Tail */}
+          <Svg width={66 * scale} height={42 * scale} viewBox="0 0 66 42">
+            {/* Tail */}
+            <Ellipse cx="61" cy="24" rx="4.5" ry="3" fill="#F4C2B2" />
+            {/* Chubby Cream & Terracotta Body */}
+            <Ellipse cx="39" cy="22" rx="20" ry="13" fill="#F6EBC9" />
+            <Path
+              d="M22 16 C28 8, 50 8, 57 18 C52 14, 30 14, 22 16 Z"
+              fill="#C97A4A"
+            />
+            {/* Head */}
+            <Ellipse cx="18" cy="20" rx="12" ry="10.5" fill="#C97A4A" />
+            {/* Cheek */}
+            <Ellipse cx="19" cy="24" rx="7.5" ry="5.5" fill="#F6EBC9" />
+            {/* Ear */}
+            <Circle cx="24" cy="11" r="4.5" fill="#C97A4A" />
+            <Circle cx="24" cy="11" r="2.6" fill="#F4C2B2" />
+            {/* Eye */}
+            <Circle cx="14.5" cy="17.5" r="2.2" fill="#183F32" />
+            <Circle cx="13.8" cy="16.8" r="0.7" fill="#FFFFFF" />
+            {/* Nose */}
+            <Ellipse cx="6.5" cy="20" rx="2" ry="1.6" fill="#E89A8A" />
+          </Svg>
+        </Animated.View>
+
+        {/* Outer Gold Wheel Rim Overlay */}
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Svg width={size} height={size} viewBox="0 0 100 100">
+            <Circle
+              cx="50"
+              cy="50"
+              r="44"
+              fill="none"
+              stroke="#D6B85A"
+              strokeWidth="5.5"
+            />
+            <Circle
+              cx="50"
+              cy="50"
+              r="47"
+              fill="none"
+              stroke="#A96F4C"
+              strokeWidth="1.5"
+            />
+          </Svg>
+        </View>
+      </View>
       {label ? <Text style={styles.loaderLabel}>{label}</Text> : null}
     </View>
   );
