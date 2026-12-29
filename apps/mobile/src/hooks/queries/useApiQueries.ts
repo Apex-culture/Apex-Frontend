@@ -363,6 +363,31 @@ export function useToggleBookmarkMutation() {
   });
 }
 
+export function useSharePostMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, caption }: { postId: string; caption?: string }) =>
+      PostService.sharePost(postId, caption),
+    onSuccess: (result) => {
+      const updatePost = (post: CommunityPost) =>
+        post.id === result.post_id
+          ? {
+              ...post,
+              shares_count: result.sharesCount,
+              sharesCount: result.sharesCount,
+            }
+          : post;
+      queryClient.setQueryData<CommunityPost[]>(queryKeys.posts.list(), (posts) =>
+        posts?.map(updatePost)
+      );
+      queryClient.setQueryData(
+        queryKeys.posts.detail(result.post_id),
+        (post: CommunityPost | undefined) => (post ? updatePost(post) : post)
+      );
+    },
+  });
+}
+
 // Comments & Comment Reporting (AV-18)
 export function usePostCommentsQuery(postId: string, enabled = true) {
   return useInfiniteQuery({

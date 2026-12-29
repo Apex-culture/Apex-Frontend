@@ -1,6 +1,7 @@
 import { requestData } from '../http/httpClient';
 
 export type BookmarkTargetType = 'POST' | 'CRAFT_VILLAGE';
+export const SHARE_CAPTION_MAX_LENGTH = 500;
 
 export interface CommunityPost {
   id: string;
@@ -8,6 +9,8 @@ export interface CommunityPost {
   content: string;
   likes_count: number;
   comments_count: number;
+  shares_count?: number;
+  sharesCount?: number;
   is_liked: boolean;
   is_bookmarked: boolean;
   isVerified?: boolean;
@@ -87,6 +90,7 @@ export interface PostFeedItemDto {
   sharesCount: number;
   likes_count?: number;
   comments_count?: number;
+  shares_count?: number;
   isLiked?: boolean;
   isBookmarked?: boolean;
   is_liked?: boolean;
@@ -278,6 +282,54 @@ export interface CreatedPostResponseDto extends PostFeedItemDto {
   }>;
 }
 
+export interface PostShareItem {
+  id: string;
+  postId: string;
+  shareType: 'ACCOUNT' | 'LINK';
+  caption: string | null;
+  createdAt: string;
+  post: {
+    id: string;
+    title: string;
+    content: string;
+    isVerified: boolean;
+    likesCount: number;
+    commentsCount: number;
+    sharesCount: number;
+    publishedAt: string | null;
+    createdAt: string;
+    author: {
+      id: string;
+      fullName: string;
+      avatarUrl: string | null;
+      role: string;
+      isVerifiedArtisan: boolean;
+    };
+    village: {
+      id: string;
+      name: string;
+      slug: string;
+      province: string;
+      region?: 'NORTH' | 'CENTRAL' | 'SOUTH';
+    } | null;
+    media: PostFeedMediaDto[];
+  };
+}
+
+export interface SharePostResult {
+  share: PostShareItem;
+  post_id: string;
+  shares_count: number;
+  sharesCount: number;
+}
+
+export interface DeletePostShareResult {
+  deletedShareId: string;
+  post_id: string;
+  shares_count: number;
+  sharesCount: number;
+}
+
 export const PostService = {
   getFeed(params?: {
     sort?: PostFeedSort;
@@ -333,6 +385,23 @@ export const PostService = {
     return requestData({
       url: `/posts/${encodeURIComponent(postId)}/like`,
       method: 'POST',
+      requiresAuth: true,
+    });
+  },
+
+  sharePost(postId: string, caption?: string): Promise<SharePostResult> {
+    return requestData<SharePostResult>({
+      url: `/posts/${encodeURIComponent(postId)}/share`,
+      method: 'POST',
+      data: caption?.trim() ? { caption: caption.trim() } : {},
+      requiresAuth: true,
+    });
+  },
+
+  deletePostShare(shareId: string): Promise<DeletePostShareResult> {
+    return requestData<DeletePostShareResult>({
+      url: `/posts/shares/${encodeURIComponent(shareId)}`,
+      method: 'DELETE',
       requiresAuth: true,
     });
   },

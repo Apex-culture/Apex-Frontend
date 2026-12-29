@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MobileStoreProvider } from '@/services/MobileStoreContext';
 import { QueryProvider } from '@/services/query/QueryProvider';
 import { AuthRequiredModal } from '@/components/ui/AuthRequiredModal';
+import { GlobalToast } from '@/components/ui/GlobalToast';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 function RootNavigator() {
@@ -31,6 +32,7 @@ function RootNavigator() {
         }}
       />
       <AuthRequiredModal />
+      <GlobalToast />
     </>
   );
 }

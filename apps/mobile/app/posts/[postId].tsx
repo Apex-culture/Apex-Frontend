@@ -39,6 +39,8 @@ function toCommunityPost(post: PostFeedItemDto): CommunityPost {
     content: post.content,
     likes_count: post.likesCount,
     comments_count: post.commentsCount,
+    shares_count: post.sharesCount,
+    sharesCount: post.sharesCount,
     is_liked: post.isLiked ?? false,
     is_bookmarked: post.isBookmarked ?? false,
     isVerified: post.isVerified,
@@ -312,6 +314,13 @@ export default function CommunityPostDetailScreen() {
                 likesCount={post.likes_count ?? 0}
                 isLiked={Boolean(post.is_liked)}
                 isBookmarked={Boolean(post.is_bookmarked)}
+                sharesCount={post.shares_count ?? post.sharesCount ?? 0}
+                postPreview={{
+                  title: post.title,
+                  authorName: post.author.fullName,
+                  villageName: post.village?.name ?? null,
+                  thumbnailUrl: post.media?.[0]?.url ?? null,
+                }}
               />
             </View>
 

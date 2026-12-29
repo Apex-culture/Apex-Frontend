@@ -366,6 +366,13 @@ export function SocialFeedSection() {
                   likesCount={post.likesCount ?? post.likes_count ?? 0}
                   isLiked={post.isLiked ?? post.is_liked ?? false}
                   isBookmarked={post.isBookmarked ?? post.is_bookmarked ?? false}
+                  sharesCount={post.sharesCount ?? post.shares_count ?? 0}
+                  postPreview={{
+                    title: post.title,
+                    authorName: post.author.fullName,
+                    villageName: post.village?.name ?? null,
+                    thumbnailUrl: mediaUrl ?? null,
+                  }}
                   onLikeChanged={({ isLiked: nextLiked, likesCount: nextCount }) => {
                     setPosts((prev) =>
                       prev.map((item) =>
@@ -389,6 +396,19 @@ export function SocialFeedSection() {
                               ...item,
                               isBookmarked: nextBookmarked,
                               is_bookmarked: nextBookmarked,
+                            }
+                          : item
+                      )
+                    );
+                  }}
+                  onShareChanged={(nextSharesCount) => {
+                    setPosts((prev) =>
+                      prev.map((item) =>
+                        item.id === post.id
+                          ? {
+                              ...item,
+                              sharesCount: nextSharesCount,
+                              shares_count: nextSharesCount,
                             }
                           : item
                       )

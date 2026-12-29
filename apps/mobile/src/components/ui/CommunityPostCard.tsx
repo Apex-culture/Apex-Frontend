@@ -62,6 +62,13 @@ export function CommunityPostCard({ post }: { post: CommunityPost }) {
         likesCount={post.likes_count}
         isLiked={post.is_liked}
         isBookmarked={post.is_bookmarked}
+        sharesCount={post.shares_count ?? post.sharesCount ?? 0}
+        postPreview={{
+          title: post.title,
+          authorName: post.author.fullName,
+          villageName: post.village?.name ?? null,
+          thumbnailUrl: imageUrl ?? null,
+        }}
       />
       <Pressable
         accessibilityRole="button"

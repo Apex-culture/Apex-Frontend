@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -47,6 +48,14 @@ interface AuthPromptState {
   reason: string;
 }
 
+export type ToastTone = 'success' | 'error' | 'info';
+
+export interface ToastState {
+  id: number;
+  message: string;
+  tone: ToastTone;
+}
+
 export interface AuthSessionUserInput {
   id?: string;
   name?: string;
@@ -79,6 +88,8 @@ interface MobileStoreValue {
   authPrompt: AuthPromptState;
   dismissAuthPrompt: () => void;
   requireAuth: (reason: string, onAuthed: () => void, title?: string) => void;
+  toast: ToastState | null;
+  showToast: (message: string, tone?: ToastTone) => void;
   signInDemo: (name?: string, email?: string, role?: UserRole) => void;
   signInWithAccount: (name: string, email: string) => void;
   completeAuthSession: (payload: AuthSessionUserInput) => void;
@@ -118,6 +129,27 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     visible: false,
     reason: '',
   });
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string, tone: ToastTone = 'success') => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToast({ id: Date.now(), message, tone });
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const publicArtisans = ARTISANS_MOCK.filter(isPubliclyVisibleArtisan);
 
@@ -360,6 +392,8 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         authPrompt,
         dismissAuthPrompt,
         requireAuth,
+        toast,
+        showToast,
         signInDemo,
         signInWithAccount,
         completeAuthSession,
