@@ -13,7 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
@@ -26,6 +26,7 @@ import {
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { VillageService } from '@/services/api/village.service';
+import { UserService } from '@/services/api/user.service';
 import {
   PostService,
   REGION_LABELS,
@@ -108,9 +109,13 @@ function notify(title: string, message: string) {
 
 export default function CreatePostScreen() {
   const router = useRouter();
+  const { editId } = useLocalSearchParams<{ editId?: string }>();
+  const isEditMode = Boolean(editId && editId.trim().length > 0);
   const theme = useAppTheme();
   const { isAuthenticated, user } = useMobileStore();
 
+  const [editLoading, setEditLoading] = useState(isEditMode);
+  const [editLoadError, setEditLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [villageMode, setVillageMode] = useState<'existing' | 'propose'>(
@@ -159,17 +164,87 @@ export default function CreatePostScreen() {
 
       setVillages(mapped);
       setVillagesStatus(mapped.length > 0 ? 'loaded' : 'empty');
-      if (mapped.length > 0 && !selectedVillageId) {
+      if (mapped.length > 0 && !selectedVillageId && !isEditMode) {
         setSelectedVillageId(mapped[0].id);
       }
     } catch {
       setVillagesStatus('error');
     }
-  }, [selectedVillageId]);
+  }, [selectedVillageId, isEditMode]);
 
   useEffect(() => {
     void loadVillages();
   }, [loadVillages]);
+
+  useEffect(() => {
+    if (!isEditMode || !editId || !isAuthenticated) {
+      setEditLoading(false);
+      return;
+    }
+
+    let active = true;
+    (async () => {
+      setEditLoading(true);
+      setEditLoadError(null);
+      try {
+        const post = await UserService.getMyPostById(editId);
+        if (!active) return;
+
+        if (post.status === 'PRIVATE' && post.rejectionOrHideReason) {
+          setEditLoadError(
+            'Không thể chỉnh sửa bài viết đã bị gỡ do vi phạm.',
+          );
+          return;
+        }
+
+        setTitle(post.title);
+        setContent(post.content ?? '');
+        if (post.proposedVillageName) {
+          setVillageMode('propose');
+          setProposedName(post.proposedVillageName);
+          setProposedProvince(post.proposedVillageProvince ?? '');
+          setProposedRegion(post.proposedVillageRegion ?? '');
+          setSelectedVillageId('');
+        } else {
+          setVillageMode('existing');
+          setSelectedVillageId(post.villageId ?? post.village?.id ?? '');
+        }
+
+        setMediaItems(
+          (post.media ?? []).map((m, idx) => ({
+            localId: m.id || `existing-media-${idx}`,
+            mediaType: m.mediaType === 'VIDEO' ? 'VIDEO' : 'IMAGE',
+            url: m.url,
+            caption: m.caption ?? '',
+          })),
+        );
+
+        setEvidences(
+          (post.evidences ?? []).map((ev, idx) => ({
+            localId: ev.id || `existing-ev-${idx}`,
+            title: ev.title,
+            artisanInterviewed: ev.artisanInterviewed ?? '',
+            sourceUrl: ev.sourceUrl ?? '',
+            imageUrl: ev.imageUrl ?? '',
+            description: ev.description ?? '',
+          })),
+        );
+      } catch (err) {
+        if (!active) return;
+        setEditLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải thông tin bài viết để chỉnh sửa.',
+        );
+      } finally {
+        if (active) setEditLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [isEditMode, editId, isAuthenticated]);
 
   const filteredVillages = villages.filter((v) => {
     const q = villageSearch.trim().toLowerCase();
@@ -472,15 +547,19 @@ export default function CreatePostScreen() {
     setFormError(null);
     setSubmittingStatus(targetStatus);
     try {
-      await PostService.createPost({
+      const payload = {
         status: targetStatus,
         title: trimmedTitle,
         content: trimmedContent || undefined,
         ...(villageMode === 'existing' && selectedVillageId
-          ? { villageId: selectedVillageId }
+          ? {
+              villageId: selectedVillageId,
+              proposedVillageName: undefined,
+            }
           : {}),
         ...(villageMode === 'propose' && proposedName.trim()
           ? {
+              villageId: undefined,
               proposedVillageName: proposedName.trim(),
               ...(proposedProvince.trim()
                 ? { proposedVillageProvince: proposedProvince.trim() }
@@ -490,18 +569,28 @@ export default function CreatePostScreen() {
           : {}),
         media: readyMedia,
         evidences: preparedEvidences,
-      });
+      };
 
-      const msg = isPublish
-        ? 'Đã đăng bài viết thành công! Bài viết đang chờ Admin xác minh.'
-        : 'Đã lưu bài viết ở chế độ riêng tư (Bản nháp).';
-      notify('Thành công', msg);
-      router.replace('/(tabs)/feed');
+      if (isEditMode && editId) {
+        await PostService.updatePost(editId, payload);
+        const msg = isPublish
+          ? 'Đã cập nhật bài viết thành công! Thay đổi đã hiển thị ngay trên bảng tin.'
+          : 'Đã lưu thay đổi bài viết ở chế độ riêng tư.';
+        notify('Thành công', msg);
+        router.back();
+      } else {
+        await PostService.createPost(payload);
+        const msg = isPublish
+          ? 'Đã đăng bài viết thành công! Bài viết đang chờ Admin xác minh.'
+          : 'Đã lưu bài viết ở chế độ riêng tư (Bản nháp).';
+        notify('Thành công', msg);
+        router.replace('/(tabs)/feed');
+      }
     } catch (err) {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Không thể tạo bài viết. Vui lòng thử lại.';
+          : 'Không thể lưu bài viết. Vui lòng thử lại.';
       setFormError(msg);
       notify('Không thể lưu bài viết', msg);
     } finally {
@@ -530,6 +619,43 @@ export default function CreatePostScreen() {
             />
             <SecondaryButton
               label="Quay lại Bảng tin"
+              onPress={() => router.back()}
+            />
+          </View>
+        </SafeAreaView>
+      </HeritageMobileCanvas>
+    );
+  }
+
+  if (editLoading) {
+    return (
+      <HeritageMobileCanvas showTopClouds showBottomWaves>
+        <SafeAreaView style={styles.safe}>
+          <View style={styles.authGateCard}>
+            <ActivityIndicator color={colors.brand.jadeGreen} />
+            <Text style={styles.authGateSub}>
+              Đang tải nội dung bài viết...
+            </Text>
+          </View>
+        </SafeAreaView>
+      </HeritageMobileCanvas>
+    );
+  }
+
+  if (editLoadError) {
+    return (
+      <HeritageMobileCanvas showTopClouds showBottomWaves>
+        <SafeAreaView style={styles.safe}>
+          <View style={styles.authGateCard}>
+            <Ionicons
+              name="alert-circle-outline"
+              size={40}
+              color={colors.semantic.error}
+            />
+            <Text style={styles.authGateTitle}>Không thể chỉnh sửa</Text>
+            <Text style={styles.authGateSub}>{editLoadError}</Text>
+            <SecondaryButton
+              label="Quay lại"
               onPress={() => router.back()}
             />
           </View>
@@ -578,7 +704,7 @@ export default function CreatePostScreen() {
               />
             </Pressable>
             <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
-              Tạo bài viết mới
+              {isEditMode ? 'Chỉnh sửa bài viết' : 'Tạo bài viết mới'}
             </Text>
             <View style={styles.headerSpacer} />
           </View>
@@ -1037,7 +1163,11 @@ export default function CreatePostScreen() {
             />
             <PrimaryButton
               label={
-                submittingStatus === 'PUBLISHED' ? 'Đang đăng...' : 'Đăng bài'
+                submittingStatus === 'PUBLISHED'
+                  ? 'Đang lưu...'
+                  : isEditMode
+                  ? 'Lưu thay đổi'
+                  : 'Đăng bài'
               }
               onPress={() => handleSubmit('PUBLISHED')}
               disabled={isBusy}

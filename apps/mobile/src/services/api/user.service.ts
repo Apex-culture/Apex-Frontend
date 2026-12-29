@@ -5,6 +5,7 @@ import type {
   Village,
 } from '@apex/shared';
 import { requestData } from '../http/httpClient';
+import type { PostShareItem } from './post.service';
 
 export interface ExplorerAchievementsData {
   points: number;
@@ -32,6 +33,7 @@ export interface PersonalProfileData {
   fullName: string;
   role: 'MEMBER' | 'ARTISAN' | 'ADMIN';
   avatarUrl: string | null;
+  coverUrl?: string | null;
   bio: string | null;
   isActive: boolean;
   isVerifiedArtisan: boolean;
@@ -46,6 +48,7 @@ export interface UpdatePersonalProfilePayload {
   email?: string;
   phoneNumber?: string | null;
   avatarUrl?: string | null;
+  coverUrl?: string | null;
   bio?: string | null;
   currentPassword?: string;
   newPassword?: string;
@@ -58,11 +61,18 @@ export interface MyPostSummary {
   status: 'PUBLISHED' | 'PRIVATE';
   isVerified: boolean;
   isEdited: boolean;
+  editedAt?: string | null;
   likesCount: number;
   commentsCount: number;
   sharesCount: number;
   rejectionOrHideReason: string | null;
+  villageId?: string | null;
+  proposedVillageName?: string | null;
+  proposedVillageProvince?: string | null;
+  proposedVillageRegion?: 'NORTH' | 'CENTRAL' | 'SOUTH' | null;
+  publishedAt?: string | null;
   createdAt: string;
+  updatedAt?: string;
   village: {
     id: string;
     name: string;
@@ -72,8 +82,18 @@ export interface MyPostSummary {
   } | null;
   media?: Array<{
     id: string;
-    mediaType: string;
+    mediaType: 'IMAGE' | 'VIDEO';
     url: string;
+    caption?: string | null;
+    sortOrder?: number;
+  }>;
+  evidences?: Array<{
+    id: string;
+    title: string;
+    sourceUrl?: string | null;
+    imageUrl?: string | null;
+    artisanInterviewed?: string | null;
+    description?: string | null;
   }>;
 }
 
@@ -117,9 +137,18 @@ export const UserService = {
     });
   },
 
-  getMyPosts(): Promise<MyPostSummary[]> {
+  getMyPosts(status?: 'PUBLISHED' | 'PRIVATE'): Promise<MyPostSummary[]> {
     return requestData<MyPostSummary[]>({
       url: '/users/me/posts',
+      method: 'GET',
+      ...(status ? { params: { status } } : {}),
+      requiresAuth: true,
+    });
+  },
+
+  getMyPostById(postId: string): Promise<MyPostSummary> {
+    return requestData<MyPostSummary>({
+      url: `/users/me/posts/${encodeURIComponent(postId)}`,
       method: 'GET',
       requiresAuth: true,
     });
@@ -128,6 +157,14 @@ export const UserService = {
   getMySaved(): Promise<MySavedSummary> {
     return requestData<MySavedSummary>({
       url: '/users/me/saved',
+      method: 'GET',
+      requiresAuth: true,
+    });
+  },
+
+  getMyShares(): Promise<PostShareItem[]> {
+    return requestData<PostShareItem[]>({
+      url: '/users/me/shares',
       method: 'GET',
       requiresAuth: true,
     });

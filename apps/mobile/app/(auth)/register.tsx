@@ -77,6 +77,7 @@ export default function RegisterScreen() {
   const [craftVillageType, setCraftVillageType] = useState('');
   const [artisanTitle, setArtisanTitle] = useState('');
   const [proofDoc, setProofDoc] = useState<ProofDocument | null>(null);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -386,14 +387,29 @@ export default function RegisterScreen() {
           <View style={[styles.formCard, SOFT_SHADOW]}>
             <View style={styles.field}>
               <Text style={styles.label}>Họ và tên</Text>
-              <View style={styles.inputRow}>
-                <Ionicons name="person-outline" size={18} color={colors.text.secondary} />
+              <View
+                style={[
+                  styles.inputRow,
+                  focusedField === 'fullName' && styles.inputRowFocused,
+                ]}
+              >
+                <Ionicons
+                  name="person-outline"
+                  size={19}
+                  color={
+                    focusedField === 'fullName'
+                      ? colors.brand.jadeGreen
+                      : colors.text.secondary
+                  }
+                />
                 <TextInput
                   value={fullName}
                   onChangeText={(value) => {
                     setFullName(value);
                     clearError();
                   }}
+                  onFocus={() => setFocusedField('fullName')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="Nguyễn Minh Anh"
                   placeholderTextColor={colors.text.secondary}
                   style={styles.input}
@@ -403,14 +419,29 @@ export default function RegisterScreen() {
 
             <View style={styles.field}>
               <Text style={styles.label}>Email</Text>
-              <View style={styles.inputRow}>
-                <Ionicons name="mail-outline" size={18} color={colors.text.secondary} />
+              <View
+                style={[
+                  styles.inputRow,
+                  focusedField === 'email' && styles.inputRowFocused,
+                ]}
+              >
+                <Ionicons
+                  name="mail-outline"
+                  size={19}
+                  color={
+                    focusedField === 'email'
+                      ? colors.brand.jadeGreen
+                      : colors.text.secondary
+                  }
+                />
                 <TextInput
                   value={email}
                   onChangeText={(value) => {
                     setEmail(value);
                     clearError();
                   }}
+                  onFocus={() => setFocusedField('email')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="minh.anh@apex-culture.vn"
                   placeholderTextColor={colors.text.secondary}
                   keyboardType="email-address"
@@ -422,11 +453,20 @@ export default function RegisterScreen() {
 
             <View style={styles.field}>
               <Text style={styles.label}>Mật khẩu</Text>
-              <View style={styles.inputRow}>
+              <View
+                style={[
+                  styles.inputRow,
+                  focusedField === 'password' && styles.inputRowFocused,
+                ]}
+              >
                 <Ionicons
                   name="lock-closed-outline"
-                  size={18}
-                  color={colors.text.secondary}
+                  size={19}
+                  color={
+                    focusedField === 'password'
+                      ? colors.brand.jadeGreen
+                      : colors.text.secondary
+                  }
                 />
                 <TextInput
                   value={password}
@@ -434,6 +474,8 @@ export default function RegisterScreen() {
                     setPassword(value);
                     clearError();
                   }}
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="••••••••••"
                   placeholderTextColor={colors.text.secondary}
                   secureTextEntry={!showPassword}
@@ -458,11 +500,20 @@ export default function RegisterScreen() {
 
             <View style={styles.field}>
               <Text style={styles.label}>Xác nhận mật khẩu</Text>
-              <View style={styles.inputRow}>
+              <View
+                style={[
+                  styles.inputRow,
+                  focusedField === 'confirmPassword' && styles.inputRowFocused,
+                ]}
+              >
                 <Ionicons
                   name="lock-closed-outline"
-                  size={18}
-                  color={colors.text.secondary}
+                  size={19}
+                  color={
+                    focusedField === 'confirmPassword'
+                      ? colors.brand.jadeGreen
+                      : colors.text.secondary
+                  }
                 />
                 <TextInput
                   value={confirmPassword}
@@ -470,6 +521,8 @@ export default function RegisterScreen() {
                     setConfirmPassword(value);
                     clearError();
                   }}
+                  onFocus={() => setFocusedField('confirmPassword')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="••••••••••"
                   placeholderTextColor={colors.text.secondary}
                   secureTextEntry={!showConfirmPassword}
@@ -549,13 +602,20 @@ export default function RegisterScreen() {
           {/* Full Name */}
           <View style={styles.field}>
             <Text style={styles.label}>Họ và tên</Text>
-            <View style={styles.plainInputWrap}>
+            <View
+              style={[
+                styles.plainInputWrap,
+                focusedField === 'aFullName' && styles.inputRowFocused,
+              ]}
+            >
               <TextInput
                 value={fullName}
                 onChangeText={(value) => {
                   setFullName(value);
                   clearError();
                 }}
+                onFocus={() => setFocusedField('aFullName')}
+                onBlur={() => setFocusedField(null)}
                 placeholder="Trần Văn Bảy"
                 placeholderTextColor={colors.text.secondary}
                 style={styles.input}
@@ -567,13 +627,20 @@ export default function RegisterScreen() {
           <View style={styles.twoColRow}>
             <View style={[styles.field, styles.halfCol]}>
               <Text style={styles.label}>Email</Text>
-              <View style={styles.plainInputWrap}>
+              <View
+                style={[
+                  styles.plainInputWrap,
+                  focusedField === 'aEmail' && styles.inputRowFocused,
+                ]}
+              >
                 <TextInput
                   value={email}
                   onChangeText={(value) => {
                     setEmail(value);
                     clearError();
                   }}
+                  onFocus={() => setFocusedField('aEmail')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="gom.tranbay@thanhha.vn"
                   placeholderTextColor={colors.text.secondary}
                   keyboardType="email-address"
@@ -585,13 +652,20 @@ export default function RegisterScreen() {
 
             <View style={[styles.field, styles.halfCol]}>
               <Text style={styles.label}>Số điện thoại</Text>
-              <View style={styles.plainInputWrap}>
+              <View
+                style={[
+                  styles.plainInputWrap,
+                  focusedField === 'aPhone' && styles.inputRowFocused,
+                ]}
+              >
                 <TextInput
                   value={phone}
                   onChangeText={(value) => {
                     setPhone(value);
                     clearError();
                   }}
+                  onFocus={() => setFocusedField('aPhone')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="0905 412 868"
                   placeholderTextColor={colors.text.secondary}
                   keyboardType="phone-pad"
@@ -605,13 +679,20 @@ export default function RegisterScreen() {
           <View style={styles.twoColRow}>
             <View style={[styles.field, styles.halfCol]}>
               <Text style={styles.label}>Mật khẩu</Text>
-              <View style={styles.plainInputWrap}>
+              <View
+                style={[
+                  styles.plainInputWrap,
+                  focusedField === 'aPassword' && styles.inputRowFocused,
+                ]}
+              >
                 <TextInput
                   value={password}
                   onChangeText={(value) => {
                     setPassword(value);
                     clearError();
                   }}
+                  onFocus={() => setFocusedField('aPassword')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="••••••••"
                   placeholderTextColor={colors.text.secondary}
                   secureTextEntry={!showPassword}
@@ -630,13 +711,20 @@ export default function RegisterScreen() {
 
             <View style={[styles.field, styles.halfCol]}>
               <Text style={styles.label}>Xác nhận mật khẩu</Text>
-              <View style={styles.plainInputWrap}>
+              <View
+                style={[
+                  styles.plainInputWrap,
+                  focusedField === 'aConfirmPassword' && styles.inputRowFocused,
+                ]}
+              >
                 <TextInput
                   value={confirmPassword}
                   onChangeText={(value) => {
                     setConfirmPassword(value);
                     clearError();
                   }}
+                  onFocus={() => setFocusedField('aConfirmPassword')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="••••••••"
                   placeholderTextColor={colors.text.secondary}
                   secureTextEntry={!showConfirmPassword}
@@ -660,13 +748,20 @@ export default function RegisterScreen() {
           {/* Craft Type & Village Free-text Input */}
           <View style={styles.field}>
             <Text style={styles.label}>Loại hình nghề & Làng nghề</Text>
-            <View style={styles.plainInputWrap}>
+            <View
+              style={[
+                styles.plainInputWrap,
+                focusedField === 'aCraftVillage' && styles.inputRowFocused,
+              ]}
+            >
               <TextInput
                 value={craftVillageType}
                 onChangeText={(value) => {
                   setCraftVillageType(value);
                   clearError();
                 }}
+                onFocus={() => setFocusedField('aCraftVillage')}
+                onBlur={() => setFocusedField(null)}
                 placeholder="VD: Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)"
                 placeholderTextColor={colors.text.secondary}
                 style={styles.input}
@@ -677,13 +772,20 @@ export default function RegisterScreen() {
           {/* Artisan Title */}
           <View style={styles.field}>
             <Text style={styles.label}>Chức danh / Nghệ nhân chuyên môn</Text>
-            <View style={styles.plainInputWrap}>
+            <View
+              style={[
+                styles.plainInputWrap,
+                focusedField === 'aTitle' && styles.inputRowFocused,
+              ]}
+            >
               <TextInput
                 value={artisanTitle}
                 onChangeText={(value) => {
                   setArtisanTitle(value);
                   clearError();
                 }}
+                onFocus={() => setFocusedField('aTitle')}
+                onBlur={() => setFocusedField(null)}
                 placeholder="Nghệ nhân làm gốm"
                 placeholderTextColor={colors.text.secondary}
                 style={styles.input}
@@ -986,7 +1088,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: colors.brand.deepGreen,
   },
@@ -994,23 +1096,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 46,
-    backgroundColor: colors.surface.cream,
-    borderWidth: 1,
+    height: 50,
+    backgroundColor: '#F8F4E8',
+    borderWidth: 1.5,
     borderColor: colors.border.subtle,
-    borderRadius: radii.md,
-    paddingHorizontal: 13,
+    borderRadius: 16,
+    paddingHorizontal: 14,
   },
   plainInputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 44,
-    backgroundColor: colors.surface.cream,
-    borderWidth: 1,
+    height: 48,
+    backgroundColor: '#F8F4E8',
+    borderWidth: 1.5,
     borderColor: colors.border.subtle,
-    borderRadius: radii.md,
-    paddingHorizontal: 12,
+    borderRadius: 16,
+    paddingHorizontal: 13,
+  },
+  inputRowFocused: {
+    backgroundColor: '#FFFFFF',
+    borderColor: colors.brand.jadeGreen,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 0 0 3.5px rgba(23, 99, 75, 0.13)',
+      },
+      default: {
+        shadowColor: colors.brand.jadeGreen,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.14,
+        shadowRadius: 8,
+        elevation: 2,
+      },
+    }),
   },
   input: {
     flex: 1,
@@ -1029,7 +1147,7 @@ const styles = StyleSheet.create({
   },
   inputCompact: {
     flex: 1,
-    fontSize: 13.5,
+    fontSize: 14.5,
     color: colors.text.primary,
     paddingVertical: 0,
     minWidth: 0,

@@ -11,6 +11,7 @@ export interface UserProfile {
   role: UserRole;
   avatar_initials: string;
   avatar_url?: string | null;
+  cover_url?: string | null;
   bio?: string | null;
   is_verified_artisan?: boolean;
   artisan_label?: string | null;

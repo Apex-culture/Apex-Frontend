@@ -25,6 +25,20 @@ export {
   type PostFeedSort,
   type PostFeedVillageDto,
 } from './post.service';
+export {
+  CommentService,
+  COMMENT_MAX_LENGTH,
+  COMMENT_REPORT_REASONS,
+  REPORT_DESCRIPTION_MAX_LENGTH,
+  type CommentAuthor,
+  type CommentReportReason,
+  type CommentsPageResult,
+  type CreateCommentResult,
+  type DeleteCommentResult,
+  type PostComment,
+  type ReportCommentResult,
+  type UpdateCommentResult,
+} from './comment.service';
 export { ArtisanService } from './artisan.service';
 export { QuizService, type QuizSubmitResult } from './quiz.service';
 export {

@@ -3,24 +3,35 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, radii } from '@apex/shared';
 import {
+  AnimatedLikePill,
+  ApexAiGlowButton,
   ApexHeader,
   ApexIcon,
+  BookmarkPopButton,
   CraftCategorySvg,
   CraftProcessStepper,
   CraftVillageCard,
   GoldPillButton,
+  HeritageFlipCard,
   HeritagePillBadge,
   HeritageProgressBar,
+  HeritageRangeSlider,
   HeritageScreen,
+  HeritageShimmerBlock,
+  HeritageThemeSwitch,
   HeritageTimeline,
+  HeritageWheelLoader,
   LocationChip,
+  NeobrutalistButton,
   NotificationBellButton,
+  OverlapStatCard,
   PrimaryButton,
   QuizOptionCard,
   SearchBar,
   SecondaryButton,
   SERIF_FONT,
   SOFT_SHADOW,
+  Tilt3DButton,
   VillageListItem,
   type ApexIconName,
 } from '@/components/ui';
@@ -50,6 +61,12 @@ export default function UiKitShowcaseScreen() {
   const { villages } = useMobileStore();
   const [search, setSearch] = useState('');
   const [selectedQuiz, setSelectedQuiz] = useState('A');
+  const [demoLiked, setDemoLiked] = useState(false);
+  const [demoSaved, setDemoSaved] = useState(false);
+  const [demoScenicDark, setDemoScenicDark] = useState(false);
+  const [demoCosmicDark, setDemoCosmicDark] = useState(true);
+  const [demoRadius, setDemoRadius] = useState(25);
+  const [demoBudget, setDemoBudget] = useState(200);
   const sampleVillage = villages[0];
 
   return (
@@ -147,6 +164,92 @@ export default function UiKitShowcaseScreen() {
             <CraftProcessStepper steps={sampleVillage.craft_steps} />
           </>
         )}
+
+        {/* 6. Micro-Interactions & Motion Showcase */}
+        <Text style={styles.sectionTitle}>6. Micro-Interactions & Motion</Text>
+        <View style={[styles.panel, SOFT_SHADOW, { gap: 14 }]}>
+          <View style={styles.buttonRow}>
+            <AnimatedLikePill
+              liked={demoLiked}
+              count={demoLiked ? 69 : 68}
+              onPress={() => setDemoLiked((p) => !p)}
+            />
+            <BookmarkPopButton
+              saved={demoSaved}
+              onPress={() => setDemoSaved((p) => !p)}
+            />
+            <ApexAiGlowButton label="Hỏi Apex AI" onPress={() => {}} />
+          </View>
+
+          <View style={styles.buttonRow}>
+            <NeobrutalistButton label="Xem làng nghề!" onPress={() => {}} />
+            <Tilt3DButton label="Khám phá" activeLabel="Bấm ngay!" onPress={() => {}} />
+          </View>
+
+          <View style={styles.inlineRow}>
+            <HeritageThemeSwitch
+              value={demoScenicDark}
+              onValueChange={setDemoScenicDark}
+              variant="scenic"
+            />
+            <HeritageThemeSwitch
+              value={demoCosmicDark}
+              onValueChange={setDemoCosmicDark}
+              variant="cosmic"
+            />
+            <HeritageWheelLoader size={46} />
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <OverlapStatCard
+              title="Đã khám phá"
+              value="12 làng"
+              subtitle="Tháng này +3"
+              accentColor={colors.brand.gold}
+              icon="map-outline"
+              style={{ flex: 1 }}
+            />
+            <OverlapStatCard
+              title="Điểm di sản"
+              value="480 đ"
+              subtitle="Người giữ lửa"
+              accentColor="#48C99A"
+              icon="trophy-outline"
+              style={{ flex: 1 }}
+            />
+          </View>
+
+          <HeritageFlipCard
+            frontTitle="Người giữ lửa Thanh Hà"
+            backBody="Gốm Thanh Hà nung mộc trong lò bầu 24 giờ hoàn toàn không dùng men hóa học!"
+          />
+
+          <HeritageRangeSlider
+            label="Bán kính tìm làng nghề"
+            value={demoRadius}
+            min={5}
+            max={100}
+            step={5}
+            unit=" km"
+            variant="jade"
+            onChange={setDemoRadius}
+          />
+          <HeritageRangeSlider
+            label="Ngân sách trải nghiệm"
+            value={demoBudget}
+            min={50}
+            max={500}
+            step={10}
+            unit="k VNĐ"
+            variant="gold"
+            onChange={setDemoBudget}
+          />
+
+          <View style={{ gap: 8 }}>
+            <HeritageShimmerBlock width="55%" height={12} />
+            <HeritageShimmerBlock width="100%" height={14} />
+          </View>
+        </View>
       </View>
     </HeritageScreen>
   );

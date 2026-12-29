@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   colors,
@@ -184,6 +184,28 @@ export function SocialFeedSection() {
     };
   }, [sort]);
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void PostService.getFeed({
+        sort,
+        page: 1,
+        limit: Math.max(PAGE_LIMIT, page * PAGE_LIMIT),
+      })
+        .then((res) => {
+          if (!active || res.items.length === 0) return;
+          setPosts(res.items);
+          setHasMore(res.meta.hasMore);
+        })
+        .catch(() => {
+          // Keep current visible list on silent focus sync failure
+        });
+      return () => {
+        active = false;
+      };
+    }, [sort, page])
+  );
+
   const handleSortChange = (nextSort: PostFeedSort) => {
     if (nextSort === sort) return;
     setStatus('loading');
@@ -299,9 +321,9 @@ export function SocialFeedSection() {
 
       {status === 'loading' && (
         <View style={styles.skeletonCard}>
-          <View style={styles.skeletonLineShort} />
-          <View style={styles.skeletonLineFull} />
-          <View style={styles.skeletonImage} />
+          <HeritageShimmerBlock width="45%" height={13} />
+          <HeritageShimmerBlock width="90%" height={16} />
+          <HeritageShimmerBlock width="100%" height={150} borderRadius={14} />
         </View>
       )}
 
@@ -438,11 +460,11 @@ export function SocialFeedSection() {
                   <View style={styles.statItem}>
                     <Ionicons
                       name="chatbubble-outline"
-                      size={14}
-                      color={colors.text.secondary}
+                      size={15}
+                      color={colors.brand.jadeGreen}
                     />
-                    <Text style={styles.statText}>
-                      {post.commentsCount ?? 0} bình luận
+                    <Text style={styles.commentCountText}>
+                      {post.commentsCount ?? post.comments_count ?? 0} bình luận
                     </Text>
                   </View>
                 </View>
@@ -490,7 +512,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   heading: {
-    fontSize: 18,
+    fontSize: 21,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
@@ -512,7 +534,7 @@ const styles = StyleSheet.create({
     ...SOFT_SHADOW,
   },
   sortPillText: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '600',
     color: colors.text.secondary,
   },
@@ -552,7 +574,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   authorName: {
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -566,11 +588,11 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   artisanBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
-  timestamp: { fontSize: 11.5, color: colors.text.secondary, marginTop: 1 },
+  timestamp: { fontSize: 13, color: colors.text.secondary, marginTop: 1 },
   tagRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -585,7 +607,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   locationTagText: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '600',
     color: colors.brand.jadeGreen,
   },
@@ -595,25 +617,25 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: '#EAF3EE',
     borderRadius: radii.pill,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
   },
   verifiedTagText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: colors.brand.jadeGreen,
   },
   postTitle: {
-    fontSize: 16,
+    fontSize: 17.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
-    lineHeight: 22,
+    lineHeight: 24,
   },
   postExcerpt: {
-    fontSize: 13.5,
+    fontSize: 15.5,
     color: colors.text.primary,
-    lineHeight: 20,
+    lineHeight: 23,
   },
   postImage: {
     width: '100%',
@@ -630,9 +652,9 @@ const styles = StyleSheet.create({
   },
   footerLeft: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   statItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  statText: { fontSize: 12.5, fontWeight: '600', color: colors.text.secondary },
+  statText: { fontSize: 13.5, fontWeight: '600', color: colors.text.secondary },
   loadMoreBtn: {
-    minHeight: 44,
+    minHeight: 46,
     borderRadius: radii.pill,
     borderWidth: 1.5,
     borderColor: colors.brand.jadeGreen,
@@ -641,12 +663,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.white,
   },
   loadMoreText: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     fontWeight: '700',
     color: colors.brand.jadeGreen,
   },
   endOfFeed: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     color: colors.text.secondary,
     textAlign: 'center',
     paddingVertical: 6,

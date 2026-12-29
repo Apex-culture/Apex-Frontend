@@ -3,11 +3,13 @@ import {
   Image,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
   colors,
@@ -165,6 +167,12 @@ export function HeritageScreen({
 }) {
   const { screenPadding, maxContentWidth } = useResponsive();
   const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const topSafePadding =
+    Math.max(
+      insets.top,
+      Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0
+    ) + 8;
 
   const inner = (
     <StateContainer
@@ -190,6 +198,7 @@ export function HeritageScreen({
           contentContainerStyle={[
             styles.scrollContent,
             {
+              paddingTop: topSafePadding,
               paddingHorizontal: screenPadding,
               maxWidth: maxContentWidth,
               width: '100%',
@@ -208,6 +217,7 @@ export function HeritageScreen({
           style={[
             styles.staticContent,
             {
+              paddingTop: topSafePadding,
               paddingHorizontal: screenPadding,
               maxWidth: maxContentWidth,
               width: '100%',
