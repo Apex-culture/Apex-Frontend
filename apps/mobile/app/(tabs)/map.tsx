@@ -1,17 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  Animated,
-  type GestureResponderEvent,
   Image,
-  type LayoutChangeEvent,
   Linking,
-  PanResponder,
   Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -30,7 +27,6 @@ import {
   BookmarkPopButton,
   HeritageMobileCanvas,
   HybridFilterBar,
-  PulsePinRing,
   SERIF_FONT,
   SOFT_SHADOW,
   SearchBar,
@@ -39,11 +35,11 @@ import {
   useResponsive,
 } from '@/components/ui';
 import {
-  HERITAGE_ASSETS,
-  REGION_MAP_ASSETS,
-  normalizeProvinceName,
-  resolveProvinceMapAsset,
-} from '@/constants/heritageAssets';
+  RealCraftMap,
+  type RealCraftMapHandle,
+  type RealMapVillagePin,
+} from '@/components/map/RealCraftMap';
+import { normalizeProvinceName } from '@/constants/heritageAssets';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import {
   FALLBACK_FEED_POSTS,
@@ -69,75 +65,126 @@ const CRAFT_CATEGORIES: Array<'Tất cả' | CraftCategory> = [
   'Đá',
 ];
 
-const PROVINCES_WITH_MAPS_BY_REGION: Record<Region, string[]> = {
-  'Miền Bắc': ['Hà Nội', 'Bắc Ninh'],
-  'Miền Trung': ['Đà Nẵng', 'Quảng Nam'],
-  'Miền Nam': ['Đồng Tháp'],
+const ALL_PROVINCES_BY_REGION: Record<Region, string[]> = {
+  'Miền Bắc': [
+    'Bắc Giang',
+    'Bắc Kạn',
+    'Bắc Ninh',
+    'Cao Bằng',
+    'Điện Biên',
+    'Hà Giang',
+    'Hà Nam',
+    'Hà Nội',
+    'Hải Dương',
+    'Hải Phòng',
+    'Hòa Bình',
+    'Hưng Yên',
+    'Lai Châu',
+    'Lạng Sơn',
+    'Lào Cai',
+    'Nam Định',
+    'Ninh Bình',
+    'Phú Thọ',
+    'Quảng Ninh',
+    'Sơn La',
+    'Thái Bình',
+    'Thái Nguyên',
+    'Tuyên Quang',
+    'Vĩnh Phúc',
+    'Yên Bái',
+  ],
+  'Miền Trung': [
+    'Bình Định',
+    'Bình Thuận',
+    'Đà Nẵng',
+    'Đắk Lắk',
+    'Đắk Nông',
+    'Gia Lai',
+    'Hà Tĩnh',
+    'Khánh Hòa',
+    'Kon Tum',
+    'Lâm Đồng',
+    'Nghệ An',
+    'Ninh Thuận',
+    'Phú Yên',
+    'Quảng Bình',
+    'Quảng Nam',
+    'Quảng Ngãi',
+    'Quảng Trị',
+    'Thanh Hóa',
+    'Thừa Thiên Huế',
+  ],
+  'Miền Nam': [
+    'An Giang',
+    'Bà Rịa - Vũng Tàu',
+    'Bạc Liêu',
+    'Bến Tre',
+    'Bình Dương',
+    'Bình Phước',
+    'Cà Mau',
+    'Cần Thơ',
+    'Đồng Nai',
+    'Đồng Tháp',
+    'Hậu Giang',
+    'Kiên Giang',
+    'Long An',
+    'Sóc Trăng',
+    'Tây Ninh',
+    'Tiền Giang',
+    'TP. Hồ Chí Minh',
+    'Trà Vinh',
+    'Vĩnh Long',
+  ],
 };
 
-type MapCoord = { x: number; y: number };
+function parseLocationHierarchy(v: Village) {
+  const parts = (v.district || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
 
-const REGION_PIN_POSITIONS: Record<string, MapCoord> = {
-  'lang-gom-bat-trang': { x: 60, y: 45 },
-  'gom-bat-trang': { x: 60, y: 45 },
-  'lang-lua-van-phuc': { x: 55, y: 46 },
-  'gom-dong-ho': { x: 67, y: 41 },
-  'tranh-dong-ho': { x: 67, y: 41 },
-  'chieu-cam-ne': { x: 52, y: 47 },
-  'da-my-nghe-non-nuoc': { x: 58, y: 48 },
-  'da-non-nuoc': { x: 58, y: 48 },
-  'gom-thanh-ha': { x: 58, y: 53 },
-  'lang-moc-kim-bong': { x: 62, y: 56 },
-  'moc-kim-bong': { x: 62, y: 56 },
-  'lang-chieu-dinh-yen': { x: 46, y: 54 },
-  'chieu-dinh-yen': { x: 46, y: 54 },
-};
+  let hamlet: string | null = null;
+  let ward: string | null = null;
+  let district: string | null = null;
 
-const PROVINCE_PIN_POSITIONS: Record<string, MapCoord> = {
-  'lang-gom-bat-trang': { x: 78, y: 50 },
-  'gom-bat-trang': { x: 78, y: 50 },
-  'lang-lua-van-phuc': { x: 55, y: 52 },
-  'tranh-dong-ho': { x: 52, y: 57 },
-  'lang-tranh-dong-ho': { x: 52, y: 57 },
-  'chieu-cam-ne': { x: 54, y: 63 },
-  'lang-chieu-cam-ne': { x: 54, y: 63 },
-  'da-my-nghe-non-nuoc': { x: 71, y: 65 },
-  'da-non-nuoc': { x: 71, y: 65 },
-  'lang-da-non-nuoc': { x: 71, y: 65 },
-  'gom-thanh-ha': { x: 56, y: 40 },
-  'lang-gom-thanh-ha': { x: 56, y: 40 },
-  'lang-moc-kim-bong': { x: 59, y: 44 },
-  'moc-kim-bong': { x: 59, y: 44 },
-  'lang-chieu-dinh-yen': { x: 54, y: 65 },
-  'chieu-dinh-yen': { x: 54, y: 65 },
-};
-
-function findRegionForProvince(province: string): Region | null {
-  const target = normalizeProvinceName(province).toLowerCase();
-  for (const r of ['Miền Bắc', 'Miền Trung', 'Miền Nam'] as Region[]) {
+  for (const part of parts) {
+    const lower = part.toLowerCase();
     if (
-      PROVINCES_WITH_MAPS_BY_REGION[r].some(
-        (p) => normalizeProvinceName(p).toLowerCase() === target
-      )
+      lower.startsWith('thôn') ||
+      lower.startsWith('làng') ||
+      lower.startsWith('xóm') ||
+      lower.startsWith('tổ') ||
+      lower.startsWith('ấp') ||
+      lower.startsWith('bản')
     ) {
-      return r;
+      hamlet = part;
+    } else if (
+      lower.startsWith('xã') ||
+      lower.startsWith('phường') ||
+      lower.startsWith('thị trấn')
+    ) {
+      ward = part;
+    } else if (
+      lower.startsWith('huyện') ||
+      lower.startsWith('quận') ||
+      lower.startsWith('thị xã') ||
+      lower.startsWith('thành phố') ||
+      lower.startsWith('tp.')
+    ) {
+      district = part;
     }
   }
-  return null;
-}
 
-const MIN_SCALE = 1;
-const MAX_SCALE = 3;
-
-function clamp(val: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, val));
-}
-
-function getTouchDistance(
-  t1: { pageX: number; pageY: number },
-  t2: { pageX: number; pageY: number }
-) {
-  return Math.hypot(t1.pageX - t2.pageX, t1.pageY - t2.pageY);
+  return {
+    region: v.region,
+    province: v.province,
+    district,
+    ward,
+    hamlet,
+    fullAddress: [hamlet, ward, district, v.province]
+      .filter(Boolean)
+      .join(' · ') || `${v.district ? `${v.district}, ` : ''}${v.province}`,
+  };
 }
 
 export default function HeritageMapScreen() {
@@ -157,30 +204,17 @@ export default function HeritageMapScreen() {
   );
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [provinceMenuOpen, setProvinceMenuOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(
-    storeVillages[0]?.id ?? null
-  );
-  const [zoomScale, setZoomScale] = useState(1);
-  const [mapDims, setMapDims] = useState({ width: 340, height: 320 });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const { screenPadding, maxContentWidth } = useResponsive();
+  const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const bottomSafePadding = Math.max(insets.bottom, 12) + 76;
+  const bottomSafePadding = Math.max(insets.bottom, 12) + 74;
+  const responsiveMapMinHeight = Math.max(
+    180,
+    Math.min(340, Math.round(windowHeight * 0.34))
+  );
 
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const panAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-
-  const mapSize = useRef({ width: 340, height: 320 });
-  const currentPan = useRef({ x: 0, y: 0 });
-  const currentScale = useRef(1);
-  const lastTapRef = useRef(0);
-  const gestureState = useRef({
-    isPinching: false,
-    startDistance: 0,
-    startScale: 1,
-    startPanX: 0,
-    startPanY: 0,
-    lastTouchCount: 0,
-  });
+  const realMapRef = useRef<RealCraftMapHandle | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -193,7 +227,7 @@ export default function HeritageMapScreen() {
         if (list.length > 0) {
           setApiVillages(list);
           setSelectedId((prev) =>
-            prev && list.some((v) => v.id === prev) ? prev : list[0].id
+            prev && list.some((v) => v.id === prev) ? prev : null
           );
         }
       } catch {
@@ -250,13 +284,24 @@ export default function HeritageMapScreen() {
 
   const getFixedProvincesForRegion = (targetRegion: string): string[] => {
     if (targetRegion === 'Tất cả') return [];
-    const list = PROVINCES_WITH_MAPS_BY_REGION[targetRegion as Region] ?? [];
-    return list.filter((prov) => Boolean(resolveProvinceMapAsset(prov)));
+    const baseList = ALL_PROVINCES_BY_REGION[targetRegion as Region] ?? [];
+    const seen = new Map<string, string>();
+    for (const p of baseList) {
+      seen.set(normalizeProvinceName(p).toLowerCase(), p);
+    }
+    for (const v of allVillages) {
+      if (v.region !== targetRegion) continue;
+      const norm = normalizeProvinceName(v.province);
+      if (norm && !seen.has(norm.toLowerCase())) {
+        seen.set(norm.toLowerCase(), norm);
+      }
+    }
+    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'vi'));
   };
 
   const availableProvinces = useMemo(
     () => getFixedProvincesForRegion(region),
-    [region]
+    [allVillages, region]
   );
 
   const visibleVillages = useMemo(() => {
@@ -288,109 +333,57 @@ export default function HeritageMapScreen() {
     ? user.saved_village_ids.includes(selectedVillage.id)
     : false;
 
-  const selectedProvinceAsset = resolveProvinceMapAsset(selectedProvince);
-  const effectiveRegionForProvince: Region | null =
-    region !== 'Tất cả'
-      ? region
-      : selectedProvince
-        ? findRegionForProvince(selectedProvince)
-        : null;
-
-  const activeMapSource = selectedProvinceAsset
-    ? selectedProvinceAsset
-    : effectiveRegionForProvince
-      ? REGION_MAP_ASSETS[effectiveRegionForProvince]
-      : HERITAGE_ASSETS.vietnamMap;
-
   const activeMapLabel = selectedProvince
     ? selectedProvince
     : region !== 'Tất cả'
       ? region
       : 'Việt Nam';
 
-  const getPinPosition = (v: Village): MapCoord => {
-    if (selectedProvince && selectedProvinceAsset && PROVINCE_PIN_POSITIONS[v.slug]) {
-      return PROVINCE_PIN_POSITIONS[v.slug];
-    }
-    if (effectiveRegionForProvince && REGION_PIN_POSITIONS[v.slug]) {
-      return REGION_PIN_POSITIONS[v.slug];
-    }
-    return v.map_pos;
-  };
+  const realMapPins = useMemo<RealMapVillagePin[]>(
+    () =>
+      visibleVillages
+        .filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lng))
+        .map((v) => ({
+          id: v.id,
+          slug: v.slug,
+          name: v.name,
+          category: v.category,
+          province: v.province,
+          district: v.district,
+          region: v.region,
+          lat: v.lat,
+          lng: v.lng,
+          heroImage: v.hero_image,
+          isVerified: v.featured,
+          postCount: villageSocialStats[v.slug]?.count ?? 0,
+        })),
+    [visibleVillages, villageSocialStats]
+  );
 
-  const clampPan = (x: number, y: number, scale: number) => {
-    const maxX = ((scale - 1) * mapSize.current.width) / 2;
-    const maxY = ((scale - 1) * mapSize.current.height) / 2;
-    return {
-      x: clamp(x, -maxX, maxX),
-      y: clamp(y, -maxY, maxY),
-    };
-  };
-
-  const applyViewport = (
-    nextScale: number,
-    nextX: number,
-    nextY: number,
-    animate = true
-  ) => {
-    const clampedScale = clamp(nextScale, MIN_SCALE, MAX_SCALE);
-    const clamped = clampPan(nextX, nextY, clampedScale);
-    currentScale.current = clampedScale;
-    currentPan.current = clamped;
-    setZoomScale(Number(clampedScale.toFixed(2)));
-
-    if (!animate) {
-      scaleAnim.setValue(clampedScale);
-      panAnim.setValue(clamped);
-      return;
-    }
-
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: clampedScale,
-        useNativeDriver: true,
-        tension: 65,
-        friction: 11,
-      }),
-      Animated.spring(panAnim, {
-        toValue: clamped,
-        useNativeDriver: true,
-        tension: 65,
-        friction: 11,
-      }),
-    ]).start();
-  };
+  const selectedLocation = useMemo(
+    () => (selectedVillage ? parseLocationHierarchy(selectedVillage) : null),
+    [selectedVillage]
+  );
 
   const handleSelectRegion = (nextRegion: 'Tất cả' | Region) => {
     setRegion(nextRegion);
     setSelectedProvince(null);
     setProvinceMenuOpen(false);
-    applyViewport(1, 0, 0, true);
-    const firstInRegion = allVillages.find(
-      (v) =>
-        (nextRegion === 'Tất cả' || v.region === nextRegion) &&
-        (craftCategory === 'Tất cả' || v.category === craftCategory)
-    );
-    setSelectedId(firstInRegion?.id ?? null);
+    setSelectedId(null);
   };
 
   const handleSelectProvince = (province: string | null) => {
     if (province && region === 'Tất cả') {
-      const inferredRegion = findRegionForProvince(province);
-      if (inferredRegion) setRegion(inferredRegion);
+      const matched = allVillages.find(
+        (v) =>
+          normalizeProvinceName(v.province).toLowerCase() ===
+          normalizeProvinceName(province).toLowerCase()
+      );
+      if (matched) setRegion(matched.region);
     }
     setSelectedProvince(province);
     setProvinceMenuOpen(false);
-    applyViewport(1, 0, 0, true);
-    const pool = province ? allVillages : regionVillages;
-    const firstInProvince = pool.find(
-      (v) =>
-        (!province ||
-          normalizeProvinceName(v.province).toLowerCase() ===
-            normalizeProvinceName(province).toLowerCase()) &&
-        (craftCategory === 'Tất cả' || v.category === craftCategory)
-    );
-    setSelectedId(firstInProvince?.id ?? null);
+    setSelectedId(null);
   };
 
   const handleResetAllFilters = () => {
@@ -399,124 +392,7 @@ export default function HeritageMapScreen() {
     setSelectedProvince(null);
     setSearchQuery('');
     setProvinceMenuOpen(false);
-    applyViewport(1, 0, 0, true);
-    setSelectedId(allVillages[0]?.id ?? null);
-  };
-
-  const handleMapTap = (evt: GestureResponderEvent) => {
-    const now = evt.timeStamp;
-    if (now - lastTapRef.current < 280) {
-      if (currentScale.current > 1.2) {
-        applyViewport(1, 0, 0, true);
-      } else {
-        applyViewport(2, currentPan.current.x, currentPan.current.y, true);
-      }
-    }
-    lastTapRef.current = now;
-  };
-
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: (evt) =>
-        evt.nativeEvent.touches.length >= 2,
-      onMoveShouldSetPanResponder: (evt, gs) =>
-        evt.nativeEvent.touches.length >= 2 ||
-        (currentScale.current > 1 &&
-          (Math.abs(gs.dx) > 4 || Math.abs(gs.dy) > 4)),
-      onPanResponderGrant: (evt) => {
-        const touches = evt.nativeEvent.touches;
-        gestureState.current.lastTouchCount = touches.length;
-        gestureState.current.startPanX = currentPan.current.x;
-        gestureState.current.startPanY = currentPan.current.y;
-        gestureState.current.startScale = currentScale.current;
-        if (touches.length >= 2) {
-          gestureState.current.isPinching = true;
-          gestureState.current.startDistance = getTouchDistance(
-            touches[0],
-            touches[1]
-          );
-        } else {
-          gestureState.current.isPinching = false;
-        }
-      },
-      onPanResponderMove: (evt, gs) => {
-        const touches = evt.nativeEvent.touches;
-        if (touches.length >= 2) {
-          const dist = getTouchDistance(touches[0], touches[1]);
-          if (
-            !gestureState.current.isPinching ||
-            gestureState.current.lastTouchCount < 2
-          ) {
-            gestureState.current.isPinching = true;
-            gestureState.current.startDistance = dist;
-            gestureState.current.startScale = currentScale.current;
-            gestureState.current.startPanX = currentPan.current.x;
-            gestureState.current.startPanY = currentPan.current.y;
-          } else if (gestureState.current.startDistance > 0) {
-            const ratio = dist / gestureState.current.startDistance;
-            const nextScale = clamp(
-              gestureState.current.startScale * ratio,
-              MIN_SCALE,
-              MAX_SCALE
-            );
-            const clamped = clampPan(
-              currentPan.current.x,
-              currentPan.current.y,
-              nextScale
-            );
-            currentScale.current = nextScale;
-            currentPan.current = clamped;
-            scaleAnim.setValue(nextScale);
-            panAnim.setValue(clamped);
-          }
-          gestureState.current.lastTouchCount = touches.length;
-          return;
-        }
-
-        if (gestureState.current.isPinching && touches.length === 1) {
-          gestureState.current.isPinching = false;
-          gestureState.current.startPanX = currentPan.current.x - gs.dx;
-          gestureState.current.startPanY = currentPan.current.y - gs.dy;
-        }
-
-        const clamped = clampPan(
-          gestureState.current.startPanX + gs.dx,
-          gestureState.current.startPanY + gs.dy,
-          currentScale.current
-        );
-        currentPan.current = clamped;
-        panAnim.setValue(clamped);
-        gestureState.current.lastTouchCount = touches.length;
-      },
-      onPanResponderRelease: () => {
-        gestureState.current.isPinching = false;
-        gestureState.current.lastTouchCount = 0;
-        applyViewport(
-          currentScale.current,
-          currentPan.current.x,
-          currentPan.current.y,
-          false
-        );
-      },
-      onPanResponderTerminate: () => {
-        gestureState.current.isPinching = false;
-        gestureState.current.lastTouchCount = 0;
-        applyViewport(
-          currentScale.current,
-          currentPan.current.x,
-          currentPan.current.y,
-          false
-        );
-      },
-    })
-  ).current;
-
-  const handleMapLayout = (e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    if (width > 0 && height > 0) {
-      mapSize.current = { width, height };
-      setMapDims({ width, height });
-    }
+    setSelectedId(null);
   };
 
   const formatCostAndDuration = (v: Village) => {
@@ -618,59 +494,31 @@ export default function HeritageMapScreen() {
                   },
                 ]}
               >
-                <Pressable
-                  onPress={() => handleSelectProvince(null)}
-                  style={[
-                    styles.provinceMenuItem,
-                    { borderBottomColor: theme.border },
-                  ]}
+                <ScrollView
+                  style={{ maxHeight: 280 }}
+                  showsVerticalScrollIndicator
+                  nestedScrollEnabled
                 >
-                  <Text
-                    style={[
-                      styles.provinceMenuItemText,
-                      {
-                        color: !selectedProvince
-                          ? theme.accent
-                          : theme.textPrimary,
-                      },
-                    ]}
-                  >
-                    Toàn {region}
-                  </Text>
-                  {!selectedProvince && (
-                    <Ionicons
-                      name="checkmark"
-                      size={16}
-                      color={theme.accent}
-                    />
-                  )}
-                </Pressable>
-                {availableProvinces.map((prov, idx) => (
                   <Pressable
-                    key={prov}
-                    onPress={() => handleSelectProvince(prov)}
+                    onPress={() => handleSelectProvince(null)}
                     style={[
                       styles.provinceMenuItem,
                       { borderBottomColor: theme.border },
-                      idx === availableProvinces.length - 1 && {
-                        borderBottomWidth: 0,
-                      },
                     ]}
                   >
                     <Text
                       style={[
                         styles.provinceMenuItemText,
                         {
-                          color:
-                            selectedProvince === prov
-                              ? theme.accent
-                              : theme.textPrimary,
+                          color: !selectedProvince
+                            ? theme.accent
+                            : theme.textPrimary,
                         },
                       ]}
                     >
-                      {prov}
+                      Toàn {region}
                     </Text>
-                    {selectedProvince === prov && (
+                    {!selectedProvince && (
                       <Ionicons
                         name="checkmark"
                         size={16}
@@ -678,14 +526,48 @@ export default function HeritageMapScreen() {
                       />
                     )}
                   </Pressable>
-                ))}
+                  {availableProvinces.map((prov, idx) => (
+                    <Pressable
+                      key={prov}
+                      onPress={() => handleSelectProvince(prov)}
+                      style={[
+                        styles.provinceMenuItem,
+                        { borderBottomColor: theme.border },
+                        idx === availableProvinces.length - 1 && {
+                          borderBottomWidth: 0,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.provinceMenuItemText,
+                          {
+                            color:
+                              selectedProvince === prov
+                                ? theme.accent
+                                : theme.textPrimary,
+                          },
+                        ]}
+                      >
+                        {prov}
+                      </Text>
+                      {selectedProvince === prov && (
+                        <Ionicons
+                          name="checkmark"
+                          size={16}
+                          color={theme.accent}
+                        />
+                      )}
+                    </Pressable>
+                  ))}
+                </ScrollView>
               </View>
             )}
 
           <SearchBar
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Tìm làng nghề trên bản đồ..."
+            placeholder="Tìm làng nghề, thôn, xã, huyện, tỉnh..."
           />
 
           <HybridFilterBar
@@ -694,7 +576,7 @@ export default function HeritageMapScreen() {
             onSelect={(key) => handleSelectRegion(key as 'Tất cả' | Region)}
             dropdownTitle="Vùng miền"
             secondaryFilter={{
-              title: 'Nghề thủ công',
+              title: 'Lọc theo làng nghề',
               options: CRAFT_CATEGORIES.map((c) => ({ key: c, label: c })),
               selectedKey: craftCategory,
               onSelect: (key) =>
@@ -734,123 +616,48 @@ export default function HeritageMapScreen() {
             onResetAll={handleResetAllFilters}
           />
 
-          <StateContainer
-            uiState={mapLoading ? 'loading' : mapError ? 'error' : 'loaded'}
-            onRetry={() => setMapError(null)}
-          >
-            <View
-              style={[styles.mapCanvas, { borderColor: theme.border }]}
-              onLayout={handleMapLayout}
-              {...panResponder.panHandlers}
+          <View style={styles.mapBody}>
+            <StateContainer
+              uiState={mapLoading ? 'loading' : mapError ? 'error' : 'loaded'}
+              onRetry={() => setMapError(null)}
             >
-              <Animated.View
-                style={[
-                  styles.mapViewport,
-                  {
-                    transform: [
-                      { translateX: panAnim.x },
-                      { translateY: panAnim.y },
-                      { scale: scaleAnim },
-                    ],
-                  },
-                ]}
-              >
-                <Pressable style={styles.mapBackdropTap} onPress={handleMapTap}>
-                  <Image
-                    source={activeMapSource}
-                    style={styles.mapImg}
-                    resizeMode="cover"
-                  />
-                </Pressable>
-              </Animated.View>
+              <View style={styles.mapInnerColumn}>
+            <View
+              style={[
+                styles.mapCanvas,
+                {
+                  borderColor: theme.border,
+                  minHeight: responsiveMapMinHeight,
+                },
+              ]}
+            >
+              <RealCraftMap
+                ref={realMapRef}
+                villages={realMapPins}
+                selectedId={selectedVillage?.id ?? null}
+                region={region}
+                selectedProvince={selectedProvince}
+                isDark={theme.isDark}
+                onSelectVillage={(id) => {
+                  setSelectedId(id);
+                  realMapRef.current?.focusVillage(id);
+                }}
+              />
 
-              {/* Crisp vector markers rendered outside scaleAnim so they never pixelate */}
-              <View pointerEvents="box-none" style={styles.markersOverlay}>
-                {visibleVillages.map((v) => {
-                  const active = selectedVillage?.id === v.id;
-                  const coord = getPinPosition(v);
-                  const dx = (coord.x / 100 - 0.5) * mapDims.width;
-                  const dy = (coord.y / 100 - 0.5) * mapDims.height;
-                  const tx = Animated.add(
-                    panAnim.x,
-                    Animated.multiply(dx, scaleAnim)
-                  );
-                  const ty = Animated.add(
-                    panAnim.y,
-                    Animated.multiply(dy, scaleAnim)
-                  );
-
-                  return (
-                    <Animated.View
-                      key={v.id}
-                      style={[
-                        styles.pinWrap,
-                        {
-                          left: mapDims.width / 2,
-                          top: mapDims.height / 2,
-                          zIndex: active ? 20 : 2,
-                          transform: [{ translateX: tx }, { translateY: ty }],
-                        },
-                      ]}
-                    >
-                      <Pressable
-                        onPress={() => setSelectedId(v.id)}
-                        hitSlop={8}
-                        style={styles.pinHit}
-                      >
-                        <View style={styles.photoPinAnchor}>
-                          {active && <PulsePinRing size={48} />}
-                          <View
-                            style={[
-                              styles.photoPinRing,
-                              SOFT_SHADOW,
-                              active && styles.photoPinRingActive,
-                            ]}
-                          >
-                            <Image
-                              source={{ uri: v.hero_image }}
-                              style={styles.photoPinImg}
-                            />
-                            {(villageSocialStats[v.slug]?.count ?? 0) > 0 && (
-                              <View style={styles.photoPinCountBadge}>
-                                <Text style={styles.photoPinCountText}>
-                                  {villageSocialStats[v.slug].count}
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-                        </View>
-                        <View
-                          style={[
-                            styles.pinLabelBox,
-                            SOFT_SHADOW,
-                            active && styles.pinLabelBoxActive,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.pinLabel,
-                              active && styles.pinLabelActive,
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {v.name
-                              .replace(/^Làng\s+/i, '')
-                              .replace(/^./, (c) => c.toUpperCase())}
-                          </Text>
-                        </View>
-                      </Pressable>
-                    </Animated.View>
-                  );
-                })}
-              </View>
-
-              {/* Floating Scope Badge & Quick Back Button */}
+              {/* Floating Scope Badge & Region Color Legend */}
               <View pointerEvents="box-none" style={styles.mapScopeOverlay}>
                 <View style={[styles.scopeBadge, SOFT_SHADOW]}>
                   <Text style={styles.scopeBadgeText} numberOfLines={1}>
                     {activeMapLabel}
                   </Text>
+                </View>
+                <View style={[styles.legendBadge, SOFT_SHADOW]}>
+                  <View style={[styles.legendDot, { backgroundColor: '#17634B' }]} />
+                  <Text style={styles.legendText}>Bắc</Text>
+                  <View style={[styles.legendDot, { backgroundColor: '#D97706' }]} />
+                  <Text style={styles.legendText}>Trung</Text>
+                  <View style={[styles.legendDot, { backgroundColor: '#2563EB' }]} />
+                  <Text style={styles.legendText}>Nam</Text>
                 </View>
                 {(selectedProvince !== null || region !== 'Tất cả') && (
                   <Pressable
@@ -873,13 +680,7 @@ export default function HeritageMapScreen() {
               {/* Smooth Zoom & Reset Controls */}
               <View style={styles.zoomControls}>
                 <Pressable
-                  onPress={() =>
-                    applyViewport(
-                      currentScale.current + 0.4,
-                      currentPan.current.x,
-                      currentPan.current.y
-                    )
-                  }
+                  onPress={() => realMapRef.current?.zoomIn()}
                   style={[styles.zoomBtn, SOFT_SHADOW]}
                   accessibilityLabel="Phóng to bản đồ"
                 >
@@ -890,13 +691,7 @@ export default function HeritageMapScreen() {
                   />
                 </Pressable>
                 <Pressable
-                  onPress={() =>
-                    applyViewport(
-                      currentScale.current - 0.4,
-                      currentPan.current.x,
-                      currentPan.current.y
-                    )
-                  }
+                  onPress={() => realMapRef.current?.zoomOut()}
                   style={[styles.zoomBtn, SOFT_SHADOW]}
                   accessibilityLabel="Thu nhỏ bản đồ"
                 >
@@ -906,19 +701,17 @@ export default function HeritageMapScreen() {
                     color={colors.brand.deepGreen}
                   />
                 </Pressable>
-                {zoomScale > 1 && (
-                  <Pressable
-                    onPress={() => applyViewport(1, 0, 0)}
-                    style={[styles.zoomBtn, SOFT_SHADOW]}
-                    accessibilityLabel="Đặt lại góc nhìn"
-                  >
-                    <Ionicons
-                      name="locate-outline"
-                      size={16}
-                      color={colors.brand.jadeGreen}
-                    />
-                  </Pressable>
-                )}
+                <Pressable
+                  onPress={() => realMapRef.current?.resetView()}
+                  style={[styles.zoomBtn, SOFT_SHADOW]}
+                  accessibilityLabel="Căn giữa bản đồ"
+                >
+                  <Ionicons
+                    name="locate-outline"
+                    size={16}
+                    color={colors.brand.jadeGreen}
+                  />
+                </Pressable>
               </View>
             </View>
 
@@ -1006,61 +799,25 @@ export default function HeritageMapScreen() {
                           { color: theme.textSecondary },
                         ]}
                       >
-                        {selectedVillage.district
-                          ? `${selectedVillage.district}, ${selectedVillage.province}`
-                          : selectedVillage.province}{' '}
-                        · {formatCostAndDuration(selectedVillage)}
+                        {selectedLocation?.fullAddress} ·{' '}
+                        {formatCostAndDuration(selectedVillage)}
                       </Text>
                     </View>
 
-                    {/* Social Proof Strip */}
-                    <View style={styles.socialProofRow}>
-                      <View style={styles.avatarStack}>
-                        {(
-                          villageSocialStats[selectedVillage.slug]?.initials
-                            .length
-                            ? villageSocialStats[selectedVillage.slug].initials
-                            : ['M', 'A', 'T']
-                        ).map((letter, idx) => (
-                          <View
-                            key={`${letter}-${idx}`}
-                            style={[
-                              styles.miniAvatar,
-                              {
-                                marginLeft: idx === 0 ? 0 : -6,
-                                backgroundColor:
-                                  idx === 0
-                                    ? colors.brand.jadeGreen
-                                    : idx === 1
-                                      ? colors.brand.gold
-                                      : colors.brand.brown,
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.miniAvatarText,
-                                idx === 1 && { color: colors.brand.deepGreen },
-                              ]}
-                            >
-                              {letter}
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.socialProofText,
-                          { color: theme.textSecondary },
-                        ]}
-                      >
-                        {(villageSocialStats[selectedVillage.slug]?.count ?? 0) >
-                        0
-                          ? `${villageSocialStats[selectedVillage.slug].count} bài chia sẻ cộng đồng`
-                          : 'Khám phá câu chuyện nghệ nhân'}
-                      </Text>
-                    </View>
+                    {Number.isFinite(selectedVillage.lat) &&
+                      Number.isFinite(selectedVillage.lng) && (
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.coordText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          GPS: {selectedVillage.lat.toFixed(4)},{' '}
+                          {selectedVillage.lng.toFixed(4)} ·{' '}
+                          {selectedLocation?.region}
+                        </Text>
+                      )}
                   </View>
                 </View>
 
@@ -1153,8 +910,10 @@ export default function HeritageMapScreen() {
                   xem thông tin.
                 </Text>
               </View>
-            )}
-          </StateContainer>
+              )}
+              </View>
+            </StateContainer>
+          </View>
         </View>
       </SafeAreaView>
     </HeritageMobileCanvas>
@@ -1244,6 +1003,28 @@ const styles = StyleSheet.create({
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
+  legendBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255, 253, 245, 0.94)',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  legendText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+    marginRight: 2,
+  },
   backScopeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1258,14 +1039,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.surface.white,
   },
+  mapBody: {
+    flex: 1,
+    minHeight: 0,
+  },
+  mapInnerColumn: {
+    flex: 1,
+    minHeight: 0,
+    gap: 8,
+  },
   mapCanvas: {
     flex: 1,
-    minHeight: 200,
+    minHeight: 180,
     borderRadius: radii.xl,
     overflow: 'hidden',
     borderWidth: 1,
-    backgroundColor: '#E8EBD8',
+    backgroundColor: '#F4EFE0',
     position: 'relative',
+  },
+  coordText: {
+    fontSize: 11,
+    fontWeight: '500',
+    opacity: 0.85,
   },
   mapViewport: {
     flex: 1,
@@ -1395,13 +1190,13 @@ const styles = StyleSheet.create({
   socialCard: {
     borderRadius: radii.xl,
     borderWidth: 1,
-    padding: 12,
-    gap: 10,
+    padding: 10,
+    gap: 8,
   },
   socialCardTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 10,
   },
   socialThumb: {
     width: 60,
