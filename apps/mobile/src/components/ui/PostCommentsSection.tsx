@@ -57,6 +57,7 @@ export interface PostCommentsSectionProps {
 
 interface ReplyTarget {
   parentId: string;
+  targetCommentId: string;
   authorName: string;
 }
 
@@ -103,6 +104,8 @@ export function PostCommentsSection({
   const theme = useAppTheme();
   const { width, isSmallPhone, isTablet } = useResponsive();
   const composerInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const inlineReplyInputRef =
+    useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const [sort, setSort] = useState<CommentSortOrder>('newest');
   const commentsQuery = usePostCommentsQuery(postId, !disabled, sort);
@@ -113,6 +116,8 @@ export function PostCommentsSection({
 
   const [draft, setDraft] = useState('');
   const [isComposerFocused, setIsComposerFocused] = useState(false);
+  const [replyDraft, setReplyDraft] = useState('');
+  const [isInlineReplyFocused, setIsInlineReplyFocused] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -173,6 +178,14 @@ export function PostCommentsSection({
   const canSubmitDraft =
     trimmedDraft.length > 0 && !draftOverLimit && !createMutation.isPending;
 
+  const trimmedReplyDraft = replyDraft.trim();
+  const replyDraftOverLimit = trimmedReplyDraft.length > COMMENT_MAX_LENGTH;
+  const canSubmitInlineReply =
+    Boolean(replyTarget) &&
+    trimmedReplyDraft.length > 0 &&
+    !replyDraftOverLimit &&
+    !createMutation.isPending;
+
   const trimmedEdit = editText.trim();
   const editOverLimit = trimmedEdit.length > COMMENT_MAX_LENGTH;
   const editingComment = findCommentInTree(comments, editingId);
@@ -213,25 +226,33 @@ export function PostCommentsSection({
     const rootParentId = comment.parentId ?? comment.id;
     setReplyTarget({
       parentId: rootParentId,
+      targetCommentId: comment.id,
       authorName: comment.author.fullName,
     });
     setExpandedThreads((prev) => ({ ...prev, [rootParentId]: true }));
-    setTimeout(() => {
-      composerInputRef.current?.focus();
-    }, 60);
+    if (isSheet) {
+      setTimeout(() => {
+        composerInputRef.current?.focus();
+      }, 60);
+    } else {
+      setReplyDraft('');
+      setTimeout(() => {
+        inlineReplyInputRef.current?.focus();
+      }, 80);
+    }
   };
 
   const handleSubmitComment = async () => {
     if (!canSubmitDraft) return;
-    const targetParentId = replyTarget?.parentId;
+    const targetParentId = isSheet ? replyTarget?.parentId : undefined;
     try {
       const result = await createMutation.mutateAsync({
         content: trimmedDraft,
         parentId: targetParentId,
       });
       setDraft('');
-      setReplyTarget(null);
-      if (targetParentId) {
+      if (isSheet && targetParentId) {
+        setReplyTarget(null);
         setExpandedThreads((prev) => ({ ...prev, [targetParentId]: true }));
       }
       onCountChange?.(result.commentsCount);
@@ -241,6 +262,29 @@ export function PostCommentsSection({
         error instanceof Error
           ? error.message
           : 'Không thể gửi bình luận. Vui lòng thử lại.',
+        true
+      );
+    }
+  };
+
+  const handleSubmitInlineReply = async () => {
+    if (!canSubmitInlineReply || !replyTarget) return;
+    const targetParentId = replyTarget.parentId;
+    try {
+      const result = await createMutation.mutateAsync({
+        content: trimmedReplyDraft,
+        parentId: targetParentId,
+      });
+      setReplyDraft('');
+      setReplyTarget(null);
+      setExpandedThreads((prev) => ({ ...prev, [targetParentId]: true }));
+      onCountChange?.(result.commentsCount);
+      showNotice('Đã gửi phản hồi.');
+    } catch (error) {
+      showNotice(
+        error instanceof Error
+          ? error.message
+          : 'Không thể gửi phản hồi. Vui lòng thử lại.',
         true
       );
     }
@@ -386,7 +430,8 @@ export function PostCommentsSection({
   const renderCommentBubble = (comment: PostComment, isReply = false) => {
     const isEditingThis = editingId === comment.id;
     const isPostAuthor = Boolean(postAuthorId && comment.author.id === postAuthorId);
-    const avatarSize = isReply ? 30 : 38;
+    const isReplyingToThis = replyTarget?.targetCommentId === comment.id;
+    const avatarSize = isReply ? 28 : 36;
 
     return (
       <View
@@ -521,6 +566,7 @@ export function PostCommentsSection({
                 styles.fbBubble,
                 { backgroundColor: bubbleBg },
                 comment.author.isVerifiedArtisan && styles.fbBubbleArtisan,
+                isReplyingToThis && styles.fbBubbleReplying,
               ]}
             >
               <View style={styles.authorNameRow}>
@@ -691,7 +737,7 @@ export function PostCommentsSection({
           ],
         ]}
       >
-        {replyTarget ? (
+        {isSheet && replyTarget ? (
           <View style={styles.replyBanner}>
             <Ionicons
               name="return-down-forward"
@@ -801,7 +847,7 @@ export function PostCommentsSection({
               autoFocus={autoFocusComposer}
               multiline
               placeholder={
-                replyTarget
+                isSheet && replyTarget
                   ? `Trả lời ${replyTarget.authorName}...`
                   : 'Viết bình luận công khai...'
               }
@@ -846,7 +892,7 @@ export function PostCommentsSection({
               </Text>
             ) : (
               <Text style={[styles.hintText, { color: theme.textSecondary }]}>
-                {replyTarget
+                {isSheet && replyTarget
                   ? 'Phản hồi hiển thị trực tiếp dưới bình luận gốc'
                   : 'Chia sẻ trải nghiệm hoặc hỏi kinh nghiệm làng nghề'}
               </Text>
@@ -859,6 +905,148 @@ export function PostCommentsSection({
               ]}
             >
               {trimmedDraft.length}/{COMMENT_MAX_LENGTH}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
+  const renderInlineReplyComposer = (parentCommentId: string) => {
+    if (
+      isSheet ||
+      !isAuthenticated ||
+      replyTarget?.parentId !== parentCommentId
+    ) {
+      return null;
+    }
+
+    return (
+      <View style={styles.inlineReplyWrap}>
+        <View style={styles.inlineReplyHeader}>
+          <Ionicons
+            name="return-down-forward"
+            size={13}
+            color={colors.brand.jadeGreen}
+          />
+          <Text style={styles.inlineReplyLabel} numberOfLines={1}>
+            Trả lời{' '}
+            <Text style={{ fontWeight: '700' }}>{replyTarget.authorName}</Text>
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hủy trả lời"
+            onPress={() => {
+              setReplyTarget(null);
+              setReplyDraft('');
+            }}
+            hitSlop={8}
+          >
+            <Ionicons
+              name="close-circle"
+              size={16}
+              color={colors.text.secondary}
+            />
+          </Pressable>
+        </View>
+
+        <View style={styles.inlineReplyRow}>
+          {user.avatar_url ? (
+            <Image
+              source={{ uri: user.avatar_url }}
+              style={styles.inlineReplyAvatar}
+            />
+          ) : (
+            <View
+              style={[
+                styles.inlineReplyAvatar,
+                styles.avatarFallback,
+                { backgroundColor: theme.surfaceMuted },
+              ]}
+            >
+              <Text
+                style={[styles.inlineReplyInitials, { color: theme.textPrimary }]}
+              >
+                {user.avatar_initials}
+              </Text>
+            </View>
+          )}
+
+          <View
+            style={[
+              styles.inlineReplyPill,
+              {
+                backgroundColor: isInlineReplyFocused
+                  ? theme.surfaceCard
+                  : theme.surface,
+                borderColor: replyDraftOverLimit
+                  ? colors.semantic.error
+                  : isInlineReplyFocused
+                  ? colors.brand.jadeGreen
+                  : theme.border,
+              },
+              isInlineReplyFocused &&
+                !replyDraftOverLimit &&
+                styles.fbInputPillFocused,
+              isInlineReplyFocused &&
+                replyDraftOverLimit &&
+                styles.fbInputPillErrorFocused,
+            ]}
+          >
+            <TextInput
+              ref={inlineReplyInputRef}
+              accessibilityLabel={`Nhập phản hồi cho ${replyTarget.authorName}`}
+              multiline
+              placeholder={`Viết phản hồi cho ${replyTarget.authorName}...`}
+              placeholderTextColor={theme.textSecondary}
+              value={replyDraft}
+              onChangeText={setReplyDraft}
+              onFocus={() => setIsInlineReplyFocused(true)}
+              onBlur={() => setIsInlineReplyFocused(false)}
+              editable={!createMutation.isPending}
+              style={[
+                styles.inlineReplyInput,
+                { color: bodyTextColor },
+                Platform.OS === 'web' && styles.webInputNoOutline,
+              ]}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Gửi phản hồi"
+              disabled={!canSubmitInlineReply}
+              onPress={() => void handleSubmitInlineReply()}
+              style={({ pressed }) => [
+                styles.inlineSendCircle,
+                !canSubmitInlineReply && styles.fbSendCircleDisabled,
+                pressed && canSubmitInlineReply && { opacity: 0.85 },
+              ]}
+            >
+              {createMutation.isPending ? (
+                <ActivityIndicator size="small" color={colors.surface.white} />
+              ) : (
+                <Ionicons name="send" size={14} color={colors.surface.white} />
+              )}
+            </Pressable>
+          </View>
+        </View>
+
+        {trimmedReplyDraft.length > 0 ? (
+          <View style={styles.inlineReplyMeta}>
+            {replyDraftOverLimit ? (
+              <Text style={styles.limitWarningText}>
+                Phản hồi tối đa {COMMENT_MAX_LENGTH} ký tự.
+              </Text>
+            ) : (
+              <View />
+            )}
+            <Text
+              style={[
+                styles.charCount,
+                { color: theme.textSecondary },
+                replyDraftOverLimit && styles.charCountError,
+              ]}
+            >
+              {trimmedReplyDraft.length}/{COMMENT_MAX_LENGTH}
             </Text>
           </View>
         ) : null}
@@ -947,16 +1135,19 @@ export function PostCommentsSection({
         {comments.map((comment) => {
           const replies = comment.replies ?? [];
           const hasReplies = replies.length > 0;
+          const isInlineReplyingHere =
+            !isSheet && replyTarget?.parentId === comment.id;
           const isExpanded =
-            expandedThreads[comment.id] ?? replies.length <= 2;
+            isInlineReplyingHere ||
+            (expandedThreads[comment.id] ?? replies.length <= 2);
 
           return (
             <View key={comment.id} style={styles.threadGroup}>
               {renderCommentBubble(comment, false)}
 
-              {hasReplies ? (
+              {hasReplies || isInlineReplyingHere ? (
                 <View style={styles.repliesWrap}>
-                  {!isExpanded ? (
+                  {hasReplies && !isExpanded ? (
                     <Pressable
                       accessibilityRole="button"
                       onPress={() =>
@@ -982,8 +1173,9 @@ export function PostCommentsSection({
                         {replies.map((reply) =>
                           renderCommentBubble(reply, true)
                         )}
+                        {renderInlineReplyComposer(comment.id)}
                       </View>
-                      {replies.length > 2 ? (
+                      {replies.length > 2 && !isInlineReplyingHere ? (
                         <Pressable
                           accessibilityRole="button"
                           onPress={() =>
@@ -1699,6 +1891,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(214, 184, 90, 0.55)',
   },
+  fbBubbleReplying: {
+    borderWidth: 1.2,
+    borderColor: colors.brand.jadeGreen,
+  },
   authorNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1749,38 +1945,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 10,
-    paddingLeft: 10,
+    columnGap: 8,
+    rowGap: 2,
+    paddingLeft: 6,
   },
   timestamp: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '500',
   },
   editedDot: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontStyle: 'italic',
   },
   fbMetaAction: {
-    paddingVertical: 3,
+    paddingVertical: 2,
   },
   replyActionText: {
     color: colors.brand.jadeGreen,
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   editActionText: {
     color: colors.brand.deepGreen,
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   deleteActionText: {
     color: colors.semantic.error,
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   reportActionText: {
     color: colors.text.secondary,
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   reportedBadge: {
@@ -1794,14 +1991,80 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   repliesWrap: {
-    marginLeft: 32,
+    marginLeft: 20,
     gap: 8,
   },
   repliesConnector: {
     borderLeftWidth: 2,
     borderLeftColor: 'rgba(214, 184, 90, 0.45)',
-    paddingLeft: 12,
+    paddingLeft: 10,
     gap: 10,
+  },
+  inlineReplyWrap: {
+    gap: 6,
+    paddingTop: 2,
+  },
+  inlineReplyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingLeft: 2,
+  },
+  inlineReplyLabel: {
+    flex: 1,
+    fontSize: 12,
+    color: colors.brand.deepGreen,
+  },
+  inlineReplyRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 7,
+  },
+  inlineReplyAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    marginBottom: 4,
+  },
+  inlineReplyInitials: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  inlineReplyPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    borderWidth: 1.5,
+    borderRadius: 20,
+    paddingLeft: 12,
+    paddingRight: 4,
+    paddingVertical: 3,
+    gap: 6,
+    minHeight: 38,
+  },
+  inlineReplyInput: {
+    flex: 1,
+    minHeight: 30,
+    maxHeight: 96,
+    fontSize: 13.5,
+    lineHeight: 19,
+    paddingVertical: 5,
+    textAlignVertical: 'center',
+  },
+  inlineSendCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.brand.jadeGreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 1,
+  },
+  inlineReplyMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 36,
   },
   repliesToggleBtn: {
     flexDirection: 'row',
