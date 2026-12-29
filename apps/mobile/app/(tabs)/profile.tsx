@@ -334,9 +334,18 @@ export default function ProfileScreen() {
                 ) : null}
               </Pressable>
 
-              <Text style={[styles.name, { color: theme.textPrimary }]}>
-                {isAuthenticated ? user.name : 'Khách khám phá'}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={[styles.name, { color: theme.textPrimary }]}>
+                  {isAuthenticated ? user.name : 'Khách khám phá'}
+                </Text>
+                {isAuthenticated && isVerifiedArtisan ? (
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={20}
+                    color={colors.brand.jadeGreen}
+                  />
+                ) : null}
+              </View>
               {isAuthenticated && user.email ? (
                 <Text
                   style={[styles.emailText, { color: theme.textSecondary }]}
@@ -348,10 +357,46 @@ export default function ProfileScreen() {
               {isAuthenticated && isVerifiedArtisan ? (
                 <View style={{ marginTop: 4, alignSelf: 'flex-start' }}>
                   <GoldTagBadge
-                    label={user.artisan_label || 'Nghệ nhân làm gốm'}
+                    label={user.artisan_label || 'Nghệ nhân xác thực'}
                     icon="shield-checkmark"
                   />
                 </View>
+              ) : isAuthenticated ? (
+                <Pressable
+                  onPress={() => router.push('/account/artisan-verification')}
+                  style={{
+                    marginTop: 6,
+                    alignSelf: 'flex-start',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    backgroundColor: colors.brand.goldSoft,
+                    borderWidth: 1,
+                    borderColor: colors.brand.gold,
+                    borderRadius: radii.pill,
+                    paddingHorizontal: 11,
+                    paddingVertical: 4,
+                  }}
+                >
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={13}
+                    color={colors.brand.deepGreen}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: colors.brand.deepGreen,
+                    }}
+                  >
+                    {user.artisan_tick_status === 'PENDING'
+                      ? 'Tick Nghệ nhân · Chờ duyệt'
+                      : user.artisan_tick_status === 'REJECTED'
+                        ? 'Gửi lại hồ sơ tick Nghệ nhân'
+                        : 'Đăng ký tick Nghệ nhân'}
+                  </Text>
+                </Pressable>
               ) : null}
               <Text style={[styles.sub, { color: theme.textSecondary }]}>
                 {isAuthenticated && user.bio ? user.bio : BRAND_INFO.slogan}

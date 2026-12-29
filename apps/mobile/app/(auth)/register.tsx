@@ -61,7 +61,6 @@ export default function RegisterScreen() {
   const registerMutation = useRegisterMutation();
 
   const initialType: AccountType = params.type === 'artisan' ? 'artisan' : 'member';
-  const [step, setStep] = useState<RegisterStep>('role');
   const [accountType, setAccountType] = useState<AccountType>(initialType);
 
   // Common form fields
@@ -204,182 +203,20 @@ export default function RegisterScreen() {
     }
   };
 
-  if (step === 'role') {
-    const isMember = accountType === 'member';
-    const isArtisan = accountType === 'artisan';
-
-    return (
-      <HeritageScreen showTopClouds showBottomWave>
-        <ApexHeader
-          title="Đăng ký tài khoản"
-          onBack={() => safeBack(router, '/(auth)/login')}
-        />
-
-        <View style={styles.stepPillWrap}>
-          <View style={styles.stepPill}>
-            <Text style={styles.stepPillText}>Bước 1 / 2 • Chọn loại tài khoản</Text>
-          </View>
-        </View>
-
-        <View style={styles.introBlock}>
-          <Text style={styles.introTitle}>Bạn muốn tham gia với vai trò nào?</Text>
-          <Text style={styles.introSubtitle}>
-            Chọn đúng loại tài khoản để hệ thống mở biểu mẫu đăng ký phù hợp.
-          </Text>
-        </View>
-
-        <View style={styles.roleCardsWrap}>
-          {/* Card 1: Member */}
-          <TactilePressable
-            onPress={() => setAccountType('member')}
-            scaleTo={0.98}
-            accessibilityRole="button"
-            accessibilityLabel="Người dùng bình thường"
-            style={[
-              styles.roleCard,
-              SOFT_SHADOW,
-              isMember ? styles.roleCardSelected : styles.roleCardDefault,
-            ]}
-          >
-            <View style={styles.roleCardTop}>
-              <View
-                style={[
-                  styles.roleIconCircle,
-                  isMember ? styles.roleIconCircleJade : styles.roleIconCircleMuted,
-                ]}
-              >
-                <Ionicons
-                  name="person-outline"
-                  size={24}
-                  color={isMember ? colors.text.onPrimary : colors.brand.deepGreen}
-                />
-              </View>
-
-              <View style={styles.roleHeaderText}>
-                <Text style={styles.roleTitle}>Người dùng bình thường</Text>
-                <View style={styles.memberBadge}>
-                  <Text style={styles.memberBadgeText}>Thành viên • Đăng ký nhanh</Text>
-                </View>
-              </View>
-
-              <View
-                style={[
-                  styles.radioCircle,
-                  isMember ? styles.radioCircleActive : styles.radioCircleIdle,
-                ]}
-              >
-                {isMember && (
-                  <Ionicons name="checkmark" size={15} color={colors.text.onPrimary} />
-                )}
-              </View>
-            </View>
-
-            <View style={styles.bulletList}>
-              {MEMBER_BENEFITS.map((item) => (
-                <Text key={item} style={styles.bulletItem}>
-                  • {item}
-                </Text>
-              ))}
-            </View>
-          </TactilePressable>
-
-          {/* Card 2: Artisan */}
-          <TactilePressable
-            onPress={() => setAccountType('artisan')}
-            scaleTo={0.98}
-            accessibilityRole="button"
-            accessibilityLabel="Nghệ nhân / Đại diện làng nghề"
-            style={[
-              styles.roleCard,
-              SOFT_SHADOW,
-              isArtisan ? styles.roleCardSelected : styles.roleCardArtisanIdle,
-            ]}
-          >
-            <View style={styles.roleCardTop}>
-              <View style={styles.roleIconCircleGold}>
-                <CraftCategorySvg category="Gốm" color={colors.brand.deepGreen} />
-              </View>
-
-              <View style={styles.roleHeaderText}>
-                <Text style={styles.roleTitle}>Nghệ nhân / Đại diện làng nghề</Text>
-                <View style={styles.artisanBadge}>
-                  <Ionicons name="star" size={11} color={colors.brand.deepGreen} />
-                  <Text style={styles.artisanBadgeText}>
-                    Nhận huy hiệu Nghệ nhân xác thực
-                  </Text>
-                </View>
-              </View>
-
-              <View
-                style={[
-                  styles.radioCircle,
-                  isArtisan ? styles.radioCircleActive : styles.radioCircleGoldIdle,
-                ]}
-              >
-                {isArtisan && (
-                  <Ionicons name="checkmark" size={15} color={colors.text.onPrimary} />
-                )}
-              </View>
-            </View>
-
-            <View style={styles.bulletList}>
-              {ARTISAN_BENEFITS.map((item) => (
-                <Text key={item} style={styles.bulletItem}>
-                  • {item}
-                </Text>
-              ))}
-            </View>
-          </TactilePressable>
-        </View>
-
-        <PrimaryButton
-          label="Tiếp tục đăng ký"
-          iconRight="arrow-forward"
-          onPress={() => {
-            setError(null);
-            setStep('form');
-          }}
-          style={styles.continueBtn}
-        />
-
-        <Pressable
-          onPress={() => router.replace('/(auth)/login')}
-          style={styles.switchLink}
-          hitSlop={6}
-        >
-          <Text style={styles.switchText}>
-            Đã có tài khoản? <Text style={styles.switchBold}>Đăng nhập</Text>
-          </Text>
-        </Pressable>
-      </HeritageScreen>
-    );
-  }
-
-  // Step 2A: Member Registration Form
+  // Single user role registration form (default)
   if (accountType === 'member') {
     return (
       <HeritageScreen showTopClouds showBottomWave>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ApexHeader
-            title="Đăng ký Thành viên"
-            onBack={() => {
-              setError(null);
-              setStep('role');
-            }}
+            title="Đăng ký tài khoản"
+            onBack={() => safeBack(router, '/(auth)/login')}
           />
-
-          <View style={styles.stepPillWrap}>
-            <View style={styles.stepPill}>
-              <Text style={styles.stepPillText}>
-                Bước 2 / 2 • Tài khoản Người dùng bình thường
-              </Text>
-            </View>
-          </View>
 
           <View style={styles.introBlock}>
             <Text style={styles.introTitle}>Tham gia cộng đồng làng nghề</Text>
             <Text style={styles.introSubtitle}>
-              Lưu địa điểm yêu thích, chia sẻ bài viết thực tế và tạo lịch trình cùng AI.
+              Tạo tài khoản nhanh để lưu làng nghề, chia sẻ trải nghiệm và lập lịch trình AI.
             </Text>
           </View>
 
@@ -502,6 +339,39 @@ export default function RegisterScreen() {
             />
           </View>
 
+          {/* Optional Artisan Verification Tick Form Entry */}
+          <TactilePressable
+            onPress={() => {
+              setError(null);
+              setAccountType('artisan');
+            }}
+            scaleTo={0.98}
+            accessibilityRole="button"
+            accessibilityLabel="Đăng ký tick xác nhận Nghệ nhân"
+            style={[styles.artisanPromoCard, SOFT_SHADOW]}
+          >
+            <View style={styles.artisanPromoIcon}>
+              <Ionicons
+                name="shield-checkmark"
+                size={20}
+                color={colors.brand.deepGreen}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.artisanPromoTitle}>
+                Bạn là Nghệ nhân / Đại diện làng nghề?
+              </Text>
+              <Text style={styles.artisanPromoSub}>
+                Nhấn vào đây để gửi hồ sơ duyệt tick xác nhận Nghệ nhân
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={colors.brand.jadeGreen}
+            />
+          </TactilePressable>
+
           <Pressable
             onPress={() => router.replace('/(auth)/login')}
             style={styles.switchLink}
@@ -516,25 +386,24 @@ export default function RegisterScreen() {
     );
   }
 
-  // Step 2B: Artisan Registration Form
+  // Artisan Verification Tick Registration Form
   return (
     <HeritageScreen showTopClouds showBottomWave>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ApexHeader
-          title="Đăng ký Nghệ nhân"
+          title="Đăng ký tick Nghệ nhân"
           onBack={() => {
             setError(null);
-            setStep('role');
+            setAccountType('member');
           }}
         />
 
         <View style={styles.stepPillWrap}>
           <View style={styles.artisanStepPill}>
-            <Text style={styles.artisanStepPillText}>Bước 2 / 2 • </Text>
-            <Ionicons name="star" size={12} color={colors.brand.gold} />
+            <Ionicons name="shield-checkmark" size={13} color={colors.brand.jadeGreen} />
             <Text style={styles.artisanStepPillText}>
               {' '}
-              Xác thực Nghệ nhân & Xưởng nghề
+              Gửi hồ sơ xét duyệt tick Nghệ nhân
             </Text>
           </View>
         </View>
@@ -1164,5 +1033,34 @@ const styles = StyleSheet.create({
   switchBold: {
     color: colors.brand.jadeGreen,
     fontWeight: '700',
+  },
+  artisanPromoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.brand.goldSoft,
+    borderWidth: 1.25,
+    borderColor: colors.brand.gold,
+    borderRadius: radii.xl,
+    padding: 14,
+    marginTop: 14,
+  },
+  artisanPromoIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  artisanPromoTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  artisanPromoSub: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.text.secondary,
   },
 });

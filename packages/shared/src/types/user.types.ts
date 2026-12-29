@@ -2,6 +2,8 @@ export type UiDemoState = 'loaded' | 'loading' | 'empty' | 'error';
 
 export type UserRole = 'guest' | 'explorer' | 'teacher' | 'contributor' | 'admin';
 
+export type ArtisanTickStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -14,6 +16,8 @@ export interface UserProfile {
   cover_url?: string | null;
   bio?: string | null;
   is_verified_artisan?: boolean;
+  artisan_tick_status?: ArtisanTickStatus | null;
+  artisan_verified_at?: string | null;
   artisan_label?: string | null;
   points: number;
   completed_lessons: string[];

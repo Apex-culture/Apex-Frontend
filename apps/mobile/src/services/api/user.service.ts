@@ -36,10 +36,31 @@ export interface PersonalProfileData {
   bio: string | null;
   isActive: boolean;
   isVerifiedArtisan: boolean;
+  artisanTickStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+  artisanVerifiedAt?: string | null;
   craftTypeName?: string | null;
   craftName: string | null;
   artisanLabel?: string | null;
+  artisanProfile?: {
+    id: string;
+    craftName: string;
+    workshopAddress?: string | null;
+    businessLicenseNumber?: string | null;
+    businessLicenseUrl?: string | null;
+    verificationStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    rejectionReason?: string | null;
+    verifiedAt?: string | null;
+  } | null;
   createdAt: string;
+}
+
+export interface RequestArtisanVerificationPayload {
+  phoneNumber: string;
+  craftVillageType: string;
+  artisanTitle?: string;
+  workshopAddress?: string;
+  businessLicenseNumber?: string;
+  businessLicenseUrl: string;
 }
 
 export interface UpdatePersonalProfilePayload {
@@ -131,6 +152,17 @@ export const UserService = {
     return requestData<PersonalProfileData>({
       url: '/users/me',
       method: 'PATCH',
+      data: payload,
+      requiresAuth: true,
+    });
+  },
+
+  requestArtisanVerification(
+    payload: RequestArtisanVerificationPayload
+  ): Promise<PersonalProfileData> {
+    return requestData<PersonalProfileData>({
+      url: '/users/me/artisan-verification',
+      method: 'POST',
       data: payload,
       requiresAuth: true,
     });
