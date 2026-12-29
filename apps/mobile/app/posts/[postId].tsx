@@ -323,6 +323,7 @@ export default function CommunityPostDetailScreen() {
               <PostCommentsSection
                 key={post.id}
                 postId={post.id}
+                postAuthorId={post.author.id}
                 initialCount={post.comments_count ?? 0}
                 disabled={Boolean(fallbackPost)}
                 autoFocusComposer={shouldFocusComments}

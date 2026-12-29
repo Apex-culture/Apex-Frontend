@@ -9,7 +9,9 @@ export const queryKeys = {
   },
   comments: {
     all: ['comments'] as const,
-    list: (postId: string) => ['comments', 'post', postId] as const,
+    byPost: (postId: string) => ['comments', 'post', postId] as const,
+    list: (postId: string, sort: string = 'newest') =>
+      ['comments', 'post', postId, sort] as const,
   },
   bookmarks: {
     all: ['bookmarks'] as const,

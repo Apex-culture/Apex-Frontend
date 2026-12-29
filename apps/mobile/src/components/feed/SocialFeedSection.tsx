@@ -17,6 +17,10 @@ import {
 } from '@/components/ui';
 import { PostActionBar } from '@/components/ui/PostActionBar';
 import {
+  PostCommentsSheet,
+  type CommentsSheetPostInfo,
+} from '@/components/ui/PostCommentsSheet';
+import {
   FALLBACK_FEED_POSTS,
   PostService,
   REGION_LABELS,
@@ -65,6 +69,8 @@ export function SocialFeedSection() {
   );
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [activeCommentsPost, setActiveCommentsPost] =
+    useState<CommentsSheetPostInfo | null>(null);
 
 
   const fetchFeed = useCallback(
@@ -399,9 +405,13 @@ export function SocialFeedSection() {
                   accessibilityRole="button"
                   accessibilityLabel={`Xem và viết bình luận, ${post.commentsCount ?? post.comments_count ?? 0} bình luận`}
                   onPress={() =>
-                    router.push({
-                      pathname: '/posts/[postId]',
-                      params: { postId: post.id, focus: 'comments' },
+                    setActiveCommentsPost({
+                      id: post.id,
+                      title: post.title,
+                      authorId: post.author.id,
+                      likesCount: post.likesCount ?? post.likes_count ?? 0,
+                      commentsCount: post.commentsCount ?? post.comments_count ?? 0,
+                      disabled: FALLBACK_FEED_POSTS.some((f) => f.id === post.id),
                     })
                   }
                   style={({ pressed }) => [
@@ -450,6 +460,32 @@ export function SocialFeedSection() {
           )}
         </View>
       )}
+
+      <PostCommentsSheet
+        post={activeCommentsPost}
+        onClose={() => setActiveCommentsPost(null)}
+        onCommentsCountChanged={(targetPostId, nextCount) => {
+          setPosts((prev) => {
+            const target = prev.find((item) => item.id === targetPostId);
+            if (
+              !target ||
+              (target.commentsCount === nextCount &&
+                target.comments_count === nextCount)
+            ) {
+              return prev;
+            }
+            return prev.map((item) =>
+              item.id === targetPostId
+                ? {
+                    ...item,
+                    commentsCount: nextCount,
+                    comments_count: nextCount,
+                  }
+                : item
+            );
+          });
+        }}
+      />
     </View>
   );
 }

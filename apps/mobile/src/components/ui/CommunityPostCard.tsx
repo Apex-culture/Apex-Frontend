@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,10 +6,16 @@ import { colors, radii } from '@apex/shared';
 import type { CommunityPost } from '@/services/api';
 import { SERIF_FONT, SOFT_SHADOW } from './HeritageDecorations';
 import { PostActionBar } from './PostActionBar';
+import { PostCommentsSheet } from './PostCommentsSheet';
 
 export function CommunityPostCard({ post }: { post: CommunityPost }) {
   const router = useRouter();
   const imageUrl = post.media[0]?.url;
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsCountOverride, setCommentsCountOverride] = useState<
+    number | null
+  >(null);
+  const displayCommentsCount = commentsCountOverride ?? post.comments_count ?? 0;
 
   return (
     <View style={[styles.card, SOFT_SHADOW]}>
@@ -65,13 +71,8 @@ export function CommunityPostCard({ post }: { post: CommunityPost }) {
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Xem và viết bình luận, ${post.comments_count ?? 0} bình luận`}
-        onPress={() =>
-          router.push({
-            pathname: '/posts/[postId]',
-            params: { postId: post.id, focus: 'comments' },
-          })
-        }
+        accessibilityLabel={`Xem và viết bình luận, ${displayCommentsCount} bình luận`}
+        onPress={() => setCommentsOpen(true)}
         style={({ pressed }) => [
           styles.commentLink,
           pressed && styles.commentLinkPressed,
@@ -83,9 +84,26 @@ export function CommunityPostCard({ post }: { post: CommunityPost }) {
           color={colors.brand.jadeGreen}
         />
         <Text style={styles.commentLinkText}>
-          {post.comments_count ?? 0} bình luận
+          {displayCommentsCount} bình luận
         </Text>
       </Pressable>
+      <PostCommentsSheet
+        post={
+          commentsOpen
+            ? {
+                id: post.id,
+                title: post.title,
+                authorId: post.author.id,
+                likesCount: post.likes_count,
+                commentsCount: displayCommentsCount,
+              }
+            : null
+        }
+        onClose={() => setCommentsOpen(false)}
+        onCommentsCountChanged={(_id, nextCount) =>
+          setCommentsCountOverride(nextCount)
+        }
+      />
     </View>
   );
 }
