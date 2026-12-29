@@ -181,21 +181,6 @@ export default function RegisterScreen() {
         },
       });
     } catch (err) {
-      if (
-        isAppApiError(err) &&
-        (err.code === 'NETWORK_ERROR' || err.code === 'TIMEOUT')
-      ) {
-        router.replace({
-          pathname: '/(auth)/login',
-          params: {
-            registered: '1',
-            email: trimmedEmail,
-            accountType,
-          },
-        });
-        return;
-      }
-
       const message = isAppApiError(err)
         ? err.message
         : 'Đăng ký không thành công. Vui lòng thử lại.';

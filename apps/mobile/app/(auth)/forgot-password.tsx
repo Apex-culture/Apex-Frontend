@@ -26,7 +26,7 @@ export default function ForgotPasswordScreen() {
       return;
     }
     setError(null);
-    setOtp('482910');
+    setOtp('');
     setStep('otp');
   };
 
