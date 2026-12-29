@@ -1,7 +1,6 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import type { CommunityPost } from '@/services/api';
 import { SERIF_FONT, SOFT_SHADOW } from './HeritageDecorations';
@@ -37,10 +36,8 @@ export function CommunityPostCard({ post }: { post: CommunityPost }) {
                 : 'Cộng đồng Apex'}
             </Text>
           </View>
-          {post.author.isVerifiedArtisan || post.author.role === 'ARTISAN' ? (
-            <Text style={styles.roleBadge}>
-              {post.author.isVerifiedArtisan ? 'Nghệ nhân xác thực' : 'Nghệ nhân'}
-            </Text>
+          {post.author.role === 'ARTISAN' ? (
+            <Text style={styles.roleBadge}>Nghệ nhân</Text>
           ) : null}
         </View>
         <Text numberOfLines={2} style={styles.title}>
@@ -62,37 +59,7 @@ export function CommunityPostCard({ post }: { post: CommunityPost }) {
         likesCount={post.likes_count}
         isLiked={post.is_liked}
         isBookmarked={post.is_bookmarked}
-        sharesCount={post.shares_count ?? post.sharesCount ?? 0}
-        postPreview={{
-          title: post.title,
-          authorName: post.author.fullName,
-          villageName: post.village?.name ?? null,
-          thumbnailUrl: imageUrl ?? null,
-        }}
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Xem và viết bình luận, ${post.comments_count ?? 0} bình luận`}
-        onPress={() =>
-          router.push({
-            pathname: '/posts/[postId]',
-            params: { postId: post.id, focus: 'comments' },
-          })
-        }
-        style={({ pressed }) => [
-          styles.commentLink,
-          pressed && styles.commentLinkPressed,
-        ]}
-      >
-        <Ionicons
-          name="chatbubble-outline"
-          size={15}
-          color={colors.brand.jadeGreen}
-        />
-        <Text style={styles.commentLinkText}>
-          {post.comments_count ?? 0} bình luận
-        </Text>
-      </Pressable>
     </View>
   );
 }
@@ -137,23 +104,4 @@ const styles = StyleSheet.create({
   },
   body: { color: colors.text.primary, fontSize: 14, lineHeight: 20 },
   image: { width: '100%', height: 190, borderRadius: 14 },
-  commentLink: {
-    alignSelf: 'flex-end',
-    minHeight: 36,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-  },
-  commentLinkPressed: {
-    backgroundColor: colors.surface.parchment,
-    opacity: 0.85,
-  },
-  commentLinkText: {
-    color: colors.brand.jadeGreen,
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
 });

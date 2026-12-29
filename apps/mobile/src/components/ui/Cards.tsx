@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.94)',
   },
   villageCatText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   },
   villageBody: { paddingHorizontal: 12, paddingVertical: 12, gap: 6 },
   villageName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   villageLoc: {
-    fontSize: 13.5,
+    fontSize: 12.5,
     color: colors.text.secondary,
     flex: 1,
   },

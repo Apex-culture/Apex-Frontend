@@ -190,7 +190,11 @@ export function HeritageScreen({
       {showTopClouds && !theme.isDark && <TopCloudsOverlay />}
       {scrollable ? (
         <ScrollView
-          style={{ zIndex: layout.zIndex.content }}
+          style={{
+            flex: 1,
+            zIndex: layout.zIndex.content,
+            ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+          }}
           contentContainerStyle={[
             styles.scrollContent,
             {
@@ -203,6 +207,7 @@ export function HeritageScreen({
             showBottomWave && { paddingBottom: layout.bottomWaveSafePadding },
             contentStyle,
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {inner}
@@ -234,8 +239,10 @@ const styles = StyleSheet.create({
   screenCanvas: {
     flex: 1,
     backgroundColor: colors.surface.cream,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
   },
   scrollContent: {
+    flexGrow: 1,
     paddingTop: 12,
     paddingBottom: 32,
   },

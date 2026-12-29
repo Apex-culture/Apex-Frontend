@@ -323,6 +323,19 @@ export default function VillageDetailScreen() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={isSaved ? 'Bỏ lưu làng nghề' : 'Lưu làng nghề'}
+                disabled={isSaving}
+                onPress={() => void handleSaveToggle()}
+                style={styles.roundBtn}
+              >
+                <Ionicons
+                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                  size={20}
+                  color={isSaved ? colors.brand.jadeGreen : colors.brand.deepGreen}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 accessibilityLabel="Chia sẻ liên kết làng nghề"
                 onPress={handleShare}
                 style={styles.roundBtn}

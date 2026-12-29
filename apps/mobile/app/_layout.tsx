@@ -59,6 +59,14 @@ export default function RootLayout() {
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
           -webkit-font-smoothing: antialiased;
         }
+        input, textarea, select {
+          outline: none !important;
+        }
+        input:focus, textarea:focus, select:focus, [role="textbox"]:focus {
+          outline: none !important;
+          outline-width: 0 !important;
+          box-shadow: none !important;
+        }
       `;
       document.head.appendChild(style);
     }
