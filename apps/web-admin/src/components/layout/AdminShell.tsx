@@ -11,6 +11,7 @@ import {
   LogOut,
   ShieldCheck,
   UserCircle2,
+  UserCog,
   Users,
 } from 'lucide-react';
 import { BRAND_INFO, type UiDemoState } from '@apex/shared';
@@ -19,6 +20,7 @@ import { useAdminStore } from '@/services/AdminStoreContext';
 const NAV_ITEMS = [
   { href: '/', label: 'Tổng quan CMS', icon: LayoutDashboard },
   { href: '/moderation', label: 'Duyệt đóng góp', icon: CheckCircle2 },
+  { href: '/users', label: 'Quản lý tài khoản', icon: UserCog },
   { href: '/artisans', label: 'Nghệ nhân (Assisted)', icon: Users },
   { href: '/villages', label: 'Làng nghề & Nguồn', icon: Landmark },
   { href: '/quizzes', label: 'Thuật ngữ & Quiz', icon: BookOpen },
