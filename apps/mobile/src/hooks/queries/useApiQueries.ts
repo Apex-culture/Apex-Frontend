@@ -12,13 +12,16 @@ import {
   HealthService,
   PostService,
   QuizService,
+  ReportService,
   UserService,
   VillageService,
   type BookmarkTargetType,
   type CommentReportReason,
   type CommentsPageResult,
   type CommunityPost,
+  type ContentReportReason,
   type LoginPayload,
+  type MyReportItem,
   type RegisterPayload,
   type VillagesQueryParams,
 } from '../../services/api';
@@ -544,6 +547,48 @@ export function useReportCommentMutation(postId: string) {
               }
             : data
       );
+    },
+  });
+}
+
+export function useMyReportsQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.reports.my(),
+    queryFn: () => ReportService.getMyReports(),
+    enabled,
+  });
+}
+
+export function useReportPostMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      postId,
+      reason,
+      description,
+    }: {
+      postId: string;
+      reason: ContentReportReason;
+      description?: string;
+    }) => ReportService.createPostReport({ postId, reason, description }),
+    onSuccess: (result) => {
+      queryClient.setQueryData<MyReportItem[]>(
+        queryKeys.reports.my(),
+        (prev) => {
+          const item: MyReportItem = {
+            id: result.report.id,
+            targetType: result.report.targetType,
+            postId: result.report.postId,
+            commentId: result.report.commentId,
+            reason: result.report.reason,
+            description: result.report.description,
+            status: result.report.status,
+            createdAt: result.report.createdAt,
+          };
+          return prev ? [item, ...prev] : [item];
+        }
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.reports.my() });
     },
   });
 }

@@ -363,6 +363,7 @@ export function SocialFeedSection() {
                 </Pressable>
                 <PostActionBar
                   postId={post.id}
+                  authorId={post.author.id}
                   likesCount={post.likesCount ?? post.likes_count ?? 0}
                   isLiked={post.isLiked ?? post.is_liked ?? false}
                   isBookmarked={post.isBookmarked ?? post.is_bookmarked ?? false}

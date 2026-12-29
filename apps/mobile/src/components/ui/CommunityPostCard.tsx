@@ -59,6 +59,7 @@ export function CommunityPostCard({ post }: { post: CommunityPost }) {
       </Pressable>
       <PostActionBar
         postId={post.id}
+        authorId={post.author.id}
         likesCount={post.likes_count}
         isLiked={post.is_liked}
         isBookmarked={post.is_bookmarked}

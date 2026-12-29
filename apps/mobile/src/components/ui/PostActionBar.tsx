@@ -9,18 +9,25 @@ import {
   View,
 } from 'react-native';
 import { colors } from '@apex/shared';
+import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as ExpoLinking from 'expo-linking';
 import {
+  useMyReportsQuery,
+  useReportPostMutation,
   useToggleBookmarkMutation,
   useTogglePostLikeMutation,
 } from '@/hooks/queries/useApiQueries';
+import type { ContentReportReason } from '@/services/api/report.service';
+import { isAppApiError } from '@/services/http/apiError';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { ApexIcon } from './ApexIcon';
 import { PrimaryButton } from './Buttons';
+import { ReportViolationModal } from './ReportViolationModal';
 
 interface PostActionBarProps {
   postId: string;
+  authorId?: string;
   likesCount: number;
   isLiked: boolean;
   isBookmarked: boolean;
@@ -51,21 +58,38 @@ function formatLikeCount(count: number) {
 
 export function PostActionBar({
   postId,
+  authorId,
   likesCount,
   isLiked,
   isBookmarked,
   onLikeChanged,
   onBookmarkChanged,
 }: PostActionBarProps) {
-  const { isAuthenticated, requireAuth } = useMobileStore();
+  const { isAuthenticated, user, requireAuth } = useMobileStore();
   const likeMutation = useTogglePostLikeMutation();
   const bookmarkMutation = useToggleBookmarkMutation();
+  const reportMutation = useReportPostMutation();
+  const isPostUuid = UUID_REGEX.test(postId);
+  const myReportsQuery = useMyReportsQuery(isAuthenticated && isPostUuid);
   const busy = useRef(false);
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportError, setReportError] = useState('');
+  const [localReported, setLocalReported] = useState(false);
   const [likeOverride, setLikeOverride] = useState<LikeOverride | null>(null);
   const [bookmarkOverride, setBookmarkOverride] = useState<BookmarkOverride | null>(null);
+
+  const isOwnPost =
+    isAuthenticated && Boolean(authorId) && Boolean(user.id) && user.id === authorId;
+  const hasReported =
+    localReported ||
+    Boolean(
+      myReportsQuery.data?.some(
+        (report) => report.targetType === 'POST' && report.postId === postId
+      )
+    );
   const useLikeOverride =
     likeOverride?.baseCount === likesCount && likeOverride.baseLiked === isLiked;
   const useBookmarkOverride = bookmarkOverride?.baseBookmarked === isBookmarked;
@@ -198,6 +222,55 @@ export function PostActionBar({
     }
   };
 
+  const handleOpenReport = () => {
+    if (hasReported) {
+      setNotice('Bạn đã báo cáo bài viết này trước đó.');
+      return;
+    }
+    if (!isAuthenticated) {
+      requireAuth(
+        'Vui lòng đăng nhập để báo cáo bài viết vi phạm hoặc thông tin chưa chính xác.',
+        () => {
+          setReportError('');
+          setReportModalOpen(true);
+        }
+      );
+      return;
+    }
+    if (!isPostUuid) {
+      setNotice('Bài viết mẫu ngoại tuyến — vui lòng tải lại bảng tin từ máy chủ.');
+      return;
+    }
+    setReportError('');
+    setReportModalOpen(true);
+  };
+
+  const handleSubmitReport = async (payload: {
+    reason: ContentReportReason;
+    description?: string;
+  }) => {
+    setReportError('');
+    try {
+      await reportMutation.mutateAsync({
+        postId,
+        reason: payload.reason,
+        description: payload.description,
+      });
+      setLocalReported(true);
+      setReportModalOpen(false);
+      setNotice('Đã gửi báo cáo vi phạm để quản trị viên xem xét.');
+    } catch (error) {
+      if (isAppApiError(error) && error.statusCode === 409) {
+        setLocalReported(true);
+      }
+      setReportError(
+        error instanceof Error
+          ? error.message
+          : 'Không thể gửi báo cáo. Vui lòng thử lại.'
+      );
+    }
+  };
+
   return (
     <View>
       <View style={styles.actions}>
@@ -246,6 +319,33 @@ export function PostActionBar({
           <ApexIcon name="share" size={21} color={colors.text.secondary} />
           <Text style={styles.actionLabel}>Chia sẻ</Text>
         </Pressable>
+        {!isOwnPost && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              hasReported ? 'Đã báo cáo bài viết' : 'Báo cáo bài viết'
+            }
+            disabled={hasReported}
+            onPress={handleOpenReport}
+            style={styles.action}
+          >
+            <Ionicons
+              name={hasReported ? 'flag' : 'flag-outline'}
+              size={19}
+              color={
+                hasReported ? colors.semantic.warning : colors.text.secondary
+              }
+            />
+            <Text
+              style={[
+                styles.actionLabel,
+                hasReported && styles.reportedLabel,
+              ]}
+            >
+              {hasReported ? 'Đã báo cáo' : 'Báo cáo'}
+            </Text>
+          </Pressable>
+        )}
       </View>
       {notice ? (
         <Text accessibilityLiveRegion="polite" style={styles.notice}>
@@ -279,6 +379,17 @@ export function PostActionBar({
           </View>
         </View>
       </Modal>
+      <ReportViolationModal
+        visible={reportModalOpen}
+        targetLabel="bài viết"
+        isSubmitting={reportMutation.isPending}
+        errorMessage={reportError}
+        onClose={() => {
+          setReportModalOpen(false);
+          setReportError('');
+        }}
+        onSubmit={handleSubmitReport}
+      />
     </View>
   );
 }
@@ -309,6 +420,7 @@ const styles = StyleSheet.create({
   },
   likedLabel: { color: colors.semantic.error, fontWeight: '700' },
   bookmarkedLabel: { color: colors.brand.jadeGreen, fontWeight: '700' },
+  reportedLabel: { color: colors.semantic.warning, fontWeight: '700' },
   notice: {
     alignSelf: 'center',
     paddingHorizontal: 14,

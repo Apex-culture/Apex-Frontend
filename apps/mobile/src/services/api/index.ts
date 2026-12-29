@@ -39,6 +39,13 @@ export {
   type ReportCommentResult,
   type UpdateCommentResult,
 } from './comment.service';
+export {
+  ReportService,
+  CONTENT_REPORT_REASONS,
+  type ContentReportReason,
+  type CreatePostReportResult,
+  type MyReportItem,
+} from './report.service';
 export { ArtisanService } from './artisan.service';
 export { QuizService, type QuizSubmitResult } from './quiz.service';
 export {

@@ -12,6 +12,7 @@ export * from './HybridFilterBar';
 export * from './Inputs';
 export * from './PostActionBar';
 export * from './PostCommentsSection';
+export * from './ReportViolationModal';
 export * from './TactilePressable';
 export * from './useFloatingTabBarSpacing';
 export * from './useResponsive';

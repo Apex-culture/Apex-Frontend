@@ -309,6 +309,7 @@ export default function CommunityPostDetailScreen() {
 
               <PostActionBar
                 postId={post.id}
+                authorId={post.author.id}
                 likesCount={post.likes_count ?? 0}
                 isLiked={Boolean(post.is_liked)}
                 isBookmarked={Boolean(post.is_bookmarked)}
