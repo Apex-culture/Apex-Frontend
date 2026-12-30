@@ -18,7 +18,15 @@ export type { RealCraftMapHandle, RealMapVillagePin } from './leafletMapHtml';
 
 export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
   function RealCraftMap(
-    { villages, selectedId, region, selectedProvince, isDark, onSelectVillage },
+    {
+      villages,
+      selectedId,
+      region,
+      selectedProvince,
+      isDark,
+      showRouteLine,
+      onSelectVillage,
+    },
     ref
   ) {
     const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -61,11 +69,12 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         type: 'SET_STATE',
         villages,
         selectedId,
+        showRouteLine: Boolean(showRouteLine),
         fitBounds: shouldFit,
         fallbackCenter: fallback.center,
         fallbackZoom: fallback.zoom,
       });
-    }, [mapReady, villages, selectedId, region, selectedProvince]);
+    }, [mapReady, villages, selectedId, region, selectedProvince, showRouteLine]);
 
     useEffect(() => {
       const handleWebMessage = (event: MessageEvent) => {

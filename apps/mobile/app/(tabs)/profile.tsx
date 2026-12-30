@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BRAND_INFO, colors, radii, type UiDemoState } from '@apex/shared';
 import {
   ApexIcon,
+  CommunityPostCard,
   GoldTagBadge,
   HeritageMobileCanvas,
   PrimaryButton,
@@ -1609,7 +1610,15 @@ export default function ProfileScreen() {
                             <Pressable
                               key={item.id}
                               accessibilityRole="button"
-                              onPress={() => setSelectedItinerary(item)}
+                              onPress={() =>
+                                router.push({
+                                  pathname: '/ai-planner',
+                                  params: {
+                                    itineraryId: item.id,
+                                    readonly: '1',
+                                  },
+                                } as never)
+                              }
                               style={[
                                 styles.myPostCard,
                                 SOFT_SHADOW,
@@ -1674,44 +1683,40 @@ export default function ProfileScreen() {
                           );
                         })}
                         {apiSaved.posts.map((post) => (
-                          <Pressable
+                          <CommunityPostCard
                             key={post.bookmarkId}
-                            accessibilityRole="button"
-                            onPress={() =>
-                              router.push({
-                                pathname: '/posts/[postId]',
-                                params: { postId: post.id },
-                              })
-                            }
-                            style={[
-                              styles.myPostCard,
-                              SOFT_SHADOW,
-                              {
-                                backgroundColor: theme.surfaceCard,
-                                borderColor: theme.border,
+                            post={{
+                              id: post.id,
+                              title: post.title,
+                              content: post.content ?? '',
+                              likes_count: post.likesCount,
+                              comments_count: post.commentsCount,
+                              is_liked: false,
+                              is_bookmarked: post.isBookmarked ?? true,
+                              isVerified: post.isVerified,
+                              publishedAt: post.publishedAt ?? null,
+                              author: {
+                                id: post.author?.id ?? '',
+                                fullName: post.author?.fullName ?? 'Thành viên Apex',
+                                avatarUrl: post.author?.avatarUrl ?? null,
+                                role: post.author?.role ?? 'MEMBER',
+                                isVerifiedArtisan: post.author?.isVerifiedArtisan,
                               },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.myPostTitle,
-                                { color: theme.textPrimary },
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {post.title}
-                            </Text>
-                            <Text
-                              style={[
-                                styles.myPostMeta,
-                                { color: theme.textSecondary },
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {post.likesCount} lượt thích ·{' '}
-                              {post.commentsCount} bình luận
-                            </Text>
-                          </Pressable>
+                              village: post.village
+                                ? {
+                                    id: post.village.id,
+                                    name: post.village.name,
+                                    slug: post.village.slug,
+                                    province: post.village.province ?? '',
+                                  }
+                                : null,
+                              media: (post.media ?? []).map((m) => ({
+                                id: m.id,
+                                url: m.url,
+                                caption: m.caption ?? null,
+                              })),
+                            }}
+                          />
                         ))}
                       </View>
                     )

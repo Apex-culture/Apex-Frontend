@@ -22,6 +22,13 @@ export const ItineraryService = {
     return Array.isArray(data) ? data : [];
   },
 
+  async getPublicById(id: string): Promise<SavedItineraryDto> {
+    return requestData<SavedItineraryDto>({
+      url: `/itineraries/public/${encodeURIComponent(id)}`,
+      method: 'GET',
+    });
+  },
+
   async save(payload: SaveItineraryPayload): Promise<SavedItineraryDto> {
     return requestData<SavedItineraryDto>({
       url: '/itineraries',

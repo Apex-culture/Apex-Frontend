@@ -143,10 +143,36 @@ export interface MySavedSummary {
   }>;
   posts: Array<{
     bookmarkId: string;
+    savedAt?: string;
     id: string;
     title: string;
+    content?: string;
+    isVerified?: boolean;
     likesCount: number;
     commentsCount: number;
+    sharesCount?: number;
+    isBookmarked?: boolean;
+    publishedAt?: string | null;
+    createdAt?: string;
+    author?: {
+      id: string;
+      fullName: string;
+      avatarUrl: string | null;
+      role: string;
+      isVerifiedArtisan?: boolean;
+    };
+    village?: {
+      id: string;
+      name: string;
+      slug: string;
+      province?: string;
+    } | null;
+    media?: Array<{
+      id: string;
+      mediaType: 'IMAGE' | 'VIDEO';
+      url: string;
+      caption?: string | null;
+    }>;
   }>;
 }
 

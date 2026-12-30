@@ -23,7 +23,15 @@ const NativeWebView = WebView as unknown as React.ComponentType<
 
 export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
   function RealCraftMap(
-    { villages, selectedId, region, selectedProvince, isDark, onSelectVillage },
+    {
+      villages,
+      selectedId,
+      region,
+      selectedProvince,
+      isDark,
+      showRouteLine,
+      onSelectVillage,
+    },
     ref
   ) {
     const webViewRef = useRef<{ injectJavaScript: (s: string) => void } | null>(
@@ -71,11 +79,12 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         type: 'SET_STATE',
         villages,
         selectedId,
+        showRouteLine: Boolean(showRouteLine),
         fitBounds: shouldFit,
         fallbackCenter: fallback.center,
         fallbackZoom: fallback.zoom,
       });
-    }, [mapReady, villages, selectedId, region, selectedProvince]);
+    }, [mapReady, villages, selectedId, region, selectedProvince, showRouteLine]);
 
     const handleNativeMessage = (event: WebViewMessageEvent) => {
       try {

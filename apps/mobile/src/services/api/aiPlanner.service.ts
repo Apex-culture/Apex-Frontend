@@ -3,6 +3,8 @@ import { requestData } from '../http/httpClient';
 export const AI_PROMPT_MAX_LENGTH = 1200;
 
 export interface AiItinerarySlotDto {
+  day?: number;
+  slotType?: 'travel' | 'checkin' | 'visit' | 'dining' | 'custom';
   period: 'morning' | 'noon' | 'afternoon';
   label: string;
   timeRange: string;
@@ -104,6 +106,8 @@ export interface NearbyPlaceItemDto {
   distanceText: string;
   priceRange: string;
   highlight: string;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface NearbyPlacesResponseDto {

@@ -3,18 +3,23 @@ import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as ExpoLinking from 'expo-linking';
 import * as Location from 'expo-location';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import {
@@ -90,14 +95,64 @@ const BUDGET_STRATEGY_OPTIONS = [
 ] as const;
 
 const CITY_COORD_MAP: Record<string, { lat: number; lng: number }> = {
-  'TP.HCM': { lat: 10.7769, lng: 106.7009 },
-  'Hà Nội': { lat: 21.0285, lng: 105.8542 },
-  'Đà Nẵng': { lat: 16.0544, lng: 108.2022 },
-  'Hội An': { lat: 15.8801, lng: 108.338 },
-  'Quảng Nam': { lat: 15.8801, lng: 108.338 },
-  'Bắc Ninh': { lat: 21.1861, lng: 106.0763 },
-  'Đồng Tháp': { lat: 10.4938, lng: 105.6882 },
+  'tp hcm': { lat: 10.7769, lng: 106.7009 },
+  'ho chi minh': { lat: 10.7769, lng: 106.7009 },
+  'ha noi': { lat: 21.0285, lng: 105.8542 },
+  'da nang': { lat: 16.0544, lng: 108.2022 },
+  'hoi an': { lat: 15.8801, lng: 108.338 },
+  'quang nam': { lat: 15.8801, lng: 108.338 },
+  'bac ninh': { lat: 21.1861, lng: 106.0763 },
+  'dong thap': { lat: 10.4938, lng: 105.6882 },
+  'ninh thuan': { lat: 11.5646, lng: 108.9886 },
+  'vinh long': { lat: 10.2537, lng: 105.9722 },
+  'dong nai': { lat: 10.9574, lng: 106.8427 },
+  'binh duong': { lat: 10.9804, lng: 106.6519 },
+  'thua thien hue': { lat: 16.4637, lng: 107.5909 },
+  'hue': { lat: 16.4637, lng: 107.5909 },
 };
+
+function normalizeProvinceKey(name?: string | null): string {
+  if (!name) return '';
+  return name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/^(thanh pho|tp\.?|tinh)\s+/i, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function lookupCityCoords(name?: string | null): { lat: number; lng: number } | null {
+  const key = normalizeProvinceKey(name);
+  if (!key) return null;
+  if (CITY_COORD_MAP[key]) return CITY_COORD_MAP[key];
+  const matched = Object.keys(CITY_COORD_MAP).find(
+    (k) => key.includes(k) || k.includes(key),
+  );
+  return matched ? CITY_COORD_MAP[matched] : null;
+}
+
+const SLOT_TYPE_BADGE: Record<string, string> = {
+  travel: 'Di chuyển',
+  checkin: 'Check-in KS',
+  visit: 'Tham quan',
+  dining: 'Ăn uống',
+  custom: 'Hoạt động thêm',
+};
+
+function shiftTimeRange(timeRange: string, deltaMinutes: number): string {
+  const match = timeRange.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
+  if (!match) return timeRange;
+  const shiftHm = (hStr: string, mStr: string) => {
+    const total = Math.min(23 * 60 + 55, Math.max(0, Number(hStr) * 60 + Number(mStr) + deltaMinutes));
+    const hh = String(Math.floor(total / 60)).padStart(2, '0');
+    const mm = String(total % 60).padStart(2, '0');
+    return `${hh}:${mm}`;
+  };
+  return `${shiftHm(match[1], match[2])} – ${shiftHm(match[3], match[4])}`;
+}
 
 const DEFAULT_HERO_IMG =
   'https://res.cloudinary.com/czu1wgln/image/upload/v1798599335/apex/seed/seed-18-796f7a082d.jpg';
@@ -154,12 +209,15 @@ interface HistoryEntry {
 export default function AiPlannerScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
+    itineraryId?: string;
+    readonly?: string;
     villageId?: string;
     villageName?: string;
     villageSlug?: string;
     villageImage?: string;
     villageProvince?: string;
   }>();
+  const isReadOnly = params.readonly === '1';
   const { villages: mockVillages, requireAuth } = useMobileStore();
 
   const [step, setStep] = useState<'form' | 'result'>('form');
@@ -213,6 +271,8 @@ export default function AiPlannerScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [savedItineraryId, setSavedItineraryId] = useState<string | null>(null);
+  const [savedCostDisplay, setSavedCostDisplay] = useState<string | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
   const [lastUserPrompt, setLastUserPrompt] = useState('');
   const [resultData, setResultData] = useState<AiChatResponseDto | null>(null);
   const [customRouteOrder, setCustomRouteOrder] = useState<AiRouteStopDto[]>(
@@ -227,10 +287,26 @@ export default function AiPlannerScreen() {
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState<string | null>(null);
   const [nearbyItems, setNearbyItems] = useState<NearbyPlaceItemDto[]>([]);
+  const [replacingSlotIdx, setReplacingSlotIdx] = useState<number | null>(null);
+  const [selectedHotels, setSelectedHotels] = useState<NearbyPlaceItemDto[]>(
+    [],
+  );
+  const [selectedRestaurants, setSelectedRestaurants] = useState<
+    NearbyPlaceItemDto[]
+  >([]);
+  const [capturingImage, setCapturingImage] = useState(false);
   const nearbyCacheRef = useRef<Record<string, NearbyPlaceItemDto[]>>({});
+  const lastIntakeRef = useRef<
+    Parameters<typeof AiPlannerService.chat>[0]['intake'] | undefined
+  >(undefined);
+  const itineraryCardRef = useRef<React.ComponentRef<typeof View> | null>(null);
   const [routeMapVisible, setRouteMapVisible] = useState(false);
   const [selectedMapPinId, setSelectedMapPinId] = useState<string | null>(null);
   const routeMapRef = useRef<RealCraftMapHandle | null>(null);
+  const [addActivityVisible, setAddActivityVisible] = useState(false);
+  const [newActTitle, setNewActTitle] = useState('');
+  const [newActTime, setNewActTime] = useState('15:30 – 16:30');
+  const [newActDetail, setNewActDetail] = useState('');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [refineInput, setRefineInput] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -244,6 +320,70 @@ export default function AiPlannerScreen() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToastMsg(null), 2400);
   }, []);
+
+  useEffect(() => {
+    if (!params.itineraryId) return;
+    let active = true;
+    setIsLoading(true);
+    setStep('result');
+    ItineraryService.getPublicById(params.itineraryId)
+      .then((shared) => {
+        if (!active || !shared) return;
+        const schedule = shared.scheduleData as {
+          days?: Array<{ day?: number; slots?: AiItinerarySlotDto[] }>;
+          routeOrder?: AiRouteStopDto[];
+          routeSummary?: string;
+          selectedHotels?: NearbyPlaceItemDto[];
+          selectedRestaurants?: NearbyPlaceItemDto[];
+          totalCostDisplay?: string;
+        };
+        const flatSlots: AiItinerarySlotDto[] = Array.isArray(schedule?.days)
+          ? schedule.days.flatMap((d) =>
+              Array.isArray(d.slots)
+                ? d.slots.map((s) => ({ ...s, day: s.day ?? d.day ?? 1 }))
+                : [],
+            )
+          : [];
+        setSavedItineraryId(shared.id);
+        setSavedCostDisplay(
+          schedule?.totalCostDisplay ||
+            (shared.estimatedBudget
+              ? `~${Number(shared.estimatedBudget).toLocaleString('vi-VN')}đ`
+              : null),
+        );
+        setLastUserPrompt(shared.title);
+        setCustomRouteOrder(schedule?.routeOrder ?? []);
+        setOrderedItinerary(flatSlots);
+        setSelectedHotels(schedule?.selectedHotels ?? []);
+        setSelectedRestaurants(schedule?.selectedRestaurants ?? []);
+        setResultData({
+          reply: shared.description || shared.title,
+          mode: 'mock',
+          matched: true,
+          itinerary: flatSlots,
+          villages: [],
+          suggestedVillages: [],
+          routeOrder: schedule?.routeOrder ?? [],
+          routeSummary: schedule?.routeSummary ?? '',
+          preferences: {
+            region: shared.region ?? null,
+            durationLabel: `${shared.durationDays ?? 1} ngày`,
+            budgetText: shared.estimatedBudget
+              ? `${Number(shared.estimatedBudget).toLocaleString('vi-VN')}đ`
+              : null,
+          },
+        });
+      })
+      .catch(() => {
+        if (active) setErrorMsg('Không tìm thấy lịch trình được chia sẻ.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [params.itineraryId]);
 
   useEffect(() => {
     return () => {
@@ -468,6 +608,11 @@ export default function AiPlannerScreen() {
       const trimmed = promptText.trim();
       if (!trimmed || isLoading) return;
 
+      if (overrideIntake) {
+        lastIntakeRef.current = overrideIntake;
+      }
+      const effectiveIntake = overrideIntake ?? lastIntakeRef.current;
+
       setErrorMsg(null);
       setIsLoading(true);
       setLastUserPrompt(trimmed);
@@ -479,7 +624,7 @@ export default function AiPlannerScreen() {
           villageId: UUID_REGEX.test(selectedVillage.id)
             ? selectedVillage.id
             : undefined,
-          intake: overrideIntake,
+          intake: effectiveIntake,
           history: prevHistory.slice(-4),
         });
 
@@ -542,6 +687,7 @@ export default function AiPlannerScreen() {
   const openNearbyModal = async (
     type: NearbyPlaceType,
     forceRefresh = false,
+    slotIdx: number | null = null,
   ) => {
     const primaryVillage = resultData?.villages[0];
     const province =
@@ -553,6 +699,7 @@ export default function AiPlannerScreen() {
     const finalBudget = customBudget.trim() || budget;
     const cacheKey = `${type}::${province}::${villageName}::${finalBudget}`;
 
+    setReplacingSlotIdx(slotIdx);
     setNearbyModalType(type);
     setNearbyError(null);
 
@@ -588,7 +735,7 @@ export default function AiPlannerScreen() {
     const depCoords =
       departureLat !== null && departureLng !== null
         ? { lat: departureLat, lng: departureLng }
-        : CITY_COORD_MAP[departureLocation.trim()] ?? null;
+        : lookupCityCoords(departureLocation);
     if (depCoords) {
       pins.push({
         id: 'route-departure',
@@ -606,37 +753,159 @@ export default function AiPlannerScreen() {
     }
 
     const resultVillages = resultData?.villages ?? [];
+    const primaryProvince =
+      resultVillages[0]?.province ||
+      selectedProvinces[0] ||
+      selectedVillage.province ||
+      '';
+    const fallbackNearbyCoords = lookupCityCoords(primaryProvince);
+    const addedKeys = new Set<string>();
+    let villageIdx = 0;
+
+    // Build route pins in exact chronological order of orderedItinerary
+    orderedItinerary.forEach((slot, idx) => {
+      if (slot.villageSlug && !addedKeys.has(`v:${slot.villageSlug}`)) {
+        addedKeys.add(`v:${slot.villageSlug}`);
+        const matched = resultVillages.find(
+          (v) => v.slug === slot.villageSlug,
+        );
+        const fallbackMock = mockVillages.find(
+          (v) => v.slug === slot.villageSlug,
+        );
+        const stopName =
+          matched?.name ?? fallbackMock?.name ?? slot.label;
+        const stopProvince =
+          matched?.province ?? fallbackMock?.province ?? primaryProvince;
+        const fallbackCity = lookupCityCoords(stopProvince);
+        const rawLat =
+          matched?.latitude ?? fallbackMock?.lat ?? fallbackCity?.lat ?? null;
+        const rawLng =
+          matched?.longitude ??
+          fallbackMock?.lng ??
+          fallbackCity?.lng ??
+          null;
+        if (rawLat !== null && rawLng !== null) {
+          villageIdx += 1;
+          const offset =
+            matched?.latitude == null && fallbackMock?.lat == null
+              ? villageIdx * 0.012
+              : 0;
+          pins.push({
+            id: matched?.id ?? `${slot.villageSlug}-${idx}`,
+            slug: slot.villageSlug,
+            name: `Điểm ${villageIdx}: ${stopName}`,
+            category: `Chặng ${villageIdx}`,
+            province: stopProvince,
+            district: '',
+            region: 'Miền Trung',
+            lat: Number(rawLat) + offset,
+            lng: Number(rawLng) + offset,
+            heroImage: fallbackMock?.hero_image || DEFAULT_HERO_IMG,
+            isVerified: true,
+          });
+        }
+        return;
+      }
+
+      if (slot.slotType === 'dining') {
+        const rest = selectedRestaurants.find((r) =>
+          slot.label.includes(r.name),
+        );
+        if (rest && !addedKeys.has(`r:${rest.name}`)) {
+          addedKeys.add(`r:${rest.name}`);
+          const lat =
+            rest.latitude ??
+            (fallbackNearbyCoords
+              ? fallbackNearbyCoords.lat - (idx + 1) * 0.006
+              : null);
+          const lng =
+            rest.longitude ??
+            (fallbackNearbyCoords
+              ? fallbackNearbyCoords.lng + (idx + 1) * 0.006
+              : null);
+          if (lat !== null && lng !== null) {
+            pins.push({
+              id: `rest-pin-${idx}-${rest.name}`,
+              slug: `rest-${idx}`,
+              name: `Quán ăn: ${rest.name}`,
+              category: 'Quán ăn',
+              province: primaryProvince,
+              district: '',
+              region: 'Miền Trung',
+              lat: Number(lat),
+              lng: Number(lng),
+              heroImage: DEFAULT_HERO_IMG,
+              isVerified: true,
+            });
+          }
+        }
+        return;
+      }
+
+      if (slot.slotType === 'checkin') {
+        const hotel = selectedHotels.find((h) => slot.label.includes(h.name));
+        if (hotel && !addedKeys.has(`h:${hotel.name}`)) {
+          addedKeys.add(`h:${hotel.name}`);
+          const lat =
+            hotel.latitude ??
+            (fallbackNearbyCoords
+              ? fallbackNearbyCoords.lat + (idx + 1) * 0.006
+              : null);
+          const lng =
+            hotel.longitude ??
+            (fallbackNearbyCoords
+              ? fallbackNearbyCoords.lng - (idx + 1) * 0.006
+              : null);
+          if (lat !== null && lng !== null) {
+            pins.push({
+              id: `hotel-pin-${idx}-${hotel.name}`,
+              slug: `hotel-${idx}`,
+              name: `Khách sạn: ${hotel.name}`,
+              category: 'Khách sạn',
+              province: primaryProvince,
+              district: '',
+              region: 'Miền Trung',
+              lat: Number(lat),
+              lng: Number(lng),
+              heroImage: DEFAULT_HERO_IMG,
+              isVerified: true,
+            });
+          }
+        }
+      }
+    });
+
+    // Ensure any customRouteOrder village not yet in orderedItinerary is also included
     customRouteOrder.forEach((stop, idx) => {
+      if (addedKeys.has(`v:${stop.villageSlug}`)) return;
+      addedKeys.add(`v:${stop.villageSlug}`);
       const matched = resultVillages.find((v) => v.slug === stop.villageSlug);
       const fallbackMock = mockVillages.find(
         (v) => v.slug === stop.villageSlug,
       );
-      const lat =
-        matched?.latitude ??
-        fallbackMock?.lat ??
-        CITY_COORD_MAP[stop.province]?.lat ??
-        null;
-      const lng =
-        matched?.longitude ??
-        fallbackMock?.lng ??
-        CITY_COORD_MAP[stop.province]?.lng ??
-        null;
-      if (lat !== null && lng !== null) {
+      const fallbackCity = lookupCityCoords(stop.province);
+      const rawLat =
+        matched?.latitude ?? fallbackMock?.lat ?? fallbackCity?.lat ?? null;
+      const rawLng =
+        matched?.longitude ?? fallbackMock?.lng ?? fallbackCity?.lng ?? null;
+      if (rawLat !== null && rawLng !== null) {
+        villageIdx += 1;
         pins.push({
-          id: matched?.id ?? stop.villageSlug,
+          id: matched?.id ?? `${stop.villageSlug}-${idx}`,
           slug: stop.villageSlug,
-          name: `Điểm ${idx + 1}: ${stop.name}`,
-          category: `Chặng ${idx + 1}`,
+          name: `Điểm ${villageIdx}: ${stop.name}`,
+          category: `Chặng ${villageIdx}`,
           province: stop.province,
           district: '',
           region: 'Miền Trung',
-          lat: Number(lat),
-          lng: Number(lng),
+          lat: Number(rawLat),
+          lng: Number(rawLng),
           heroImage: fallbackMock?.hero_image || DEFAULT_HERO_IMG,
           isVerified: true,
         });
       }
     });
+
     return pins;
   }, [
     customRouteOrder,
@@ -644,28 +913,224 @@ export default function AiPlannerScreen() {
     departureLng,
     departureLocation,
     mockVillages,
+    orderedItinerary,
     resultData?.villages,
+    selectedHotels,
+    selectedProvinces,
+    selectedRestaurants,
+    selectedVillage.province,
   ]);
 
-  const applyNearbyPlaceToItinerary = (item: NearbyPlaceItemDto) => {
-    const note =
-      item.type === 'hotel'
-        ? `Lưu trú gợi ý: ${item.name} (${item.address}, ${item.priceRange}).`
-        : `Quán ăn gợi ý: ${item.name} (${item.address}, ${item.priceRange}).`;
-    setOrderedItinerary((prev) => {
-      if (prev.length === 0) return prev;
-      const targetIdx =
-        item.type === 'restaurant'
-          ? Math.min(1, prev.length - 1)
-          : prev.length - 1;
-      return prev.map((slot, idx) =>
-        idx === targetIdx
-          ? { ...slot, activity: `${slot.activity}\n• ${note}` }
-          : slot,
+  const handleOpenGoogleMaps = async () => {
+    if (routeMapPins.length === 0) {
+      showToast('Chưa có tọa độ để mở Google Maps.');
+      return;
+    }
+    const origin = `${routeMapPins[0].lat},${routeMapPins[0].lng}`;
+    const lastPin = routeMapPins[routeMapPins.length - 1];
+    const destination = `${lastPin.lat},${lastPin.lng}`;
+    const waypoints = routeMapPins
+      .slice(1, -1)
+      .slice(0, 8)
+      .map((p) => `${p.lat},${p.lng}`)
+      .join('|');
+    const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}${waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : ''}&travelmode=driving`;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      showToast('Không thể mở Google Maps trên thiết bị này.');
+    }
+  };
+
+  const handleSaveItineraryImage = async () => {
+    if (capturingImage || !resultData) return;
+    setCapturingImage(true);
+    try {
+      const title =
+        resultData.villages.map((v) => v.name).join(' & ') ||
+        selectedVillage.name;
+      const escapeHtml = (s: string) =>
+        s
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      const rowsHtml = orderedItinerary
+        .map(
+          (slot, idx) => `
+          <div style="border-left:3px solid #17634B;padding:8px 12px;margin-bottom:10px;background:#FFFDF5;border-radius:6px;">
+            <div style="font-size:12px;font-weight:700;color:#B45309;">${idx + 1}. ${escapeHtml(slot.timeRange)}</div>
+            <div style="font-size:14px;font-weight:700;color:#183F32;margin:2px 0;">${escapeHtml(slot.label)}</div>
+            <div style="font-size:12.5px;color:#374151;line-height:1.45;">${escapeHtml(slot.activity)}</div>
+          </div>`,
+        )
+        .join('');
+
+      const html = `
+        <html>
+          <body style="font-family:sans-serif;padding:24px;color:#183F32;">
+            <h1 style="margin:0 0 6px;font-size:20px;">Lộ trình Apex: ${escapeHtml(title)}</h1>
+            <p style="margin:0 0 12px;font-size:13px;color:#4B5563;">${escapeHtml(resultData.routeSummary || '')}</p>
+            <p style="margin:0 0 16px;font-size:13px;font-weight:700;">Tổng chi phí dự kiến: ${escapeHtml(activeEstimatedCost)}</p>
+            ${rowsHtml}
+          </body>
+        </html>
+      `;
+
+      if (Platform.OS === 'web') {
+        await Print.printAsync({ html });
+        showToast('Đã mở cửa sổ lưu PDF lộ trình!');
+        return;
+      }
+      const { uri } = await Print.printToFileAsync({ html });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/pdf',
+          UTI: 'com.adobe.pdf',
+          dialogTitle: 'Lưu hoặc chia sẻ PDF toàn bộ lộ trình',
+        });
+        return;
+      }
+      showToast('Đã tạo file PDF lộ trình!');
+    } catch {
+      showToast('Không thể xuất PDF lúc này. Hãy dùng nút Xuất text!');
+    } finally {
+      setCapturingImage(false);
+    }
+  };
+
+  const handleShareItineraryText = async () => {
+    const title = `Lộ trình ${resultData?.villages.map((v) => v.name).join(' & ') || selectedVillage.name}`;
+    const lines = [
+      title,
+      resultData?.routeSummary ? `Tuyến đường: ${resultData.routeSummary}` : '',
+      '',
+      ...orderedItinerary.map(
+        (s, i) => `${i + 1}. [${s.timeRange}] ${s.label}\n   ${s.activity}`,
+      ),
+    ].filter(Boolean);
+    try {
+      await Share.share({
+        title,
+        message: lines.join('\n'),
+      });
+    } catch {
+      showToast('Không thể chia sẻ lịch trình lúc này.');
+    }
+  };
+
+  const removeItinerarySlot = (index: number) => {
+    const target = orderedItinerary[index];
+    setOrderedItinerary((prev) => prev.filter((_, idx) => idx !== index));
+    if (target?.slotType === 'checkin') {
+      setSelectedHotels([]);
+    } else if (target?.slotType === 'dining') {
+      setSelectedRestaurants((prev) =>
+        prev.filter((r) => !target.label.includes(r.name)),
       );
+    }
+    showToast('Đã xóa khối khỏi lịch trình');
+  };
+
+  const applyNearbyPlaceToItinerary = (item: NearbyPlaceItemDto) => {
+    if (item.type === 'hotel') {
+      // Only 1 hotel at a time on the itinerary
+      setSelectedHotels([item]);
+    } else {
+      setSelectedRestaurants((prev) =>
+        prev.some((x) => x.name === item.name) ? prev : [...prev, item],
+      );
+    }
+
+    setOrderedItinerary((prev) => {
+      if (item.type === 'hotel') {
+        const targetIdx =
+          replacingSlotIdx !== null
+            ? replacingSlotIdx
+            : prev.findIndex((s) => s.slotType === 'checkin');
+        const dayNum = targetIdx >= 0 ? (prev[targetIdx]?.day ?? 1) : 1;
+        const newSlot: AiItinerarySlotDto = {
+          day: dayNum,
+          slotType: 'checkin',
+          period: 'noon',
+          label: `Ngày ${dayNum} · Check-in KS: ${item.name}`,
+          timeRange:
+            targetIdx >= 0 ? prev[targetIdx].timeRange : '14:00 – 14:45',
+          activity: `Di chuyển tới ${item.name} (${item.address} · ${item.distanceText}). Giá tham khảo: ${item.priceRange}. ${item.highlight}. (Lưu ý: giờ check-in tiêu chuẩn từ 14:00).`,
+        };
+        if (targetIdx >= 0) {
+          return prev.map((s, idx) => (idx === targetIdx ? newSlot : s));
+        }
+        const insertAt = Math.min(3, prev.length);
+        return [
+          ...prev.slice(0, insertAt),
+          newSlot,
+          ...prev
+            .slice(insertAt)
+            .map((s) => ({ ...s, timeRange: shiftTimeRange(s.timeRange, 30) })),
+        ];
+      }
+
+      // Restaurant: swap target slot, or replace first generic dining slot so it doesn't duplicate
+      const targetIdx =
+        replacingSlotIdx !== null
+          ? replacingSlotIdx
+          : prev.findIndex(
+              (s) =>
+                s.slotType === 'dining' && !s.label.includes('Ăn uống: '),
+            );
+      const dayNum = targetIdx >= 0 ? (prev[targetIdx]?.day ?? 1) : 1;
+      const newSlot: AiItinerarySlotDto = {
+        day: dayNum,
+        slotType: 'dining',
+        period: 'noon',
+        label: `Ngày ${dayNum} · Ăn uống: ${item.name}`,
+        timeRange:
+          targetIdx >= 0 ? prev[targetIdx].timeRange : '12:00 – 13:15',
+        activity: `Di chuyển tới ${item.name} (${item.address} · ${item.distanceText}). Giá tham khảo: ${item.priceRange}. ${item.highlight}.`,
+      };
+      if (targetIdx >= 0) {
+        return prev.map((s, idx) => (idx === targetIdx ? newSlot : s));
+      }
+      const insertAt = Math.min(2, prev.length);
+      return [
+        ...prev.slice(0, insertAt),
+        newSlot,
+        ...prev
+          .slice(insertAt)
+          .map((s) => ({ ...s, timeRange: shiftTimeRange(s.timeRange, 30) })),
+      ];
     });
+
+    setReplacingSlotIdx(null);
     setNearbyModalType(null);
-    showToast(`Đã thêm ${item.name} vào lịch trình`);
+    showToast(
+      item.type === 'hotel'
+        ? `Đã chọn khách sạn ${item.name}`
+        : `Đã lưu quán ${item.name} vào lịch trình`,
+    );
+  };
+
+  const handleAddCustomActivityBlock = () => {
+    const title = newActTitle.trim();
+    if (!title) {
+      showToast('Vui lòng nhập tên hoạt động.');
+      return;
+    }
+    const newSlot: AiItinerarySlotDto = {
+      day: 1,
+      slotType: 'custom',
+      period: 'afternoon',
+      label: title,
+      timeRange: newActTime.trim() || '15:30 – 16:30',
+      activity:
+        newActDetail.trim() ||
+        `Hoạt động tự chọn: ${title}. Có thể dùng nút ↑↓ để sắp xếp vị trí phù hợp.`,
+    };
+    setOrderedItinerary((prev) => [...prev, newSlot]);
+    setNewActTitle('');
+    setNewActDetail('');
+    setAddActivityVisible(false);
+    showToast('Đã thêm khối hoạt động mới vào lịch trình');
   };
 
   const handleGenerateFromForm = () => {
@@ -723,6 +1188,8 @@ export default function AiPlannerScreen() {
       ? ` từ ${departureLocation.trim()}`
       : '';
     const prompt = `Lên lịch trình tối ưu lộ trình${departStr} đi ${selectedProvinces.length > 0 ? selectedProvinces.join(', ') : selectedVillage.name} (${finalDuration}, ${startTime}-${endTime}, ${participantsCount} người, đến bằng ${intercityTransport}, di chuyển tại chỗ ${localTransport})${budgetStr}${interestStr}.`;
+    setSelectedHotels([]);
+    setSelectedRestaurants([]);
     setHistory([]);
     void requestItinerary(prompt, [], intakePayload);
   };
@@ -738,37 +1205,131 @@ export default function AiPlannerScreen() {
     requestItinerary(text, history);
   };
 
+  const estimatedTotalCostVnd = useMemo(() => {
+    const days = parseClientDurationDays(customDuration.trim() || duration);
+    const participants = Math.max(1, participantsCount);
+    const intercityPerPerson =
+      intercityTransport === 'Máy bay'
+        ? 2_200_000
+        : intercityTransport === 'Tàu hỏa'
+          ? 900_000
+          : intercityTransport === 'Xe khách'
+            ? 500_000
+            : intercityTransport === 'Ô tô cá nhân'
+              ? 350_000
+              : 0;
+    const localPerDay =
+      localTransport === 'Thuê ô tô tự lái'
+        ? 800_000
+        : localTransport === 'Taxi / Grab'
+          ? 350_000
+          : localTransport === 'Thuê xe máy'
+            ? 150_000
+            : 50_000;
+
+    const parseRangeMid = (rangeText?: string): number | null => {
+      if (!rangeText) return null;
+      const matches = rangeText.match(/\d[\d.,]*/g);
+      if (!matches || matches.length === 0) return null;
+      const nums = matches
+        .map((m) => Number(m.replace(/[^\d]/g, '')))
+        .filter((n) => Number.isFinite(n) && n >= 10_000);
+      if (nums.length === 0) return null;
+      return Math.round(nums.reduce((a, b) => a + b, 0) / nums.length);
+    };
+
+    const hotelNightPrice =
+      parseRangeMid(selectedHotels[0]?.priceRange) ?? 350_000;
+    const nights = Math.max(0, days - 1);
+    const hotelTotal = hotelNightPrice * nights;
+
+    const restMealPrice =
+      selectedRestaurants.length > 0
+        ? Math.round(
+            selectedRestaurants.reduce(
+              (sum, r) => sum + (parseRangeMid(r.priceRange) ?? 75_000),
+              0,
+            ) / selectedRestaurants.length,
+          )
+        : 120_000;
+    const diningTotal = restMealPrice * participants * days;
+
+    const villagesTotal =
+      (resultData?.villages ?? []).reduce(
+        (sum, v) =>
+          sum + (v.estimatedCost ? Number(v.estimatedCost) || 80_000 : 80_000),
+        0,
+      ) * participants;
+
+    return (
+      intercityPerPerson * participants +
+      localPerDay * days +
+      hotelTotal +
+      diningTotal +
+      villagesTotal
+    );
+  }, [
+    customDuration,
+    duration,
+    intercityTransport,
+    localTransport,
+    participantsCount,
+    resultData?.villages,
+    selectedHotels,
+    selectedRestaurants,
+  ]);
+
   const handleSaveItinerary = () => {
     if (!resultData || isSaving) return;
     requireAuth(
-      'Đăng nhập để lưu lịch trình yêu thích vào mục Lịch trình của tôi.',
+      'Đăng nhập để lưu lịch trình yêu thích vào Trang cá nhân.',
       async () => {
         if (savedItineraryId) {
-          router.push('/profile/itineraries' as never);
+          router.push('/(tabs)/profile');
           return;
         }
         setIsSaving(true);
         try {
-          const parsedBudget = Number(
-            (customBudget.trim() || budget).replace(/[^\d]/g, ''),
+          const days = parseClientDurationDays(
+            customDuration.trim() || duration,
           );
+          const parsedBudget =
+            parseClientBudgetVnd(customBudget.trim() || budget) ??
+            estimatedTotalCostVnd;
+
+          const dayMap = new Map<number, typeof orderedItinerary>();
+          orderedItinerary.forEach((slot) => {
+            const d = slot.day ?? 1;
+            const list = dayMap.get(d) ?? [];
+            list.push(slot);
+            dayMap.set(d, list);
+          });
+          const groupedDays = Array.from(dayMap.entries())
+            .sort((a, b) => a[0] - b[0])
+            .map(([day, slots]) => ({
+              day,
+              title: `Ngày ${day}`,
+              activities: slots.map((s) => `${s.timeRange}: ${s.label} — ${s.activity}`),
+              slots,
+            }));
+
           const created = await ItineraryService.save({
-            title: `Lịch trình ${resultData.villages[0]?.name || selectedVillage.name} (${customDuration.trim() || duration})`,
+            title: `Lịch trình ${resultData.villages.map((v) => v.name).slice(0, 2).join(' & ') || selectedVillage.name} (${days} ngày)`,
             description: resultData.reply,
             region: resultData.villages[0]?.region ?? undefined,
-            durationDays: (customDuration.trim() || duration).includes('3')
-              ? 3
-              : (customDuration.trim() || duration).includes('2')
-                ? 2
-                : 1,
-            estimatedBudget:
-              Number.isFinite(parsedBudget) && parsedBudget > 0
-                ? parsedBudget
-                : undefined,
-            scheduleData: resultData.itinerary,
+            durationDays: days,
+            estimatedBudget: estimatedTotalCostVnd,
+            scheduleData: {
+              days: groupedDays,
+              routeOrder: customRouteOrder,
+              routeSummary: resultData.routeSummary ?? '',
+              selectedHotels,
+              selectedRestaurants,
+              totalCostDisplay: activeEstimatedCost,
+            },
           });
           setSavedItineraryId(created.id);
-          showToast('Đã lưu vào Lịch trình của tôi!');
+          showToast('Đã lưu lịch trình vào Trang cá nhân → Lịch trình!');
         } catch {
           showToast('Không thể lưu lịch trình. Vui lòng thử lại.');
         } finally {
@@ -778,14 +1339,32 @@ export default function AiPlannerScreen() {
     );
   };
 
+  const handleRemoveSavedItinerary = async () => {
+    const targetId = savedItineraryId || params.itineraryId;
+    if (!targetId || isRemoving) return;
+    setIsRemoving(true);
+    try {
+      await ItineraryService.remove(targetId);
+      setSavedItineraryId(null);
+      showToast('Đã bỏ lưu lịch trình khỏi Trang cá nhân');
+      setTimeout(() => safeBack(router), 400);
+    } catch {
+      showToast('Không thể bỏ lưu lịch trình lúc này.');
+    } finally {
+      setIsRemoving(false);
+    }
+  };
+
   const handleShare = async () => {
     if (!resultData) return;
-    const shareText = [
-      `Lịch trình ${selectedVillage.name} (${duration})`,
-      ...resultData.itinerary.map(
-        (s) => `• ${s.label} (${s.timeRange}): ${s.activity}`,
-      ),
-    ].join('\n');
+    const activeId = savedItineraryId || resultData.savedTripId;
+    if (!activeId) {
+      showToast('Hãy bấm "Lưu lịch trình" trước để lấy liên kết chia sẻ.');
+      return;
+    }
+    const shareUrl = ExpoLinking.createURL('/ai-planner', {
+      queryParams: { itineraryId: activeId, readonly: '1' },
+    });
 
     if (
       Platform.OS === 'web' &&
@@ -793,22 +1372,27 @@ export default function AiPlannerScreen() {
       navigator.clipboard?.writeText
     ) {
       try {
-        await navigator.clipboard.writeText(shareText);
+        await navigator.clipboard.writeText(shareUrl);
       } catch {
         // Ignore clipboard errors gracefully
       }
     }
-    showToast('Đã sao chép lịch trình');
+    try {
+      await Share.share({
+        title: 'Chia sẻ lịch trình Apex',
+        message: shareUrl,
+        url: shareUrl,
+      });
+    } catch {
+      showToast('Đã sao chép liên kết chia sẻ');
+    }
   };
 
   const activeHeroImage = selectedVillage.image || DEFAULT_HERO_IMG;
   const activeEstimatedCost =
-    resultData?.villages?.[0]?.estimatedCost !== null &&
-    resultData?.villages?.[0]?.estimatedCost !== undefined
-      ? `~${Number(resultData.villages[0].estimatedCost).toLocaleString('vi-VN')}đ`
-      : budget === 'Linh hoạt'
-      ? 'Linh hoạt'
-      : budget.replace('≤ ', '~');
+    isReadOnly && savedCostDisplay
+      ? savedCostDisplay
+      : `~${estimatedTotalCostVnd.toLocaleString('vi-VN')}đ`;
 
   // =========================================================================
   // STEP 1: FORM CHỌN SỞ THÍCH (HÌNH BÊN TRÁI)
@@ -817,7 +1401,16 @@ export default function AiPlannerScreen() {
     return (
       <HeritageMobileCanvas showTopClouds showBottomWaves>
         <SafeAreaView style={styles.safe}>
-          <ScrollView contentContainerStyle={styles.formScroll}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 84 : 24}
+          >
+            <ScrollView
+              contentContainerStyle={[styles.formScroll, { paddingBottom: 140 }]}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+            >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Quay lại"
@@ -1525,6 +2118,7 @@ export default function AiPlannerScreen() {
               </View>
             </Pressable>
           </ScrollView>
+          </KeyboardAvoidingView>
 
           {/* Village Picker Modal */}
           <Modal
@@ -1599,8 +2193,10 @@ export default function AiPlannerScreen() {
           <View style={styles.resultHeader}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Quay lại chọn lại sở thích"
-              onPress={() => setStep('form')}
+              accessibilityLabel={
+                isReadOnly ? 'Quay lại' : 'Quay lại chọn lại sở thích'
+              }
+              onPress={() => (isReadOnly ? safeBack(router) : setStep('form'))}
               style={styles.backBtn}
             >
               <Ionicons
@@ -1610,8 +2206,14 @@ export default function AiPlannerScreen() {
               />
             </Pressable>
             <View style={styles.headerTitleRow}>
-              <Ionicons name="sparkles" size={18} color={colors.brand.gold} />
-              <Text style={styles.resultHeaderTitle}>Trợ lý AI Làng nghề</Text>
+              <Ionicons
+                name={isReadOnly ? 'calendar-outline' : 'sparkles'}
+                size={18}
+                color={colors.brand.gold}
+              />
+              <Text style={styles.resultHeaderTitle}>
+                {isReadOnly ? 'Chi tiết lịch trình' : 'Trợ lý AI Làng nghề'}
+              </Text>
             </View>
             <View style={{ width: 40 }} />
           </View>
@@ -1622,7 +2224,7 @@ export default function AiPlannerScreen() {
             keyboardShouldPersistTaps="handled"
           >
             {/* User Prompt Bubble */}
-            {lastUserPrompt ? (
+            {!isReadOnly && lastUserPrompt ? (
               <View style={styles.userBubble}>
                 <Text style={styles.userBubbleText}>{lastUserPrompt}</Text>
               </View>
@@ -1658,16 +2260,22 @@ export default function AiPlannerScreen() {
             {/* Result Card */}
             {!isLoading && resultData && (
               <>
-                <View style={styles.aiReplyBubble}>
-                  <Ionicons
-                    name="sparkles"
-                    size={16}
-                    color={colors.brand.gold}
-                  />
-                  <Text style={styles.aiReplyText}>{resultData.reply}</Text>
-                </View>
+                {!isReadOnly && (
+                  <View style={styles.aiReplyBubble}>
+                    <Ionicons
+                      name="sparkles"
+                      size={16}
+                      color={colors.brand.gold}
+                    />
+                    <Text style={styles.aiReplyText}>{resultData.reply}</Text>
+                  </View>
+                )}
 
-                <View style={styles.itineraryCard}>
+                <View
+                  ref={itineraryCardRef}
+                  collapsable={false}
+                  style={styles.itineraryCard}
+                >
                   {/* Village Hero Strip */}
                   <View style={styles.cardHero}>
                     <Image
@@ -1758,7 +2366,7 @@ export default function AiPlannerScreen() {
                       </View>
                     ) : null}
 
-                    {customRouteOrder.length > 0 ? (
+                    {!isReadOnly && customRouteOrder.length > 0 ? (
                       <View style={styles.reorderCard}>
                         <View style={styles.reorderHeader}>
                           <Ionicons
@@ -1853,7 +2461,9 @@ export default function AiPlannerScreen() {
                     ) : null}
 
                     <Text style={styles.cardHeading}>
-                      Lịch trình chi tiết (đổi thứ tự khối bằng ↑↓)
+                      {isReadOnly
+                        ? 'Lịch trình chi tiết'
+                        : 'Lịch trình chi tiết (đổi thứ tự khối bằng ↑↓)'}
                     </Text>
 
                     <View style={styles.timeline}>
@@ -1871,43 +2481,54 @@ export default function AiPlannerScreen() {
 
                           <View style={styles.timelineContent}>
                             <View style={styles.slotHeaderRow}>
-                              <View style={styles.timeBadge}>
-                                <Text style={styles.timeBadgeText}>
-                                  {slot.timeRange}
-                                </Text>
+                              <View style={styles.slotBadgesWrap}>
+                                <View style={styles.timeBadge}>
+                                  <Text style={styles.timeBadgeText}>
+                                    {slot.timeRange}
+                                  </Text>
+                                </View>
+                                {slot.slotType && SLOT_TYPE_BADGE[slot.slotType] ? (
+                                  <View style={styles.slotTypeBadge}>
+                                    <Text style={styles.slotTypeBadgeText}>
+                                      {SLOT_TYPE_BADGE[slot.slotType]}
+                                    </Text>
+                                  </View>
+                                ) : null}
                               </View>
-                              <View style={styles.reorderBtns}>
-                                <Pressable
-                                  onPress={() => moveItinerarySlot(idx, -1)}
-                                  disabled={idx === 0}
-                                  style={[
-                                    styles.reorderIconBtn,
-                                    idx === 0 && { opacity: 0.35 },
-                                  ]}
-                                >
-                                  <Ionicons
-                                    name="arrow-up"
-                                    size={13}
-                                    color={colors.brand.deepGreen}
-                                  />
-                                </Pressable>
-                                <Pressable
-                                  onPress={() => moveItinerarySlot(idx, 1)}
-                                  disabled={idx === orderedItinerary.length - 1}
-                                  style={[
-                                    styles.reorderIconBtn,
-                                    idx === orderedItinerary.length - 1 && {
-                                      opacity: 0.35,
-                                    },
-                                  ]}
-                                >
-                                  <Ionicons
-                                    name="arrow-down"
-                                    size={13}
-                                    color={colors.brand.deepGreen}
-                                  />
-                                </Pressable>
-                              </View>
+                              {!isReadOnly && (
+                                <View style={styles.reorderBtns}>
+                                  <Pressable
+                                    onPress={() => moveItinerarySlot(idx, -1)}
+                                    disabled={idx === 0}
+                                    style={[
+                                      styles.reorderIconBtn,
+                                      idx === 0 && { opacity: 0.35 },
+                                    ]}
+                                  >
+                                    <Ionicons
+                                      name="arrow-up"
+                                      size={13}
+                                      color={colors.brand.deepGreen}
+                                    />
+                                  </Pressable>
+                                  <Pressable
+                                    onPress={() => moveItinerarySlot(idx, 1)}
+                                    disabled={idx === orderedItinerary.length - 1}
+                                    style={[
+                                      styles.reorderIconBtn,
+                                      idx === orderedItinerary.length - 1 && {
+                                        opacity: 0.35,
+                                      },
+                                    ]}
+                                  >
+                                    <Ionicons
+                                      name="arrow-down"
+                                      size={13}
+                                      color={colors.brand.deepGreen}
+                                    />
+                                  </Pressable>
+                                </View>
+                              )}
                             </View>
                             <Text style={styles.slotLabel}>{slot.label}</Text>
                             <Text style={styles.slotActivity}>
@@ -1924,40 +2545,74 @@ export default function AiPlannerScreen() {
                                 </Text>
                               </Pressable>
                             )}
+                            {!isReadOnly &&
+                              (slot.slotType === 'dining' ||
+                                slot.slotType === 'checkin') && (
+                              <View style={styles.slotQuickEditRow}>
+                                <Pressable
+                                  onPress={() =>
+                                    void openNearbyModal(
+                                      slot.slotType === 'checkin'
+                                        ? 'hotel'
+                                        : 'restaurant',
+                                      false,
+                                      idx,
+                                    )
+                                  }
+                                  style={styles.slotSwapBtn}
+                                >
+                                  <Text style={styles.slotSwapBtnText}>
+                                    {slot.slotType === 'checkin'
+                                      ? 'Đổi khách sạn khác'
+                                      : 'Đổi quán ăn khác'}
+                                  </Text>
+                                </Pressable>
+                                <Pressable
+                                  onPress={() => removeItinerarySlot(idx)}
+                                  style={styles.slotDeleteBtn}
+                                >
+                                  <Text style={styles.slotDeleteBtnText}>
+                                    Xóa
+                                  </Text>
+                                </Pressable>
+                              </View>
+                            )}
                           </View>
                         </View>
                       ))}
                     </View>
 
                     {/* On-demand AI Hotel & Restaurant suggestions */}
-                    <View style={styles.nearbyActionRow}>
-                      <Pressable
-                        style={styles.nearbyActionBtn}
-                        onPress={() => void openNearbyModal('hotel')}
-                      >
-                        <Ionicons
-                          name="bed-outline"
-                          size={16}
-                          color={colors.brand.deepGreen}
-                        />
-                        <Text style={styles.nearbyActionText}>
-                          Khách sạn AI gợi ý & giá
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        style={styles.nearbyActionBtn}
-                        onPress={() => void openNearbyModal('restaurant')}
-                      >
-                        <Ionicons
-                          name="restaurant-outline"
-                          size={16}
-                          color={colors.brand.deepGreen}
-                        />
-                        <Text style={styles.nearbyActionText}>
-                          Quán ăn AI gợi ý & giá
-                        </Text>
-                      </Pressable>
-                    </View>
+                    {!isReadOnly && (
+                      <View style={styles.nearbyActionRow}>
+                        <Pressable
+                          style={styles.nearbyActionBtn}
+                          onPress={() => void openNearbyModal('hotel')}
+                        >
+                          <Ionicons
+                            name="bed-outline"
+                            size={16}
+                            color={colors.brand.deepGreen}
+                          />
+                          <Text style={styles.nearbyActionText}>
+                            Khách sạn AI gợi ý & giá
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          style={styles.nearbyActionBtn}
+                          onPress={() => void openNearbyModal('restaurant')}
+                        >
+                          <Ionicons
+                            name="restaurant-outline"
+                            size={16}
+                            color={colors.brand.deepGreen}
+                          />
+                          <Text style={styles.nearbyActionText}>
+                            Quán ăn AI gợi ý & giá
+                          </Text>
+                        </Pressable>
+                      </View>
+                    )}
 
                     {/* Cost Summary Bar */}
                     <View style={styles.costBar}>
@@ -1977,111 +2632,191 @@ export default function AiPlannerScreen() {
                     </View>
 
                     {/* 3 Action Buttons */}
-                    <View style={styles.actionRow}>
-                      <Pressable
-                        onPress={() => {
-                          setSelectedMapPinId(routeMapPins[0]?.id ?? null);
-                          setRouteMapVisible(true);
-                        }}
-                        style={styles.actionSlot}
-                      >
-                        <View style={styles.actionBtnOutline}>
-                          <Ionicons
-                            name="map-outline"
-                            size={15}
-                            color={colors.brand.deepGreen}
-                          />
-                          <Text style={styles.actionBtnOutlineText}>
-                            Xem bản đồ
-                          </Text>
-                        </View>
-                      </Pressable>
+                    {/* Balanced Action Buttons: 2 + 2 + Primary CTA */}
+                    <View style={{ gap: 8 }}>
+                      <View style={styles.actionRow}>
+                        <Pressable
+                          onPress={() => {
+                            setSelectedMapPinId(routeMapPins[0]?.id ?? null);
+                            setRouteMapVisible(true);
+                          }}
+                          style={styles.actionSlot}
+                        >
+                          <View style={styles.actionBtnOutline}>
+                            <Ionicons
+                              name="map-outline"
+                              size={16}
+                              color={colors.brand.deepGreen}
+                            />
+                            <Text style={styles.actionBtnOutlineText} numberOfLines={1}>
+                              Xem bản đồ
+                            </Text>
+                          </View>
+                        </Pressable>
 
-                      <Pressable
-                        disabled={isSaving}
-                        onPress={handleSaveItinerary}
-                        style={styles.actionSlot}
-                      >
-                        <View style={styles.actionBtnPrimary}>
-                          <Ionicons
-                            name={
-                              savedItineraryId ? 'bookmark' : 'bookmark-outline'
-                            }
-                            size={15}
-                            color={colors.surface.white}
-                          />
-                          <Text style={styles.actionBtnPrimaryText}>
-                            {isSaving
-                              ? 'Đang lưu...'
-                              : savedItineraryId
-                                ? 'Đã lưu ✓'
-                                : 'Lưu lịch trình'}
-                          </Text>
-                        </View>
-                      </Pressable>
+                        <Pressable
+                          disabled={capturingImage}
+                          onPress={() => void handleSaveItineraryImage()}
+                          style={styles.actionSlot}
+                        >
+                          <View style={styles.actionBtnOutline}>
+                            <Ionicons
+                              name="camera-outline"
+                              size={16}
+                              color={colors.brand.deepGreen}
+                            />
+                            <Text style={styles.actionBtnOutlineText} numberOfLines={1}>
+                              {capturingImage ? 'Đang xuất...' : 'Xuất PDF'}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      </View>
 
-                      <Pressable
-                        onPress={handleShare}
-                        style={styles.actionSlot}
-                      >
-                        <View style={styles.actionBtnOutline}>
-                          <Ionicons
-                            name="share-social-outline"
-                            size={15}
-                            color={colors.brand.deepGreen}
-                          />
-                          <Text style={styles.actionBtnOutlineText}>
-                            Chia sẻ
-                          </Text>
-                        </View>
-                      </Pressable>
+                      <View style={styles.actionRow}>
+                        <Pressable
+                          onPress={() => void handleShareItineraryText()}
+                          style={styles.actionSlot}
+                        >
+                          <View style={styles.actionBtnOutline}>
+                            <Ionicons
+                              name="document-text-outline"
+                              size={16}
+                              color={colors.brand.deepGreen}
+                            />
+                            <Text style={styles.actionBtnOutlineText} numberOfLines={1}>
+                              Xuất text
+                            </Text>
+                          </View>
+                        </Pressable>
+
+                        <Pressable
+                          onPress={handleShare}
+                          style={styles.actionSlot}
+                        >
+                          <View style={styles.actionBtnOutline}>
+                            <Ionicons
+                              name="share-social-outline"
+                              size={16}
+                              color={colors.brand.deepGreen}
+                            />
+                            <Text style={styles.actionBtnOutlineText} numberOfLines={1}>
+                              Sao chép
+                            </Text>
+                          </View>
+                        </Pressable>
+                      </View>
+
+                      {!isReadOnly ? (
+                        <Pressable
+                          disabled={isSaving}
+                          onPress={handleSaveItinerary}
+                        >
+                          <View style={[styles.actionBtnPrimary, { height: 44 }]}>
+                            <Ionicons
+                              name={
+                                savedItineraryId ? 'bookmark' : 'bookmark-outline'
+                              }
+                              size={17}
+                              color={colors.surface.white}
+                            />
+                            <Text style={styles.actionBtnPrimaryText} numberOfLines={1}>
+                              {isSaving
+                                ? 'Đang lưu...'
+                                : savedItineraryId
+                                  ? 'Đã lưu ✓ (Xem trong Cá nhân)'
+                                  : 'Lưu lịch trình vào Cá nhân'}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      ) : (
+                        <Pressable
+                          disabled={isRemoving}
+                          onPress={() => void handleRemoveSavedItinerary()}
+                        >
+                          <View
+                            style={[
+                              styles.actionBtnOutline,
+                              {
+                                height: 44,
+                                borderColor: '#FCA5A5',
+                                backgroundColor: '#FEF2F2',
+                              },
+                            ]}
+                          >
+                            <Ionicons
+                              name="trash-outline"
+                              size={17}
+                              color="#B91C1C"
+                            />
+                            <Text
+                              style={[
+                                styles.actionBtnOutlineText,
+                                { color: '#B91C1C' },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {isRemoving
+                                ? 'Đang bỏ lưu...'
+                                : 'Bỏ lưu lịch trình'}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      )}
                     </View>
                   </View>
                 </View>
 
                 {/* Quick Refinement Chips (AV-22) */}
-                <View style={styles.refineChipRow}>
-                  {[
-                    {
-                      label: 'Giảm chi phí',
-                      icon: 'refresh-outline' as const,
-                      prompt: 'Chỉnh lịch trình để giảm chi phí tối đa',
-                    },
-                    {
-                      label: 'Thêm hoạt động',
-                      icon: 'add-outline' as const,
-                      prompt:
-                        'Thêm 1 hoạt động trải nghiệm văn hóa vào lịch trình',
-                    },
-                    {
-                      label: 'Đổi thời gian',
-                      icon: 'calendar-outline' as const,
-                      prompt:
-                        'Đổi lịch trình sang chỉ đi buổi chiều từ 13:30 đến 17:00',
-                    },
-                  ].map((chip) => (
-                    <Pressable
-                      key={chip.label}
-                      disabled={isLoading}
-                      onPress={() => handleRefine(chip.prompt)}
-                    >
-                      <View style={styles.refineChip}>
-                        <Ionicons
-                          name={chip.icon}
-                          size={13}
-                          color={colors.brand.deepGreen}
-                        />
-                        <Text style={styles.refineChipText}>{chip.label}</Text>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
+                {!isReadOnly && (
+                  <View style={styles.refineChipRow}>
+                    {[
+                      {
+                        label: 'Giảm chi phí',
+                        icon: 'refresh-outline' as const,
+                        prompt: 'Chỉnh lịch trình để giảm chi phí tối đa',
+                      },
+                      {
+                        label: 'Thêm hoạt động',
+                        icon: 'add-outline' as const,
+                        prompt: '__OPEN_ADD_ACTIVITY_MODAL__',
+                      },
+                      {
+                        label: 'Đổi thời gian',
+                        icon: 'calendar-outline' as const,
+                        prompt:
+                          'Đổi lịch trình sang chỉ đi buổi chiều từ 13:30 đến 17:00',
+                      },
+                    ].map((chip) => (
+                      <Pressable
+                        key={chip.label}
+                        disabled={isLoading}
+                        onPress={() => {
+                          if (chip.prompt === '__OPEN_ADD_ACTIVITY_MODAL__') {
+                            setAddActivityVisible(true);
+                            return;
+                          }
+                          handleRefine(chip.prompt);
+                        }}
+                      >
+                        <View style={styles.refineChip}>
+                          <Ionicons
+                            name={chip.icon}
+                            size={13}
+                            color={colors.brand.deepGreen}
+                          />
+                          <Text style={styles.refineChipText}>{chip.label}</Text>
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
               </>
             )}
           </ScrollView>
 
           {/* Bottom Refinement Composer (AV-22) */}
-          <View style={styles.composerWrap}>
+          {!isReadOnly && (
+            <View style={styles.composerWrap}>
             <View style={styles.composerBar}>
               <TextInput
                 value={refineInput}
@@ -2115,6 +2850,7 @@ export default function AiPlannerScreen() {
               </Pressable>
             </View>
           </View>
+          )}
 
           {toastMsg && (
             <View style={styles.toast} pointerEvents="none">
@@ -2256,6 +2992,7 @@ export default function AiPlannerScreen() {
                     region="Tất cả"
                     selectedProvince={null}
                     isDark={false}
+                    showRouteLine
                     onSelectVillage={(id) => {
                       setSelectedMapPinId(id);
                       routeMapRef.current?.focusVillage(id);
@@ -2305,11 +3042,79 @@ export default function AiPlannerScreen() {
                 })}
               </ScrollView>
 
-              <Pressable onPress={() => setRouteMapVisible(false)}>
-                <View style={styles.modalCloseBtn}>
+              <View style={styles.inlineInputsRow}>
+                <Pressable
+                  onPress={() => void handleOpenGoogleMaps()}
+                  style={[
+                    styles.modalCloseBtn,
+                    { flex: 1, backgroundColor: '#1D4ED8', flexDirection: 'row', gap: 6 },
+                  ]}
+                >
+                  <Ionicons
+                    name="navigate-outline"
+                    size={15}
+                    color={colors.surface.white}
+                  />
+                  <Text style={styles.modalCloseText}>Lưu Google Maps</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setRouteMapVisible(false)}
+                  style={[styles.modalCloseBtn, { flex: 1 }]}
+                >
                   <Text style={styles.modalCloseText}>Đóng bản đồ</Text>
-                </View>
-              </Pressable>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Add New Activity Block Modal */}
+        <Modal
+          visible={addActivityVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setAddActivityVisible(false)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>Thêm khối hoạt động mới</Text>
+              <TextInput
+                value={newActTitle}
+                onChangeText={setNewActTitle}
+                placeholder="Tên hoạt động (vd: Ghé quán cà phê phố cổ)"
+                placeholderTextColor={colors.text.secondary}
+                style={styles.formInput}
+              />
+              <TextInput
+                value={newActTime}
+                onChangeText={setNewActTime}
+                placeholder="Khung giờ (vd: 15:30 – 16:30)"
+                placeholderTextColor={colors.text.secondary}
+                style={styles.formInput}
+              />
+              <TextInput
+                value={newActDetail}
+                onChangeText={setNewActDetail}
+                placeholder="Ghi chú chi tiết (tùy chọn)"
+                placeholderTextColor={colors.text.secondary}
+                style={styles.formInput}
+              />
+              <View style={styles.inlineInputsRow}>
+                <Pressable
+                  onPress={() => setAddActivityVisible(false)}
+                  style={[styles.modalCloseBtn, { flex: 1, backgroundColor: colors.surface.cream }]}
+                >
+                  <Text style={[styles.modalCloseText, { color: colors.brand.deepGreen }]}>
+                    Hủy
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleAddCustomActivityBlock}
+                  style={[styles.modalCloseBtn, { flex: 1 }]}
+                >
+                  <Text style={styles.modalCloseText}>Thêm khối</Text>
+                </Pressable>
+              </View>
             </View>
           </View>
         </Modal>
@@ -2675,7 +3480,7 @@ const styles = StyleSheet.create({
   },
   actionSlot: { flex: 1 },
   actionBtnOutline: {
-    height: 38,
+    height: 42,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: '#D8CEAF',
@@ -2683,26 +3488,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
+    gap: 6,
+    paddingHorizontal: 12,
   },
   actionBtnOutlineText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
   actionBtnPrimary: {
-    height: 38,
+    height: 42,
     borderRadius: radii.pill,
     backgroundColor: colors.brand.jadeGreen,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
+    gap: 6,
+    paddingHorizontal: 14,
   },
   actionBtnPrimaryText: {
-    fontSize: 11.5,
+    fontSize: 13.5,
     fontWeight: '700',
     color: colors.surface.white,
   },
@@ -3145,5 +3950,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
+  },
+  slotBadgesWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+    flex: 1,
+  },
+  slotTypeBadge: {
+    backgroundColor: colors.surface.parchment,
+    borderRadius: radii.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: colors.brand.gold,
+  },
+  slotTypeBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  slotQuickEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  slotSwapBtn: {
+    backgroundColor: colors.surface.jadeTint,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  slotSwapBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: colors.brand.jadeGreen,
+  },
+  slotDeleteBtn: {
+    backgroundColor: '#FEE2E2',
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  slotDeleteBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#B91C1C',
   },
 });

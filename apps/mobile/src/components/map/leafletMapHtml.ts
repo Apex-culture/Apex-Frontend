@@ -28,6 +28,7 @@ export interface RealCraftMapProps {
   region: 'Tất cả' | Region;
   selectedProvince: string | null;
   isDark: boolean;
+  showRouteLine?: boolean;
   onSelectVillage: (id: string) => void;
 }
 
@@ -250,6 +251,7 @@ export function buildLeafletHtml(): string {
       baseTiles.addTo(map);
 
       var markersLayer = L.layerGroup().addTo(map);
+      var routeLayer = L.layerGroup().addTo(map);
       var sovereigntyLayer = L.layerGroup().addTo(map);
       var currentVillages = [];
       var currentSelectedId = null;
@@ -369,6 +371,22 @@ export function buildLeafletHtml(): string {
         });
       }
 
+      function renderRouteLine(villages, enabled) {
+        routeLayer.clearLayers();
+        if (!enabled) return;
+        var latLngs = (villages || [])
+          .map(function (v) { return [Number(v.lat), Number(v.lng)]; })
+          .filter(function (pt) { return isFinite(pt[0]) && isFinite(pt[1]); });
+        if (latLngs.length >= 2) {
+          L.polyline(latLngs, {
+            color: '#17634B',
+            weight: 3.5,
+            opacity: 0.85,
+            dashArray: '8, 6'
+          }).addTo(routeLayer);
+        }
+      }
+
       function fitToVillages(villages, fallbackCenter, fallbackZoom) {
         var valid = (villages || [])
           .map(function (v) {
@@ -410,6 +428,7 @@ export function buildLeafletHtml(): string {
           }
         } else if (data.type === 'SET_STATE') {
           renderMarkers(data.villages, data.selectedId);
+          renderRouteLine(data.villages, Boolean(data.showRouteLine));
           if (data.fitBounds) {
             fitToVillages(data.villages, data.fallbackCenter || [16.047, 107.2], data.fallbackZoom || 5);
           }
