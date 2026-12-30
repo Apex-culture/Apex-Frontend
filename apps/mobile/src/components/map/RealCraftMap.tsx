@@ -32,6 +32,7 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
       focusPoints,
       isDark,
       lockBounds = false,
+      showRouteLine = false,
       onSelectVillage,
     },
     ref
@@ -94,7 +95,7 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         fallbackCenter: fallback.center,
         fallbackZoom: fallback.zoom,
       });
-    }, [mapReady, villages, selectedId, region, selectedProvince, focusCenter, focusPoints, lockBounds]);
+    }, [mapReady, villages, selectedId, region, selectedProvince, focusCenter, focusPoints, lockBounds, showRouteLine]);
 
     const handleNativeMessage = (event: WebViewMessageEvent) => {
       try {

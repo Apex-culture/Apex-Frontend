@@ -31,6 +31,7 @@ export interface RealCraftMapProps {
   focusPoints?: Array<[number, number]>;
   isDark: boolean;
   lockBounds?: boolean;
+  showRouteLine?: boolean;
   onSelectVillage: (id: string) => void;
 }
 
