@@ -23,7 +23,17 @@ const NativeWebView = WebView as unknown as React.ComponentType<
 
 export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
   function RealCraftMap(
-    { villages, selectedId, region, selectedProvince, isDark, onSelectVillage },
+    {
+      villages,
+      selectedId,
+      region,
+      selectedProvince,
+      focusCenter = null,
+      focusPoints,
+      isDark,
+      lockBounds = false,
+      onSelectVillage,
+    },
     ref
   ) {
     const webViewRef = useRef<{ injectJavaScript: (s: string) => void } | null>(
@@ -62,6 +72,11 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
 
     useEffect(() => {
       if (!mapReady) return;
+      postCommand({ type: 'SET_LOCK', lockBounds });
+    }, [mapReady, lockBounds]);
+
+    useEffect(() => {
+      if (!mapReady) return;
       const scopeKey = `${region}__${selectedProvince ?? ''}__${villages.length}`;
       const shouldFit = prevScopeKeyRef.current !== scopeKey;
       prevScopeKeyRef.current = scopeKey;
@@ -72,10 +87,13 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         villages,
         selectedId,
         fitBounds: shouldFit,
+        focusCenter,
+        focusPoints,
+        lockBounds,
         fallbackCenter: fallback.center,
         fallbackZoom: fallback.zoom,
       });
-    }, [mapReady, villages, selectedId, region, selectedProvince]);
+    }, [mapReady, villages, selectedId, region, selectedProvince, focusCenter, focusPoints, lockBounds]);
 
     const handleNativeMessage = (event: WebViewMessageEvent) => {
       try {

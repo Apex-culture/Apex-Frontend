@@ -40,6 +40,7 @@ import {
   type RealMapVillagePin,
 } from '@/components/map/RealCraftMap';
 import { normalizeProvinceName } from '@/constants/heritageAssets';
+import { PROVINCE_CENTERS } from '@/constants/provinceCenters';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import {
   FALLBACK_FEED_POSTS,
@@ -204,6 +205,7 @@ export default function HeritageMapScreen() {
   );
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [provinceMenuOpen, setProvinceMenuOpen] = useState(false);
+  const [lockBounds, setLockBounds] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { screenPadding, maxContentWidth } = useResponsive();
   const { height: windowHeight } = useWindowDimensions();
@@ -339,9 +341,45 @@ export default function HeritageMapScreen() {
       ? region
       : 'Việt Nam';
 
-  const realMapPins = useMemo<RealMapVillagePin[]>(
+  const mapDisplayVillages = useMemo(() => {
+    if (lockBounds) return visibleVillages;
+    return allVillages.filter((v) => {
+      const matchCraft =
+        craftCategory === 'Tất cả' || v.category === craftCategory;
+      if (!matchCraft) return false;
+      if (!searchQuery.trim()) return true;
+      return matchesVietnameseQuery(
+        searchQuery,
+        v.name,
+        v.province,
+        v.district,
+        v.category,
+        v.short_description
+      );
+    });
+  }, [lockBounds, visibleVillages, allVillages, craftCategory, searchQuery]);
+
+  const provinceFocusCenter = useMemo<[number, number] | null>(() => {
+    if (!selectedProvince) return null;
+    if (visibleVillages.length > 0) return null;
+    return (
+      PROVINCE_CENTERS[selectedProvince] ??
+      PROVINCE_CENTERS[normalizeProvinceName(selectedProvince)] ??
+      null
+    );
+  }, [selectedProvince, visibleVillages.length]);
+
+  const focusPoints = useMemo<Array<[number, number]>>(
     () =>
       visibleVillages
+        .map((v) => [Number(v.lat), Number(v.lng)] as [number, number])
+        .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng)),
+    [visibleVillages]
+  );
+
+  const realMapPins = useMemo<RealMapVillagePin[]>(
+    () =>
+      mapDisplayVillages
         .map((v) => ({
           village: v,
           lat: Number(v.lat),
@@ -362,7 +400,7 @@ export default function HeritageMapScreen() {
           isVerified: v.featured,
           postCount: villageSocialStats[v.slug]?.count ?? 0,
         })),
-    [visibleVillages, villageSocialStats]
+    [mapDisplayVillages, villageSocialStats]
   );
 
   const selectedLocation = useMemo(
@@ -374,6 +412,7 @@ export default function HeritageMapScreen() {
     setRegion(nextRegion);
     setSelectedProvince(null);
     setProvinceMenuOpen(false);
+    if (nextRegion === 'Tất cả') setLockBounds(false);
     setSelectedId(null);
   };
 
@@ -397,6 +436,7 @@ export default function HeritageMapScreen() {
     setSelectedProvince(null);
     setSearchQuery('');
     setProvinceMenuOpen(false);
+    setLockBounds(false);
     setSelectedId(null);
   };
 
@@ -642,7 +682,10 @@ export default function HeritageMapScreen() {
                 selectedId={selectedVillage?.id ?? null}
                 region={region}
                 selectedProvince={selectedProvince}
+                focusCenter={provinceFocusCenter}
+                focusPoints={focusPoints}
                 isDark={theme.isDark}
+                lockBounds={lockBounds && (selectedProvince !== null || region !== 'Tất cả')}
                 onSelectVillage={(id) => {
                   setSelectedId(id);
                   realMapRef.current?.focusVillage(id);
@@ -665,20 +708,49 @@ export default function HeritageMapScreen() {
                   <Text style={styles.legendText}>Nam</Text>
                 </View>
                 {(selectedProvince !== null || region !== 'Tất cả') && (
-                  <Pressable
-                    onPress={() =>
-                      selectedProvince
-                        ? handleSelectProvince(null)
-                        : handleSelectRegion('Tất cả')
-                    }
-                    style={[styles.backScopeBtn, SOFT_SHADOW]}
-                  >
-                    <Text style={styles.backScopeText}>
-                      {selectedProvince
-                        ? `← ${region !== 'Tất cả' ? region : 'Toàn quốc'}`
-                        : '← Toàn quốc'}
-                    </Text>
-                  </Pressable>
+                  <>
+                    <Pressable
+                      onPress={() => setLockBounds((v) => !v)}
+                      style={[
+                        styles.lockScopeBtn,
+                        SOFT_SHADOW,
+                        lockBounds && styles.lockScopeBtnActive,
+                      ]}
+                      accessibilityLabel={
+                        lockBounds ? 'Mở khóa vùng bản đồ' : 'Khóa vùng bản đồ'
+                      }
+                    >
+                      <Ionicons
+                        name={lockBounds ? 'lock-closed' : 'lock-open-outline'}
+                        size={12}
+                        color={
+                          lockBounds ? colors.surface.white : colors.brand.deepGreen
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.lockScopeText,
+                          lockBounds && { color: colors.surface.white },
+                        ]}
+                      >
+                        {lockBounds ? 'Đã khóa vùng' : 'Khóa vùng'}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() =>
+                        selectedProvince
+                          ? handleSelectProvince(null)
+                          : handleSelectRegion('Tất cả')
+                      }
+                      style={[styles.backScopeBtn, SOFT_SHADOW]}
+                    >
+                      <Text style={styles.backScopeText}>
+                        {selectedProvince
+                          ? `← ${region !== 'Tất cả' ? region : 'Toàn quốc'}`
+                          : '← Toàn quốc'}
+                      </Text>
+                    </Pressable>
+                  </>
                 )}
               </View>
 
@@ -1043,6 +1115,26 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '600',
     color: colors.surface.white,
+  },
+  lockScopeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 253, 245, 0.94)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+  },
+  lockScopeBtnActive: {
+    backgroundColor: colors.brand.jadeGreen,
+    borderColor: colors.brand.jadeGreen,
+  },
+  lockScopeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
   },
   mapBody: {
     flex: 1,

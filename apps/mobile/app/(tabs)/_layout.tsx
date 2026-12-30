@@ -54,7 +54,7 @@ export default function TabsLayout() {
           left: 16,
           right: 16,
           bottom: bottomOffset,
-          height: 64,
+          height: 66,
           borderRadius: radii.pill,
           backgroundColor: theme.tabBarBg,
           borderTopWidth: 1,
@@ -175,9 +175,10 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 10.5,
+    lineHeight: 14,
     fontWeight: '600',
     marginTop: 2,
-    marginBottom: 2,
+    marginBottom: 0,
   },
   iconPill: {
     width: '100%',
