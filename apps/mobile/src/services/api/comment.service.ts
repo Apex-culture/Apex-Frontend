@@ -3,7 +3,7 @@ import { requestData } from '../http/httpClient';
 export const COMMENT_MAX_LENGTH = 500;
 export const REPORT_DESCRIPTION_MAX_LENGTH = 300;
 
-export type CommentSortOrder = 'newest' | 'oldest';
+export type CommentSortOrder = 'newest' | 'oldest' | 'top';
 
 export type CommentReportReason =
   | 'INACCURATE_INFO'
@@ -36,6 +36,10 @@ export interface PostComment {
   parentId: string | null;
   content: string;
   isEdited: boolean;
+  likesCount?: number;
+  likes_count?: number;
+  isLiked?: boolean;
+  is_liked?: boolean;
   createdAt: string;
   updatedAt: string;
   isOwner: boolean;
@@ -83,6 +87,31 @@ export interface ReportCommentResult {
     status: 'PENDING' | 'RESOLVED' | 'DISMISSED';
     createdAt: string;
   };
+}
+
+export interface ToggleCommentLikeResult {
+  commentId: string;
+  comment_id: string;
+  postId: string;
+  isLiked: boolean;
+  is_liked: boolean;
+  likesCount: number;
+  likes_count: number;
+}
+
+export interface CommentLikeUser {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  role: string;
+  isVerifiedArtisan: boolean;
+  likedAt: string;
+}
+
+export interface CommentLikesListResult {
+  commentId: string;
+  total: number;
+  users: CommentLikeUser[];
 }
 
 export const CommentService = {
@@ -141,6 +170,21 @@ export const CommentService = {
       method: 'POST',
       data: payload,
       requiresAuth: true,
+    });
+  },
+
+  toggleCommentLike(commentId: string): Promise<ToggleCommentLikeResult> {
+    return requestData<ToggleCommentLikeResult>({
+      url: `/comments/${encodeURIComponent(commentId)}/like`,
+      method: 'POST',
+      requiresAuth: true,
+    });
+  },
+
+  getCommentLikes(commentId: string): Promise<CommentLikesListResult> {
+    return requestData<CommentLikesListResult>({
+      url: `/comments/${encodeURIComponent(commentId)}/likes`,
+      method: 'GET',
     });
   },
 };

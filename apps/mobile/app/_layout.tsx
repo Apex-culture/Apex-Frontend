@@ -48,18 +48,52 @@ export default function RootLayout() {
       document.head.appendChild(link);
     }
     const styleId = 'apex-web-base-style';
-    if (!document.getElementById(styleId)) {
-      const style = document.createElement('style');
+    let style = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!style) {
+      style = document.createElement('style');
       style.id = styleId;
-      style.textContent = `
+      document.head.appendChild(style);
+    }
+    style.textContent = `
         html, body, #root {
           background-color: #EDE6D3;
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
           -webkit-font-smoothing: antialiased;
         }
+        #root textarea {
+          overflow-y: auto;
+        }
+        #root textarea::-webkit-scrollbar {
+          width: 4px;
+          height: 4px;
+        }
+        #root textarea::-webkit-scrollbar-button {
+          display: none !important;
+          width: 0 !important;
+          height: 0 !important;
+        }
+        #root textarea::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        #root textarea::-webkit-scrollbar-thumb {
+          background: transparent;
+          border-radius: 999px;
+        }
+        #root textarea:hover::-webkit-scrollbar-thumb,
+        #root textarea:active::-webkit-scrollbar-thumb {
+          background: rgba(24, 63, 50, 0.24);
+        }
+        @supports not selector(::-webkit-scrollbar) {
+          #root textarea {
+            scrollbar-width: thin;
+            scrollbar-color: transparent transparent;
+          }
+          #root textarea:hover,
+          #root textarea:active {
+            scrollbar-color: rgba(24, 63, 50, 0.24) transparent;
+          }
+        }
       `;
-      document.head.appendChild(style);
-    }
   }, []);
 
   return (

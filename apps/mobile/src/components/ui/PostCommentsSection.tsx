@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -12,13 +12,16 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { colors, radii } from '@apex/shared';
 import {
+  useCommentLikesQuery,
   useCreateCommentMutation,
   useDeleteCommentMutation,
   usePostCommentsQuery,
   useReportCommentMutation,
+  useToggleCommentLikeMutation,
   useUpdateCommentMutation,
 } from '@/hooks/queries/useApiQueries';
 import {
@@ -44,6 +47,28 @@ const QUICK_COMMENT_PROMPTS = [
   'Đường đi có dễ không ạ?',
 ];
 
+const SORT_OPTIONS: Array<{
+  value: CommentSortOrder;
+  label: string;
+  desc: string;
+}> = [
+  {
+    value: 'newest',
+    label: 'Mới nhất',
+    desc: 'Hiển thị các bình luận mới được đăng trước tiên',
+  },
+  {
+    value: 'top',
+    label: 'Nổi bật',
+    desc: 'Ưu tiên bình luận có nhiều lượt thích nhất',
+  },
+  {
+    value: 'oldest',
+    label: 'Cũ nhất',
+    desc: 'Hiển thị theo thứ tự thời gian từ đầu đến cuối',
+  },
+];
+
 export interface PostCommentsSectionProps {
   postId: string;
   postAuthorId?: string;
@@ -59,18 +84,19 @@ interface ReplyTarget {
   parentId: string;
   targetCommentId: string;
   authorName: string;
+  mentionEnabled: boolean;
 }
 
-function formatRelativeTime(iso: string): string {
+function formatCompactTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'Vừa xong';
   const diffMin = Math.floor((Date.now() - date.getTime()) / 60000);
   if (diffMin < 1) return 'Vừa xong';
-  if (diffMin < 60) return `${diffMin} phút trước`;
+  if (diffMin < 60) return `${diffMin}p`;
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours} giờ trước`;
+  if (diffHours < 24) return `${diffHours} giờ`;
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `${diffDays} ngày trước`;
+  if (diffDays < 30) return `${diffDays} ngày`;
   return date.toLocaleDateString('vi-VN');
 }
 
@@ -87,6 +113,45 @@ function findCommentInTree(
     }
   }
   return null;
+}
+
+function collectKnownAuthorNames(comments: PostComment[]): string[] {
+  const set = new Set<string>();
+  for (const comment of comments) {
+    if (comment.author.fullName) set.add(comment.author.fullName);
+    for (const reply of comment.replies ?? []) {
+      if (reply.author.fullName) set.add(reply.author.fullName);
+    }
+  }
+  return Array.from(set).sort((a, b) => b.length - a.length);
+}
+
+function splitLeadingMention(
+  content: string,
+  knownNames: string[]
+): { mention: string | null; rest: string } {
+  if (!content.startsWith('@')) {
+    return { mention: null, rest: content };
+  }
+  for (const name of knownNames) {
+    const token = `@${name}`;
+    if (
+      content === token ||
+      content.startsWith(`${token} `) ||
+      content.startsWith(`${token}\n`) ||
+      content.startsWith(`${token}:`)
+    ) {
+      return {
+        mention: token,
+        rest: content.slice(token.length).replace(/^\s+/, ''),
+      };
+    }
+  }
+  const fallbackMatch = /^(@[^\s,;!?]{1,32})\s+([\s\S]*)$/.exec(content);
+  if (fallbackMatch) {
+    return { mention: fallbackMatch[1], rest: fallbackMatch[2] };
+  }
+  return { mention: null, rest: content };
 }
 
 export function PostCommentsSection({
@@ -108,20 +173,28 @@ export function PostCommentsSection({
     useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const [sort, setSort] = useState<CommentSortOrder>('newest');
+  const [sortSheetOpen, setSortSheetOpen] = useState(false);
   const commentsQuery = usePostCommentsQuery(postId, !disabled, sort);
   const createMutation = useCreateCommentMutation(postId);
   const updateMutation = useUpdateCommentMutation(postId);
   const deleteMutation = useDeleteCommentMutation(postId);
+  const likeMutation = useToggleCommentLikeMutation(postId);
   const reportMutation = useReportCommentMutation(postId);
 
   const [draft, setDraft] = useState('');
+  const [composerHeight, setComposerHeight] = useState(34);
   const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [replyDraft, setReplyDraft] = useState('');
+  const [inlineReplyHeight, setInlineReplyHeight] = useState(30);
   const [isInlineReplyFocused, setIsInlineReplyFocused] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
+  const [menuTarget, setMenuTarget] = useState<PostComment | null>(null);
+  const [likesTargetCommentId, setLikesTargetCommentId] = useState<
+    string | null
+  >(null);
   const [deleteTarget, setDeleteTarget] = useState<PostComment | null>(null);
   const [reportTarget, setReportTarget] = useState<PostComment | null>(null);
   const [reportReason, setReportReason] = useState<CommentReportReason | null>(
@@ -132,29 +205,67 @@ export function PostCommentsSection({
   const [notice, setNotice] = useState<{ text: string; isError?: boolean } | null>(
     null
   );
+  const likesListQuery = useCommentLikesQuery(likesTargetCommentId);
 
   const isSheet = mode === 'sheet';
-  const modalMaxWidth = Math.min(width - 32, isTablet ? 460 : 380);
+  const modalMaxWidth = Math.min(width - 32, isTablet ? 440 : 360);
   const bodyTextColor = theme.isDark ? theme.textPrimary : colors.text.primary;
-  const bubbleBg = theme.isDark ? theme.surfaceMuted : colors.surface.parchment;
+  const activeSortLabel =
+    SORT_OPTIONS.find((opt) => opt.value === sort)?.label ?? 'Mới nhất';
 
   useEffect(() => {
     if (!disabled) {
       void commentsQuery.refetch();
     }
-    // Refetch comments when auth state changes so isOwner/hasReported stay accurate
+    // Refetch comments when auth state changes so isOwner/hasReported/isLiked stay accurate
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, disabled]);
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 2600);
+    const timer = setTimeout(() => setNotice(null), 2400);
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const pages = commentsQuery.data?.pages ?? [];
-  const comments = pages.flatMap((page) => page.comments);
-  const fetchedTotal = pages[0]?.meta.total;
+  const rawComments = useMemo(
+    () => (commentsQuery.data?.pages ?? []).flatMap((page) => page.comments),
+    [commentsQuery.data?.pages]
+  );
+
+  const sortedComments = useMemo(() => {
+    const list = [...rawComments];
+    if (sort === 'oldest') {
+      list.sort((a, b) => {
+        const diff =
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      });
+    } else if (sort === 'top') {
+      list.sort((a, b) => {
+        const likeDiff =
+          (b.likesCount ?? b.likes_count ?? 0) -
+          (a.likesCount ?? a.likes_count ?? 0);
+        if (likeDiff !== 0) return likeDiff;
+        const timeDiff =
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return timeDiff !== 0 ? timeDiff : b.id.localeCompare(a.id);
+      });
+    } else {
+      list.sort((a, b) => {
+        const diff =
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return diff !== 0 ? diff : b.id.localeCompare(a.id);
+      });
+    }
+    return list;
+  }, [rawComments, sort]);
+
+  const knownAuthorNames = useMemo(
+    () => collectKnownAuthorNames(sortedComments),
+    [sortedComments]
+  );
+
+  const fetchedTotal = commentsQuery.data?.pages[0]?.meta.total;
   const totalCount = fetchedTotal ?? initialCount;
   const onCountChangeRef = useRef(onCountChange);
   const lastReportedTotalRef = useRef<number | undefined>(undefined);
@@ -173,13 +284,35 @@ export function PostCommentsSection({
     }
   }, [fetchedTotal]);
 
+  const buildPayloadContent = (raw: string, target: ReplyTarget | null) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (target && target.mentionEnabled) {
+      const prefix = `@${target.authorName}`;
+      if (trimmed.startsWith(prefix)) return trimmed;
+      return `${prefix} ${trimmed}`;
+    }
+    return trimmed;
+  };
+
   const trimmedDraft = draft.trim();
-  const draftOverLimit = trimmedDraft.length > COMMENT_MAX_LENGTH;
+  const effectiveSheetContent = buildPayloadContent(
+    draft,
+    isSheet ? replyTarget : null
+  );
+  const draftOverLimit =
+    (isSheet ? effectiveSheetContent : trimmedDraft).length >
+    COMMENT_MAX_LENGTH;
   const canSubmitDraft =
     trimmedDraft.length > 0 && !draftOverLimit && !createMutation.isPending;
 
   const trimmedReplyDraft = replyDraft.trim();
-  const replyDraftOverLimit = trimmedReplyDraft.length > COMMENT_MAX_LENGTH;
+  const effectiveInlineReplyContent = buildPayloadContent(
+    replyDraft,
+    !isSheet ? replyTarget : null
+  );
+  const replyDraftOverLimit =
+    effectiveInlineReplyContent.length > COMMENT_MAX_LENGTH;
   const canSubmitInlineReply =
     Boolean(replyTarget) &&
     trimmedReplyDraft.length > 0 &&
@@ -188,7 +321,7 @@ export function PostCommentsSection({
 
   const trimmedEdit = editText.trim();
   const editOverLimit = trimmedEdit.length > COMMENT_MAX_LENGTH;
-  const editingComment = findCommentInTree(comments, editingId);
+  const editingComment = findCommentInTree(sortedComments, editingId);
   const canSaveEdit =
     Boolean(editingComment) &&
     trimmedEdit.length > 0 &&
@@ -209,16 +342,16 @@ export function PostCommentsSection({
     setNotice({ text, isError });
   };
 
-  const handleGuestLogin = () => {
+  const handleGuestLogin = (
+    reason = 'Đăng nhập để viết bình luận, trả lời thảo luận và trao đổi kinh nghiệm cùng cộng đồng làng nghề.',
+    title = 'Đăng nhập để bình luận'
+  ) => {
     onBeforeAuthPrompt?.();
-    requireAuth(
-      'Đăng nhập để viết bình luận, trả lời thảo luận và trao đổi kinh nghiệm cùng cộng đồng làng nghề.',
-      () => void commentsQuery.refetch(),
-      'Đăng nhập để bình luận'
-    );
+    requireAuth(reason, () => void commentsQuery.refetch(), title);
   };
 
   const handleStartReply = (comment: PostComment) => {
+    setMenuTarget(null);
     if (!isAuthenticated) {
       handleGuestLogin();
       return;
@@ -228,6 +361,7 @@ export function PostCommentsSection({
       parentId: rootParentId,
       targetCommentId: comment.id,
       authorName: comment.author.fullName,
+      mentionEnabled: true,
     });
     setExpandedThreads((prev) => ({ ...prev, [rootParentId]: true }));
     if (isSheet) {
@@ -236,21 +370,60 @@ export function PostCommentsSection({
       }, 60);
     } else {
       setReplyDraft('');
+      setInlineReplyHeight(30);
       setTimeout(() => {
         inlineReplyInputRef.current?.focus();
       }, 80);
     }
   };
 
+  const handleCopyComment = async (comment: PostComment) => {
+    setMenuTarget(null);
+    try {
+      await Clipboard.setStringAsync(comment.content);
+      showNotice('Đã sao chép bình luận.');
+    } catch {
+      showNotice('Không thể sao chép bình luận.', true);
+    }
+  };
+
+  const handleRemoveMentionTag = () => {
+    setReplyTarget((prev) =>
+      prev ? { ...prev, mentionEnabled: false } : null
+    );
+  };
+
+  const handleToggleLikeComment = async (comment: PostComment) => {
+    if (!isAuthenticated) {
+      handleGuestLogin(
+        'Đăng nhập để thích bình luận và tương tác cùng cộng đồng làng nghề.',
+        'Đăng nhập để thích bình luận'
+      );
+      return;
+    }
+    try {
+      await likeMutation.mutateAsync(comment.id);
+    } catch (error) {
+      showNotice(
+        error instanceof Error
+          ? error.message
+          : 'Không thể cập nhật lượt thích bình luận.',
+        true
+      );
+    }
+  };
+
   const handleSubmitComment = async () => {
     if (!canSubmitDraft) return;
     const targetParentId = isSheet ? replyTarget?.parentId : undefined;
+    const contentToSend = isSheet ? effectiveSheetContent : trimmedDraft;
     try {
       const result = await createMutation.mutateAsync({
-        content: trimmedDraft,
+        content: contentToSend,
         parentId: targetParentId,
       });
       setDraft('');
+      setComposerHeight(34);
       if (isSheet && targetParentId) {
         setReplyTarget(null);
         setExpandedThreads((prev) => ({ ...prev, [targetParentId]: true }));
@@ -272,10 +445,11 @@ export function PostCommentsSection({
     const targetParentId = replyTarget.parentId;
     try {
       const result = await createMutation.mutateAsync({
-        content: trimmedReplyDraft,
+        content: effectiveInlineReplyContent,
         parentId: targetParentId,
       });
       setReplyDraft('');
+      setInlineReplyHeight(30);
       setReplyTarget(null);
       setExpandedThreads((prev) => ({ ...prev, [targetParentId]: true }));
       onCountChange?.(result.commentsCount);
@@ -291,6 +465,7 @@ export function PostCommentsSection({
   };
 
   const handleStartEdit = (comment: PostComment) => {
+    setMenuTarget(null);
     setEditingId(comment.id);
     setEditText(comment.content);
   };
@@ -358,6 +533,7 @@ export function PostCommentsSection({
   };
 
   const handleOpenReport = (comment: PostComment) => {
+    setMenuTarget(null);
     setReportTarget(comment);
     setReportReason(null);
     setReportNote('');
@@ -427,16 +603,73 @@ export function PostCommentsSection({
     }
   };
 
-  const renderCommentBubble = (comment: PostComment, isReply = false) => {
+  const renderCommentText = (content: string, isReply: boolean) => {
+    const { mention, rest } = splitLeadingMention(content, knownAuthorNames);
+    if (!mention) {
+      return (
+        <Text
+          style={[
+            styles.commentBody,
+            { color: bodyTextColor },
+            isReply && styles.commentBodyReply,
+          ]}
+        >
+          {content}
+        </Text>
+      );
+    }
+
+    return (
+      <Text
+        style={[
+          styles.commentBody,
+          { color: bodyTextColor },
+          isReply && styles.commentBodyReply,
+        ]}
+      >
+        <Text style={styles.mentionTagText}>{mention}</Text>
+        {rest ? ` ${rest}` : ''}
+      </Text>
+    );
+  };
+
+  const renderCommentRow = (comment: PostComment, isReply = false) => {
     const isEditingThis = editingId === comment.id;
-    const isPostAuthor = Boolean(postAuthorId && comment.author.id === postAuthorId);
+    const isPostAuthor = Boolean(
+      postAuthorId && comment.author.id === postAuthorId
+    );
+    const isAdminAuthor = comment.author.role === 'ADMIN';
+    const isArtisanVerified = Boolean(comment.author.isVerifiedArtisan);
     const isReplyingToThis = replyTarget?.targetCommentId === comment.id;
+    const likesCount = comment.likesCount ?? comment.likes_count ?? 0;
+    const isLiked = Boolean(comment.isLiked ?? comment.is_liked);
     const avatarSize = isReply ? 28 : 36;
 
     return (
-      <View
+      <Pressable
         key={comment.id}
-        style={[styles.fbRow, isReply && styles.fbReplyRow]}
+        delayLongPress={260}
+        onLongPress={() => setMenuTarget(comment)}
+        style={({ pressed }) => [
+          styles.fbRow,
+          isReply && styles.fbReplyRow,
+          isReplyingToThis && {
+            backgroundColor: theme.isDark
+              ? 'rgba(23, 99, 75, 0.22)'
+              : 'rgba(23, 99, 75, 0.06)',
+            borderRadius: 14,
+            paddingHorizontal: 6,
+            paddingVertical: 6,
+            marginHorizontal: -6,
+          },
+          pressed &&
+            !isEditingThis && {
+              backgroundColor: theme.isDark
+                ? 'rgba(255, 255, 255, 0.05)'
+                : 'rgba(24, 63, 50, 0.04)',
+              borderRadius: 12,
+            },
+        ]}
       >
         {comment.author.avatarUrl ? (
           <Image
@@ -448,7 +681,7 @@ export function PostCommentsSection({
                 height: avatarSize,
                 borderRadius: avatarSize / 2,
               },
-              comment.author.isVerifiedArtisan && styles.artisanAvatarRing,
+              isArtisanVerified && styles.artisanAvatarRing,
             ]}
           />
         ) : (
@@ -462,7 +695,7 @@ export function PostCommentsSection({
                 borderRadius: avatarSize / 2,
                 backgroundColor: theme.surfaceMuted,
               },
-              comment.author.isVerifiedArtisan && styles.artisanAvatarRing,
+              isArtisanVerified && styles.artisanAvatarRing,
             ]}
           >
             <Text
@@ -470,7 +703,7 @@ export function PostCommentsSection({
                 styles.avatarInitial,
                 {
                   color: theme.textPrimary,
-                  fontSize: isReply ? 12 : 14,
+                  fontSize: isReply ? 11.5 : 13.5,
                 },
               ]}
             >
@@ -479,7 +712,7 @@ export function PostCommentsSection({
           </View>
         )}
 
-        <View style={styles.fbBubbleCol}>
+        <View style={styles.fbContentCol}>
           {isEditingThis ? (
             <View
               style={[
@@ -561,15 +794,9 @@ export function PostCommentsSection({
               </View>
             </View>
           ) : (
-            <View
-              style={[
-                styles.fbBubble,
-                { backgroundColor: bubbleBg },
-                comment.author.isVerifiedArtisan && styles.fbBubbleArtisan,
-                isReplyingToThis && styles.fbBubbleReplying,
-              ]}
-            >
-              <View style={styles.authorNameRow}>
+            <>
+              {/* Line 1: Name + Tick + Role Badge + Timestamp (Facebook mobile flat style) */}
+              <View style={styles.fbHeaderLine}>
                 <Text
                   style={[
                     styles.authorName,
@@ -579,12 +806,21 @@ export function PostCommentsSection({
                 >
                   {comment.author.fullName}
                 </Text>
-                {comment.author.isVerifiedArtisan ? (
-                  <View style={styles.artisanBadge}>
-                    <Ionicons name="star" size={10} color={colors.brand.gold} />
-                    <Text style={styles.artisanBadgeText}>
-                      Nghệ nhân xác thực
-                    </Text>
+                {isArtisanVerified ? (
+                  <View
+                    style={styles.verifiedTickWrap}
+                    accessibilityLabel="Nghệ nhân xác thực"
+                  >
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={13.5}
+                      color={colors.brand.jadeGreen}
+                    />
+                  </View>
+                ) : null}
+                {isAdminAuthor ? (
+                  <View style={styles.adminBadge}>
+                    <Text style={styles.adminBadgeText}>Admin</Text>
                   </View>
                 ) : null}
                 {isPostAuthor ? (
@@ -592,98 +828,123 @@ export function PostCommentsSection({
                     <Text style={styles.postAuthorBadgeText}>Tác giả</Text>
                   </View>
                 ) : null}
-              </View>
-              <Text
-                style={[
-                  styles.commentBody,
-                  { color: bodyTextColor },
-                  isReply && styles.commentBodyReply,
-                ]}
-              >
-                {comment.content}
-              </Text>
-            </View>
-          )}
-
-          {!isEditingThis ? (
-            <View style={styles.fbMetaRow}>
-              <Text style={[styles.timestamp, { color: theme.textSecondary }]}>
-                {formatRelativeTime(comment.createdAt)}
-              </Text>
-
-              {comment.isEdited ? (
-                <Text style={[styles.editedDot, { color: theme.textSecondary }]}>
-                  · Đã chỉnh sửa
-                </Text>
-              ) : null}
-
-              {isAuthenticated ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Trả lời bình luận của ${comment.author.fullName}`}
-                  onPress={() => handleStartReply(comment)}
-                  hitSlop={6}
-                  style={styles.fbMetaAction}
+                <Text
+                  style={[styles.compactTime, { color: theme.textSecondary }]}
                 >
-                  <Text style={styles.replyActionText}>Trả lời</Text>
-                </Pressable>
-              ) : null}
+                  · {formatCompactTime(comment.createdAt)}
+                  {comment.isEdited ? ' · Đã sửa' : ''}
+                </Text>
+              </View>
 
-              {isAuthenticated ? (
-                comment.isOwner ? (
-                  <>
+              {/* Line 2: Clean readable comment body */}
+              {renderCommentText(comment.content, isReply)}
+
+              {/* Line 3: Mobile action bar (Trả lời + ❤️ count left | Heart + ⋯ right) */}
+              <View style={styles.fbActionBar}>
+                <View style={styles.fbActionLeft}>
+                  {isAuthenticated ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Chỉnh sửa bình luận"
-                      onPress={() => handleStartEdit(comment)}
-                      hitSlop={6}
-                      style={styles.fbMetaAction}
+                      accessibilityLabel={`Trả lời bình luận của ${comment.author.fullName}`}
+                      onPress={() => handleStartReply(comment)}
+                      hitSlop={8}
+                      style={styles.fbActionBtn}
                     >
-                      <Text style={styles.editActionText}>Chỉnh sửa</Text>
+                      <Text
+                        style={[
+                          styles.replyActionText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        Trả lời
+                      </Text>
                     </Pressable>
+                  ) : null}
+
+                  {likesCount > 0 ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Xóa bình luận"
-                      onPress={() => setDeleteTarget(comment)}
-                      hitSlop={6}
-                      style={styles.fbMetaAction}
+                      accessibilityLabel={`Xem ${likesCount} người đã thích`}
+                      onPress={() => setLikesTargetCommentId(comment.id)}
+                      hitSlop={8}
+                      style={styles.inlineLikeCountPill}
                     >
-                      <Text style={styles.deleteActionText}>Xóa</Text>
+                      <Ionicons
+                        name="heart"
+                        size={13}
+                        color={colors.semantic.error}
+                      />
+                      <Text
+                        style={[
+                          styles.inlineLikeCountText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        {likesCount}
+                      </Text>
                     </Pressable>
-                  </>
-                ) : activeRole === 'admin' ? (
+                  ) : null}
+                </View>
+
+                <View style={styles.fbActionRight}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Xóa bình luận vi phạm"
-                    onPress={() => setDeleteTarget(comment)}
-                    hitSlop={6}
-                    style={styles.fbMetaAction}
+                    accessibilityLabel={
+                      isLiked ? 'Bỏ thích bình luận' : 'Thích bình luận'
+                    }
+                    onPress={() => void handleToggleLikeComment(comment)}
+                    hitSlop={10}
+                    style={styles.iconActionTap}
                   >
-                    <Text style={styles.deleteActionText}>Xóa</Text>
-                  </Pressable>
-                ) : comment.hasReported ? (
-                  <View style={styles.reportedBadge}>
                     <Ionicons
-                      name="checkmark-circle-outline"
-                      size={13}
-                      color={colors.text.secondary}
+                      name={isLiked ? 'heart' : 'heart-outline'}
+                      size={17}
+                      color={
+                        isLiked ? colors.semantic.error : theme.textSecondary
+                      }
                     />
-                    <Text style={styles.reportedText}>Đã báo cáo</Text>
-                  </View>
-                ) : (
+                  </Pressable>
+
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Báo cáo vi phạm bình luận"
-                    onPress={() => handleOpenReport(comment)}
-                    hitSlop={6}
-                    style={styles.fbMetaAction}
+                    accessibilityLabel="Tùy chọn bình luận"
+                    onPress={() => setMenuTarget(comment)}
+                    hitSlop={10}
+                    style={styles.iconActionTap}
                   >
-                    <Text style={styles.reportActionText}>Báo cáo vi phạm</Text>
+                    <Ionicons
+                      name="ellipsis-horizontal"
+                      size={16}
+                      color={theme.textSecondary}
+                    />
                   </Pressable>
-                )
-              ) : null}
-            </View>
-          ) : null}
+                </View>
+              </View>
+            </>
+          )}
+        </View>
+      </Pressable>
+    );
+  };
+
+  const renderRemovableMentionChip = () => {
+    if (!replyTarget || !replyTarget.mentionEnabled) return null;
+    return (
+      <View style={styles.mentionChipRow}>
+        <View style={styles.mentionChip}>
+          <Text style={styles.mentionChipText}>@{replyTarget.authorName}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xóa tag tên người được trả lời"
+            onPress={handleRemoveMentionTag}
+            hitSlop={6}
+          >
+            <Ionicons
+              name="close-circle"
+              size={15}
+              color={colors.brand.jadeGreen}
+            />
+          </Pressable>
         </View>
       </View>
     );
@@ -717,7 +978,7 @@ export function PostCommentsSection({
           </View>
           <PrimaryButton
             label="Đăng nhập để bình luận"
-            onPress={handleGuestLogin}
+            onPress={() => handleGuestLogin()}
             style={isSheet ? styles.guestSheetBtn : styles.guestInlineBtn}
           />
         </View>
@@ -748,6 +1009,23 @@ export function PostCommentsSection({
               Đang trả lời{' '}
               <Text style={{ fontWeight: '700' }}>{replyTarget.authorName}</Text>
             </Text>
+            {replyTarget.mentionEnabled ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Xóa tag tên người được trả lời"
+                onPress={handleRemoveMentionTag}
+                style={styles.bannerMentionChip}
+              >
+                <Text style={styles.bannerMentionText}>
+                  @{replyTarget.authorName}
+                </Text>
+                <Ionicons
+                  name="close"
+                  size={12}
+                  color={colors.brand.jadeGreen}
+                />
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Hủy trả lời"
@@ -849,17 +1127,31 @@ export function PostCommentsSection({
               placeholder={
                 isSheet && replyTarget
                   ? `Trả lời ${replyTarget.authorName}...`
-                  : 'Viết bình luận công khai...'
+                  : 'Viết bình luận...'
               }
               placeholderTextColor={theme.textSecondary}
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={(text) => {
+                setDraft(text);
+                if (text.trim().length === 0) {
+                  setComposerHeight(34);
+                }
+              }}
+              onContentSizeChange={(e) => {
+                const nextHeight = e.nativeEvent.contentSize.height;
+                if (nextHeight > 0) {
+                  setComposerHeight(Math.min(168, Math.max(34, nextHeight)));
+                }
+              }}
               onFocus={() => setIsComposerFocused(true)}
               onBlur={() => setIsComposerFocused(false)}
               editable={!createMutation.isPending}
               style={[
                 styles.fbInput,
-                { color: bodyTextColor },
+                {
+                  color: bodyTextColor,
+                  height: composerHeight,
+                },
                 Platform.OS === 'web' && styles.webInputNoOutline,
               ]}
             />
@@ -878,7 +1170,7 @@ export function PostCommentsSection({
               {createMutation.isPending ? (
                 <ActivityIndicator size="small" color={colors.surface.white} />
               ) : (
-                <Ionicons name="send" size={16} color={colors.surface.white} />
+                <Ionicons name="send" size={13} color={colors.surface.white} />
               )}
             </Pressable>
           </View>
@@ -892,9 +1184,7 @@ export function PostCommentsSection({
               </Text>
             ) : (
               <Text style={[styles.hintText, { color: theme.textSecondary }]}>
-                {isSheet && replyTarget
-                  ? 'Phản hồi hiển thị trực tiếp dưới bình luận gốc'
-                  : 'Chia sẻ trải nghiệm hoặc hỏi kinh nghiệm làng nghề'}
+                Nhấn giữ bình luận để sao chép hoặc tùy chọn khác
               </Text>
             )}
             <Text
@@ -904,7 +1194,8 @@ export function PostCommentsSection({
                 draftOverLimit && styles.charCountError,
               ]}
             >
-              {trimmedDraft.length}/{COMMENT_MAX_LENGTH}
+              {(isSheet ? effectiveSheetContent : trimmedDraft).length}/
+              {COMMENT_MAX_LENGTH}
             </Text>
           </View>
         ) : null}
@@ -930,7 +1221,7 @@ export function PostCommentsSection({
             color={colors.brand.jadeGreen}
           />
           <Text style={styles.inlineReplyLabel} numberOfLines={1}>
-            Trả lời{' '}
+            Đang trả lời{' '}
             <Text style={{ fontWeight: '700' }}>{replyTarget.authorName}</Text>
           </Text>
           <Pressable
@@ -939,6 +1230,7 @@ export function PostCommentsSection({
             onPress={() => {
               setReplyTarget(null);
               setReplyDraft('');
+              setInlineReplyHeight(30);
             }}
             hitSlop={8}
           >
@@ -949,6 +1241,8 @@ export function PostCommentsSection({
             />
           </Pressable>
         </View>
+
+        {renderRemovableMentionChip()}
 
         <View style={styles.inlineReplyRow}>
           {user.avatar_url ? (
@@ -997,16 +1291,34 @@ export function PostCommentsSection({
               ref={inlineReplyInputRef}
               accessibilityLabel={`Nhập phản hồi cho ${replyTarget.authorName}`}
               multiline
-              placeholder={`Viết phản hồi cho ${replyTarget.authorName}...`}
+              placeholder={
+                replyTarget.mentionEnabled
+                  ? 'Viết phản hồi...'
+                  : `Trả lời ${replyTarget.authorName}...`
+              }
               placeholderTextColor={theme.textSecondary}
               value={replyDraft}
-              onChangeText={setReplyDraft}
+              onChangeText={(text) => {
+                setReplyDraft(text);
+                if (text.trim().length === 0) {
+                  setInlineReplyHeight(30);
+                }
+              }}
+              onContentSizeChange={(e) => {
+                const nextHeight = e.nativeEvent.contentSize.height;
+                if (nextHeight > 0) {
+                  setInlineReplyHeight(Math.min(144, Math.max(30, nextHeight)));
+                }
+              }}
               onFocus={() => setIsInlineReplyFocused(true)}
               onBlur={() => setIsInlineReplyFocused(false)}
               editable={!createMutation.isPending}
               style={[
                 styles.inlineReplyInput,
-                { color: bodyTextColor },
+                {
+                  color: bodyTextColor,
+                  height: inlineReplyHeight,
+                },
                 Platform.OS === 'web' && styles.webInputNoOutline,
               ]}
             />
@@ -1024,7 +1336,7 @@ export function PostCommentsSection({
               {createMutation.isPending ? (
                 <ActivityIndicator size="small" color={colors.surface.white} />
               ) : (
-                <Ionicons name="send" size={14} color={colors.surface.white} />
+                <Ionicons name="send" size={12} color={colors.surface.white} />
               )}
             </Pressable>
           </View>
@@ -1046,7 +1358,7 @@ export function PostCommentsSection({
                 replyDraftOverLimit && styles.charCountError,
               ]}
             >
-              {trimmedReplyDraft.length}/{COMMENT_MAX_LENGTH}
+              {effectiveInlineReplyContent.length}/{COMMENT_MAX_LENGTH}
             </Text>
           </View>
         ) : null}
@@ -1077,7 +1389,7 @@ export function PostCommentsSection({
           {[0, 1, 2].map((key) => (
             <View key={key} style={styles.skeletonRow}>
               <View style={styles.skeletonAvatar} />
-              <View style={styles.skeletonBubble}>
+              <View style={styles.skeletonContent}>
                 <View style={styles.skeletonLineShort} />
                 <View style={styles.skeletonLineFull} />
               </View>
@@ -1109,7 +1421,7 @@ export function PostCommentsSection({
       );
     }
 
-    if (comments.length === 0) {
+    if (sortedComments.length === 0) {
       return (
         <View style={styles.stateBox}>
           <View style={styles.emptyIconCircle}>
@@ -1132,18 +1444,17 @@ export function PostCommentsSection({
 
     return (
       <View style={styles.list}>
-        {comments.map((comment) => {
+        {sortedComments.map((comment) => {
           const replies = comment.replies ?? [];
           const hasReplies = replies.length > 0;
           const isInlineReplyingHere =
             !isSheet && replyTarget?.parentId === comment.id;
           const isExpanded =
-            isInlineReplyingHere ||
-            (expandedThreads[comment.id] ?? replies.length <= 2);
+            isInlineReplyingHere || Boolean(expandedThreads[comment.id]);
 
           return (
             <View key={comment.id} style={styles.threadGroup}>
-              {renderCommentBubble(comment, false)}
+              {renderCommentRow(comment, false)}
 
               {hasReplies || isInlineReplyingHere ? (
                 <View style={styles.repliesWrap}>
@@ -1159,23 +1470,35 @@ export function PostCommentsSection({
                       style={styles.repliesToggleBtn}
                     >
                       <Ionicons
-                        name="return-down-forward"
-                        size={15}
-                        color={colors.brand.jadeGreen}
+                        name="chevron-down"
+                        size={14}
+                        color={theme.textSecondary}
                       />
-                      <Text style={styles.repliesToggleText}>
+                      <Text
+                        style={[
+                          styles.repliesToggleText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
                         Xem {replies.length} phản hồi
                       </Text>
                     </Pressable>
                   ) : (
                     <>
-                      <View style={styles.repliesConnector}>
-                        {replies.map((reply) =>
-                          renderCommentBubble(reply, true)
-                        )}
+                      <View
+                        style={[
+                          styles.repliesConnector,
+                          {
+                            borderLeftColor: theme.isDark
+                              ? 'rgba(255, 255, 255, 0.14)'
+                              : 'rgba(24, 63, 50, 0.12)',
+                          },
+                        ]}
+                      >
+                        {replies.map((reply) => renderCommentRow(reply, true))}
                         {renderInlineReplyComposer(comment.id)}
                       </View>
-                      {replies.length > 2 && !isInlineReplyingHere ? (
+                      {hasReplies && !isInlineReplyingHere ? (
                         <Pressable
                           accessibilityRole="button"
                           onPress={() =>
@@ -1186,8 +1509,18 @@ export function PostCommentsSection({
                           }
                           style={styles.repliesToggleBtn}
                         >
-                          <Text style={styles.repliesHideText}>
-                            Ẩn bớt phản hồi
+                          <Ionicons
+                            name="chevron-up"
+                            size={14}
+                            color={theme.textSecondary}
+                          />
+                          <Text
+                            style={[
+                              styles.repliesHideText,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            Ẩn phản hồi
                           </Text>
                         </Pressable>
                       ) : null}
@@ -1213,62 +1546,37 @@ export function PostCommentsSection({
     );
   };
 
+  // Compact Facebook-mobile style sort dropdown trigger ("Mới nhất ⌄")
   const renderHeaderRow = () => (
     <View style={styles.headerRow}>
-      <View style={styles.headingLeft}>
-        <Text style={[styles.heading, { color: theme.textPrimary }]}>
+      {!disabled ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sắp xếp bình luận: ${activeSortLabel}`}
+          onPress={() => setSortSheetOpen(true)}
+          style={styles.sortDropdownTrigger}
+          hitSlop={8}
+        >
+          <Text
+            style={[styles.sortDropdownText, { color: theme.textPrimary }]}
+          >
+            {activeSortLabel}
+          </Text>
+          <Ionicons
+            name="chevron-down"
+            size={15}
+            color={theme.textSecondary}
+          />
+        </Pressable>
+      ) : (
+        <Text style={[styles.sortDropdownText, { color: theme.textPrimary }]}>
           Bình luận
         </Text>
-        <View style={styles.countPill}>
-          <Text style={styles.countPillText}>{totalCount}</Text>
-        </View>
-      </View>
+      )}
 
-      {!disabled ? (
-        <View
-          style={[
-            styles.sortSwitch,
-            { backgroundColor: theme.isDark ? theme.surfaceMuted : colors.surface.parchment },
-          ]}
-        >
-          {(
-            [
-              ['newest', 'Mới nhất'],
-              ['oldest', 'Cũ nhất'],
-            ] as const
-          ).map(([key, label]) => {
-            const active = sort === key;
-            return (
-              <Pressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => setSort(key)}
-                style={[
-                  styles.sortPill,
-                  active && [
-                    styles.sortPillActive,
-                    { backgroundColor: theme.surfaceCard },
-                  ],
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.sortPillText,
-                    { color: theme.textSecondary },
-                    active && [
-                      styles.sortPillTextActive,
-                      { color: theme.textPrimary },
-                    ],
-                  ]}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
+      <Text style={[styles.headerCountLabel, { color: theme.textSecondary }]}>
+        {totalCount} bình luận
+      </Text>
     </View>
   );
 
@@ -1300,8 +1608,8 @@ export function PostCommentsSection({
       ) : (
         <>
           {renderHeaderRow()}
-          {renderComposer()}
           {renderCommentsListContent()}
+          {renderComposer()}
         </>
       )}
 
@@ -1319,14 +1627,479 @@ export function PostCommentsSection({
             <Ionicons
               name={notice.isError ? 'alert-circle' : 'checkmark-circle'}
               size={15}
-              color={
-                notice.isError ? colors.surface.white : colors.brand.gold
-              }
+              color={notice.isError ? colors.surface.white : colors.brand.gold}
             />
             <Text style={styles.floatingNoticeText}>{notice.text}</Text>
           </View>
         </View>
       ) : null}
+
+      {/* Sort Filter Bottom Sheet Modal */}
+      <Modal
+        transparent
+        visible={sortSheetOpen}
+        animationType="fade"
+        onRequestClose={() => setSortSheetOpen(false)}
+      >
+        <Pressable
+          style={styles.menuBackdrop}
+          onPress={() => setSortSheetOpen(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={[
+              styles.sortModalCard,
+              SOFT_SHADOW,
+              {
+                maxWidth: modalMaxWidth,
+                backgroundColor: theme.surfaceCard,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
+              Sắp xếp bình luận
+            </Text>
+            {SORT_OPTIONS.map((option) => {
+              const selected = sort === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    setSort(option.value);
+                    setSortSheetOpen(false);
+                  }}
+                  style={[
+                    styles.sortOptionRow,
+                    selected && {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(23, 99, 75, 0.25)'
+                        : colors.surface.jadeTint,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={[
+                        styles.sortOptionLabel,
+                        { color: theme.textPrimary },
+                        selected && { color: colors.brand.jadeGreen },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.sortOptionDesc,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {option.desc}
+                    </Text>
+                  </View>
+                  {selected ? (
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={20}
+                      color={colors.brand.jadeGreen}
+                    />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Comment Likes List Modal */}
+      <Modal
+        transparent
+        visible={likesTargetCommentId !== null}
+        animationType="fade"
+        onRequestClose={() => setLikesTargetCommentId(null)}
+      >
+        <Pressable
+          style={styles.menuBackdrop}
+          onPress={() => setLikesTargetCommentId(null)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={[
+              styles.likesModalCard,
+              SOFT_SHADOW,
+              {
+                maxWidth: modalMaxWidth,
+                backgroundColor: theme.surfaceCard,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.likesModalHeader,
+                { borderBottomColor: theme.border },
+              ]}
+            >
+              <View style={styles.likesModalTitleRow}>
+                <Ionicons
+                  name="heart"
+                  size={17}
+                  color={colors.semantic.error}
+                />
+                <Text
+                  style={[styles.likesModalTitle, { color: theme.textPrimary }]}
+                >
+                  Lượt thích bình luận
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Đóng danh sách lượt thích"
+                onPress={() => setLikesTargetCommentId(null)}
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={20} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+
+            {likesListQuery.isLoading ? (
+              <View style={styles.likesModalState}>
+                <ActivityIndicator color={theme.accent} />
+                <Text
+                  style={[
+                    styles.likesModalStateText,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  Đang tải danh sách...
+                </Text>
+              </View>
+            ) : likesListQuery.isError ? (
+              <View style={styles.likesModalState}>
+                <Text
+                  style={[
+                    styles.likesModalStateText,
+                    { color: colors.semantic.error },
+                  ]}
+                >
+                  Không thể tải danh sách người đã thích.
+                </Text>
+              </View>
+            ) : (likesListQuery.data?.users ?? []).length === 0 ? (
+              <View style={styles.likesModalState}>
+                <Text
+                  style={[
+                    styles.likesModalStateText,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  Chưa có ai thích bình luận này.
+                </Text>
+              </View>
+            ) : (
+              <ScrollView
+                style={styles.likesScroll}
+                showsVerticalScrollIndicator={false}
+              >
+                {(likesListQuery.data?.users ?? []).map((liker) => (
+                  <View key={liker.id} style={styles.likerRow}>
+                    <View style={styles.likerAvatarWrap}>
+                      {liker.avatarUrl ? (
+                        <Image
+                          source={{ uri: liker.avatarUrl }}
+                          style={styles.likerAvatar}
+                        />
+                      ) : (
+                        <View
+                          style={[
+                            styles.likerAvatar,
+                            styles.avatarFallback,
+                            { backgroundColor: theme.surfaceMuted },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.avatarInitial,
+                              { color: theme.textPrimary, fontSize: 13 },
+                            ]}
+                          >
+                            {liker.fullName.slice(0, 1).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                      <View style={styles.likerHeartDot}>
+                        <Ionicons
+                          name="heart"
+                          size={9}
+                          color={colors.surface.white}
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.likerNameRow}>
+                      <Text
+                        style={[
+                          styles.likerName,
+                          { color: theme.textPrimary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {liker.fullName}
+                      </Text>
+                      {liker.isVerifiedArtisan ? (
+                        <View style={styles.verifiedTickWrap}>
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={14}
+                            color={colors.brand.jadeGreen}
+                          />
+                        </View>
+                      ) : null}
+                      {liker.role === 'ADMIN' ? (
+                        <View style={styles.adminBadge}>
+                          <Text style={styles.adminBadgeText}>Admin</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Facebook Mobile Long-Press / 3-Dot Context Menu (with floating comment preview) */}
+      <Modal
+        transparent
+        visible={menuTarget !== null}
+        animationType="fade"
+        onRequestClose={() => setMenuTarget(null)}
+      >
+        <Pressable
+          style={styles.contextBackdrop}
+          onPress={() => setMenuTarget(null)}
+        >
+          {menuTarget ? (
+            <View
+              style={[styles.contextWrapper, { maxWidth: modalMaxWidth }]}
+            >
+              {/* Floating selected comment preview */}
+              <Pressable
+                onPress={(e) => e.stopPropagation()}
+                style={[
+                  styles.contextPreviewCard,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <View style={styles.fbHeaderLine}>
+                  <Text
+                    style={[styles.authorName, { color: theme.textPrimary }]}
+                  >
+                    {menuTarget.author.fullName}
+                  </Text>
+                  {menuTarget.author.isVerifiedArtisan ? (
+                    <View style={styles.verifiedTickWrap}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={13.5}
+                        color={colors.brand.jadeGreen}
+                      />
+                    </View>
+                  ) : null}
+                  <Text
+                    style={[styles.compactTime, { color: theme.textSecondary }]}
+                  >
+                    · {formatCompactTime(menuTarget.createdAt)}
+                  </Text>
+                </View>
+                <Text
+                  style={[styles.commentBody, { color: bodyTextColor }]}
+                  numberOfLines={4}
+                >
+                  {menuTarget.content}
+                </Text>
+              </Pressable>
+
+              {/* Facebook-style action sheet list */}
+              <Pressable
+                onPress={(e) => e.stopPropagation()}
+                style={[
+                  styles.contextMenuCard,
+                  SOFT_SHADOW,
+                  {
+                    backgroundColor: theme.surfaceCard,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                {isAuthenticated ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Trả lời bình luận"
+                    onPress={() => handleStartReply(menuTarget)}
+                    style={styles.menuItem}
+                  >
+                    <Ionicons
+                      name="arrow-undo-outline"
+                      size={19}
+                      color={theme.textPrimary}
+                    />
+                    <Text
+                      style={[
+                        styles.menuItemText,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
+                      Trả lời
+                    </Text>
+                  </Pressable>
+                ) : null}
+
+                {menuTarget.isOwner ? (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Chỉnh sửa bình luận"
+                      onPress={() => handleStartEdit(menuTarget)}
+                      style={styles.menuItem}
+                    >
+                      <Ionicons
+                        name="create-outline"
+                        size={19}
+                        color={colors.brand.jadeGreen}
+                      />
+                      <Text
+                        style={[
+                          styles.menuItemText,
+                          { color: theme.textPrimary },
+                        ]}
+                      >
+                        Chỉnh sửa
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Xóa bình luận"
+                      onPress={() => {
+                        const target = menuTarget;
+                        setMenuTarget(null);
+                        setDeleteTarget(target);
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={19}
+                        color={colors.semantic.error}
+                      />
+                      <Text
+                        style={[
+                          styles.menuItemText,
+                          { color: colors.semantic.error },
+                        ]}
+                      >
+                        Xóa
+                      </Text>
+                    </Pressable>
+                  </>
+                ) : activeRole === 'admin' && isAuthenticated ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Xóa bình luận vi phạm"
+                    onPress={() => {
+                      const target = menuTarget;
+                      setMenuTarget(null);
+                      setDeleteTarget(target);
+                    }}
+                    style={styles.menuItem}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={19}
+                      color={colors.semantic.error}
+                    />
+                    <Text
+                      style={[
+                        styles.menuItemText,
+                        { color: colors.semantic.error },
+                      ]}
+                    >
+                      Xóa bình luận vi phạm
+                    </Text>
+                  </Pressable>
+                ) : null}
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Sao chép bình luận"
+                  onPress={() => void handleCopyComment(menuTarget)}
+                  style={styles.menuItem}
+                >
+                  <Ionicons
+                    name="copy-outline"
+                    size={19}
+                    color={theme.textPrimary}
+                  />
+                  <Text
+                    style={[styles.menuItemText, { color: theme.textPrimary }]}
+                  >
+                    Sao chép
+                  </Text>
+                </Pressable>
+
+                {isAuthenticated &&
+                !menuTarget.isOwner &&
+                activeRole !== 'admin' ? (
+                  menuTarget.hasReported ? (
+                    <View style={styles.menuItem}>
+                      <Ionicons
+                        name="checkmark-circle-outline"
+                        size={19}
+                        color={theme.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.menuItemText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        Đã báo cáo
+                      </Text>
+                    </View>
+                  ) : (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Báo cáo vi phạm bình luận"
+                      onPress={() => handleOpenReport(menuTarget)}
+                      style={styles.menuItem}
+                    >
+                      <Ionicons
+                        name="flag-outline"
+                        size={19}
+                        color={colors.semantic.error}
+                      />
+                      <Text
+                        style={[
+                          styles.menuItemText,
+                          { color: colors.semantic.error },
+                        ]}
+                      >
+                        Báo cáo vi phạm
+                      </Text>
+                    </Pressable>
+                  )
+                ) : null}
+              </Pressable>
+            </View>
+          ) : null}
+        </Pressable>
+      </Modal>
 
       {/* Delete Confirmation Modal */}
       <Modal
@@ -1560,7 +2333,7 @@ const styles = StyleSheet.create({
   sheetSubHeader: {
     paddingHorizontal: 16,
     paddingTop: 10,
-    paddingBottom: 10,
+    paddingBottom: 6,
   },
   sheetScroll: {
     flex: 1,
@@ -1568,57 +2341,27 @@ const styles = StyleSheet.create({
   sheetScrollContent: {
     paddingHorizontal: 16,
     paddingTop: 4,
-    paddingBottom: 24,
+    paddingBottom: 20,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    flexWrap: 'wrap',
   },
-  headingLeft: {
+  sortDropdownTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  heading: {
-    color: colors.brand.deepGreen,
-    fontFamily: SERIF_FONT,
-    fontSize: 19,
-    fontWeight: '700',
-  },
-  countPill: {
-    backgroundColor: colors.surface.jadeTint,
-    borderRadius: radii.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 2,
-  },
-  countPillText: {
-    color: colors.brand.jadeGreen,
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  sortSwitch: {
-    flexDirection: 'row',
-    borderRadius: radii.pill,
-    padding: 3,
-    gap: 2,
-  },
-  sortPill: {
-    paddingHorizontal: 10,
+    gap: 4,
     paddingVertical: 4,
-    borderRadius: radii.pill,
   },
-  sortPillActive: {
-    ...SOFT_SHADOW,
-  },
-  sortPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  sortPillTextActive: {
+  sortDropdownText: {
+    fontSize: 15,
     fontWeight: '700',
+  },
+  headerCountLabel: {
+    fontSize: 13,
+    fontWeight: '500',
   },
   fbComposerWrap: {
     gap: 8,
@@ -1626,7 +2369,7 @@ const styles = StyleSheet.create({
   sheetComposerDock: {
     borderTopWidth: 1,
     paddingHorizontal: 14,
-    paddingTop: 10,
+    paddingTop: 8,
     paddingBottom: 14,
   },
   quickPromptsRow: {
@@ -1654,19 +2397,56 @@ const styles = StyleSheet.create({
   },
   replyBannerText: {
     flex: 1,
-    fontSize: 12.5,
+    fontSize: 12,
     color: colors.brand.deepGreen,
+  },
+  bannerMentionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.surface.white,
+    borderRadius: radii.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: 'rgba(23, 99, 75, 0.25)',
+  },
+  bannerMentionText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.brand.jadeGreen,
+  },
+  mentionChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingLeft: 35,
+  },
+  mentionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surface.jadeTint,
+    borderRadius: radii.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(23, 99, 75, 0.25)',
+  },
+  mentionChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.brand.jadeGreen,
   },
   fbComposerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 9,
+    alignItems: 'flex-start',
+    gap: 8,
   },
   composerAvatar: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    marginBottom: 4,
+    marginTop: 5,
   },
   composerInitials: {
     fontSize: 12.5,
@@ -1676,18 +2456,18 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
-    borderWidth: 1.5,
-    borderRadius: 22,
-    paddingLeft: 14,
-    paddingRight: 5,
-    paddingVertical: 4,
+    borderWidth: 1.25,
+    borderRadius: 20,
+    paddingLeft: 13,
+    paddingRight: 6,
+    paddingVertical: 5,
     gap: 6,
     minHeight: 44,
   },
   fbInputPillFocused:
     Platform.OS === 'web'
       ? ({
-          boxShadow: '0 0 0 3px rgba(23, 99, 75, 0.16)',
+          boxShadow: '0 0 0 3px rgba(23, 99, 75, 0.14)',
         } as object)
       : {
           shadowColor: colors.brand.jadeGreen,
@@ -1699,7 +2479,7 @@ const styles = StyleSheet.create({
   fbInputPillErrorFocused:
     Platform.OS === 'web'
       ? ({
-          boxShadow: '0 0 0 3px rgba(192, 57, 43, 0.18)',
+          boxShadow: '0 0 0 3px rgba(192, 57, 43, 0.16)',
         } as object)
       : {},
   webInputNoOutline:
@@ -1712,29 +2492,30 @@ const styles = StyleSheet.create({
   fbInput: {
     flex: 1,
     minHeight: 34,
-    maxHeight: 112,
+    maxHeight: 168,
     fontSize: 14.5,
     lineHeight: 20,
     paddingVertical: 6,
-    textAlignVertical: 'center',
+    paddingRight: 4,
+    textAlignVertical: 'top',
   },
   fbSendCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: colors.brand.jadeGreen,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 1,
+    marginBottom: 3,
   },
   fbSendCircleDisabled: {
-    backgroundColor: 'rgba(23, 99, 75, 0.35)',
+    backgroundColor: 'rgba(23, 99, 75, 0.32)',
   },
   composerSubMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingLeft: 44,
+    paddingLeft: 42,
     gap: 8,
   },
   hintText: {
@@ -1778,36 +2559,34 @@ const styles = StyleSheet.create({
   guestSheetBtn: {
     width: '100%',
   },
-  skeletonList: { gap: 14 },
+  skeletonList: { gap: 16 },
   skeletonRow: {
     flexDirection: 'row',
     gap: 10,
     alignItems: 'flex-start',
   },
   skeletonAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.surface.parchment,
   },
-  skeletonBubble: {
+  skeletonContent: {
     flex: 1,
-    borderRadius: 18,
-    padding: 12,
     gap: 7,
-    backgroundColor: colors.surface.parchment,
+    paddingTop: 2,
   },
   skeletonLineShort: {
-    width: '38%',
+    width: '40%',
     height: 12,
     borderRadius: 6,
-    backgroundColor: colors.border.subtle,
+    backgroundColor: colors.surface.parchment,
   },
   skeletonLineFull: {
     width: '88%',
     height: 14,
     borderRadius: 6,
-    backgroundColor: colors.border.subtle,
+    backgroundColor: colors.surface.parchment,
   },
   stateBox: {
     alignItems: 'center',
@@ -1850,12 +2629,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  list: { gap: 14 },
+  list: { gap: 16 },
   threadGroup: { gap: 8 },
   fbRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 9,
+    gap: 10,
   },
   fbReplyRow: {
     gap: 8,
@@ -1865,7 +2644,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   artisanAvatarRing: {
-    borderWidth: 1.8,
+    borderWidth: 1.5,
     borderColor: colors.brand.gold,
   },
   avatarFallback: {
@@ -1875,63 +2654,58 @@ const styles = StyleSheet.create({
   avatarInitial: {
     fontWeight: '700',
   },
-  fbBubbleCol: {
+  fbContentCol: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
-  fbBubble: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    borderRadius: 18,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    gap: 4,
-  },
-  fbBubbleArtisan: {
-    borderWidth: 1,
-    borderColor: 'rgba(214, 184, 90, 0.55)',
-  },
-  fbBubbleReplying: {
-    borderWidth: 1.2,
-    borderColor: colors.brand.jadeGreen,
-  },
-  authorNameRow: {
+  fbHeaderLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
     flexWrap: 'wrap',
+    columnGap: 5,
+    rowGap: 2,
   },
   authorName: {
-    fontSize: 14,
+    fontSize: 13.5,
+    lineHeight: 18,
     fontWeight: '700',
   },
   authorNameReply: {
-    fontSize: 13.5,
+    fontSize: 13,
+    lineHeight: 17,
   },
-  artisanBadge: {
-    flexDirection: 'row',
+  verifiedTickWrap: {
+    height: 18,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: colors.brand.goldSoft,
-    borderRadius: radii.pill,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    marginTop: 1,
   },
-  artisanBadgeText: {
-    color: colors.brand.deepGreen,
-    fontSize: 10.5,
+  adminBadge: {
+    backgroundColor: colors.brand.deepGreen,
+    borderRadius: radii.pill,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  adminBadgeText: {
+    color: colors.surface.white,
+    fontSize: 10,
     fontWeight: '700',
   },
   postAuthorBadge: {
     backgroundColor: colors.surface.jadeTint,
     borderRadius: radii.pill,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
   },
   postAuthorBadgeText: {
     color: colors.brand.jadeGreen,
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '700',
+  },
+  compactTime: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '400',
   },
   commentBody: {
     fontSize: 15,
@@ -1941,64 +2715,56 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     lineHeight: 20,
   },
-  fbMetaRow: {
+  mentionTagText: {
+    color: colors.brand.jadeGreen,
+    fontWeight: '700',
+  },
+  fbActionBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    columnGap: 8,
-    rowGap: 2,
-    paddingLeft: 6,
+    justifyContent: 'space-between',
+    marginTop: 2,
+    minHeight: 26,
   },
-  timestamp: {
-    fontSize: 12,
-    fontWeight: '500',
+  fbActionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
-  editedDot: {
-    fontSize: 11.5,
-    fontStyle: 'italic',
+  fbActionRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
-  fbMetaAction: {
+  fbActionBtn: {
     paddingVertical: 2,
   },
   replyActionText: {
-    color: colors.brand.jadeGreen,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  editActionText: {
-    color: colors.brand.deepGreen,
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
   },
-  deleteActionText: {
-    color: colors.semantic.error,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  reportActionText: {
-    color: colors.text.secondary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  reportedBadge: {
+  inlineLikeCountPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
+    paddingVertical: 2,
   },
-  reportedText: {
-    color: colors.text.secondary,
-    fontSize: 12,
-    fontStyle: 'italic',
+  inlineLikeCountText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  iconActionTap: {
+    paddingVertical: 2,
+    paddingHorizontal: 2,
   },
   repliesWrap: {
-    marginLeft: 20,
-    gap: 8,
+    marginLeft: 24,
+    gap: 6,
   },
   repliesConnector: {
-    borderLeftWidth: 2,
-    borderLeftColor: 'rgba(214, 184, 90, 0.45)',
-    paddingLeft: 10,
-    gap: 10,
+    borderLeftWidth: 1.5,
+    paddingLeft: 12,
+    gap: 12,
   },
   inlineReplyWrap: {
     gap: 6,
@@ -2017,14 +2783,14 @@ const styles = StyleSheet.create({
   },
   inlineReplyRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'flex-start',
     gap: 7,
   },
   inlineReplyAvatar: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    marginBottom: 4,
+    marginTop: 5,
   },
   inlineReplyInitials: {
     fontSize: 11,
@@ -2034,31 +2800,32 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
-    borderWidth: 1.5,
-    borderRadius: 20,
-    paddingLeft: 12,
-    paddingRight: 4,
-    paddingVertical: 3,
-    gap: 6,
+    borderWidth: 1.25,
+    borderRadius: 18,
+    paddingLeft: 11,
+    paddingRight: 5,
+    paddingVertical: 4,
+    gap: 5,
     minHeight: 38,
   },
   inlineReplyInput: {
     flex: 1,
     minHeight: 30,
-    maxHeight: 96,
+    maxHeight: 144,
     fontSize: 13.5,
     lineHeight: 19,
     paddingVertical: 5,
-    textAlignVertical: 'center',
+    paddingRight: 4,
+    textAlignVertical: 'top',
   },
   inlineSendCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: colors.brand.jadeGreen,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 1,
+    marginBottom: 2,
   },
   inlineReplyMeta: {
     flexDirection: 'row',
@@ -2070,16 +2837,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingLeft: 12,
+    paddingLeft: 18,
     paddingVertical: 3,
   },
   repliesToggleText: {
-    color: colors.brand.jadeGreen,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   repliesHideText: {
-    color: colors.text.secondary,
     fontSize: 12.5,
     fontWeight: '600',
   },
@@ -2160,6 +2925,158 @@ const styles = StyleSheet.create({
     color: colors.surface.white,
     fontSize: 12.5,
     fontWeight: '600',
+  },
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(24, 63, 50, 0.48)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  sortModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingVertical: 12,
+    overflow: 'hidden',
+  },
+  sortOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+  },
+  sortOptionLabel: {
+    fontSize: 14.5,
+    fontWeight: '700',
+  },
+  sortOptionDesc: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  contextBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(24, 63, 50, 0.56)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  contextWrapper: {
+    width: '100%',
+    gap: 10,
+  },
+  contextPreviewCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 5,
+  },
+  contextMenuCard: {
+    alignSelf: 'flex-end',
+    width: '72%',
+    minWidth: 210,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 6,
+    overflow: 'hidden',
+  },
+  menuTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    paddingHorizontal: 18,
+    paddingBottom: 8,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  menuItemText: {
+    fontSize: 14.5,
+    fontWeight: '600',
+  },
+  likesModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    maxHeight: 380,
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  likesModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+  },
+  likesModalTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  likesModalTitle: {
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
+  likesModalState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 28,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  likesModalStateText: {
+    fontSize: 13.5,
+    textAlign: 'center',
+  },
+  likesScroll: {
+    paddingVertical: 6,
+  },
+  likerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  likerAvatarWrap: {
+    position: 'relative',
+  },
+  likerAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+  },
+  likerHeartDot: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 17,
+    height: 17,
+    borderRadius: 8.5,
+    backgroundColor: colors.semantic.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.surface.white,
+  },
+  likerNameRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  likerName: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '700',
+    flexShrink: 1,
   },
   backdrop: {
     flex: 1,

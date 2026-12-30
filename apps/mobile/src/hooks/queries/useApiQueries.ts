@@ -420,7 +420,7 @@ export function useCreateCommentMutation(postId: string) {
       );
     },
     onSuccess: (result) => {
-      const sortVariants: CommentSortOrder[] = ['newest', 'oldest'];
+      const sortVariants: CommentSortOrder[] = ['newest', 'oldest', 'top'];
       for (const sort of sortVariants) {
         queryClient.setQueryData<InfiniteData<CommentsPageResult>>(
           queryKeys.comments.list(postId, sort),
@@ -451,6 +451,9 @@ export function useCreateCommentMutation(postId: string) {
                   comments: page.comments.map((comment) => {
                     if (comment.id !== result.comment.parentId) return comment;
                     const existingReplies = comment.replies ?? [];
+                    if (existingReplies.some((r) => r.id === result.comment.id)) {
+                      return comment;
+                    }
                     const nextReplies = [...existingReplies, result.comment];
                     return {
                       ...comment,
@@ -472,10 +475,23 @@ export function useCreateCommentMutation(postId: string) {
               repliesCount: result.comment.repliesCount ?? 0,
             };
 
+            const alreadyExists = data.pages.some((p) =>
+              p.comments.some((c) => c.id === newTopLevel.id)
+            );
+            if (alreadyExists) {
+              return {
+                ...data,
+                pages: data.pages.map((page) => ({
+                  ...page,
+                  meta: { ...page.meta, total: result.commentsCount },
+                })),
+              };
+            }
+
             return {
               ...data,
               pages: data.pages.map((page, index) => {
-                if (sort === 'newest' && index === 0) {
+                if ((sort === 'newest' || sort === 'top') && index === 0) {
                   return {
                     ...page,
                     comments: [newTopLevel, ...page.comments],
@@ -485,7 +501,11 @@ export function useCreateCommentMutation(postId: string) {
                     },
                   };
                 }
-                if (sort === 'oldest' && index === data.pages.length - 1 && !page.meta.hasMore) {
+                if (
+                  sort === 'oldest' &&
+                  index === data.pages.length - 1 &&
+                  !page.meta.hasMore
+                ) {
                   return {
                     ...page,
                     comments: [...page.comments, newTopLevel],
@@ -613,6 +633,91 @@ export function useDeleteCommentMutation(postId: string) {
           )
       );
     },
+  });
+}
+
+export function useToggleCommentLikeMutation(postId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (commentId: string) => CommentService.toggleCommentLike(commentId),
+    onMutate: async (commentId) => {
+      await queryClient.cancelQueries({
+        queryKey: queryKeys.comments.byPost(postId),
+      });
+      const previous = queryClient.getQueriesData<
+        InfiniteData<CommentsPageResult>
+      >({ queryKey: queryKeys.comments.byPost(postId) });
+
+      queryClient.setQueriesData<InfiniteData<CommentsPageResult>>(
+        { queryKey: queryKeys.comments.byPost(postId) },
+        (data) =>
+          data
+            ? {
+                ...data,
+                pages: data.pages.map((page) => ({
+                  ...page,
+                  comments: mapCommentTree(page.comments, (comment) => {
+                    if (comment.id !== commentId) return comment;
+                    const wasLiked = Boolean(comment.isLiked ?? comment.is_liked);
+                    const prevCount =
+                      comment.likesCount ?? comment.likes_count ?? 0;
+                    const nextCount = Math.max(
+                      0,
+                      prevCount + (wasLiked ? -1 : 1)
+                    );
+                    return {
+                      ...comment,
+                      isLiked: !wasLiked,
+                      is_liked: !wasLiked,
+                      likesCount: nextCount,
+                      likes_count: nextCount,
+                    };
+                  }),
+                })),
+              }
+            : data
+      );
+
+      return { previous };
+    },
+    onError: (_err, _commentId, context) => {
+      context?.previous.forEach(([key, data]) => {
+        queryClient.setQueryData(key, data);
+      });
+    },
+    onSuccess: (result) => {
+      queryClient.setQueriesData<InfiniteData<CommentsPageResult>>(
+        { queryKey: queryKeys.comments.byPost(postId) },
+        (data) =>
+          data
+            ? {
+                ...data,
+                pages: data.pages.map((page) => ({
+                  ...page,
+                  comments: mapCommentTree(page.comments, (comment) =>
+                    comment.id === result.commentId
+                      ? {
+                          ...comment,
+                          isLiked: result.isLiked,
+                          is_liked: result.isLiked,
+                          likesCount: result.likesCount,
+                          likes_count: result.likesCount,
+                        }
+                      : comment
+                  ),
+                })),
+              }
+            : data
+      );
+    },
+  });
+}
+
+export function useCommentLikesQuery(commentId: string | null) {
+  return useQuery({
+    queryKey: ['comments', 'likes', commentId] as const,
+    queryFn: () => CommentService.getCommentLikes(commentId!),
+    enabled: Boolean(commentId),
   });
 }
 
