@@ -17,15 +17,17 @@ export interface ResponsiveMetrics {
 }
 
 export function useResponsive(): ResponsiveMetrics {
-  const { width, height } = useWindowDimensions();
+  const { width: windowWidth, height } = useWindowDimensions();
+  // Mobile app renders inside HeritageMobileCanvas (maxWidth: 410) on Web.
+  const width = Platform.OS === 'web' ? Math.min(windowWidth, 410) : windowWidth;
 
   const isSmallPhone = width < 360;
   const isTablet = width >= 600;
-  const isWideWeb = Platform.OS === 'web' && width >= 960;
+  const isWideWeb = false;
 
-  const gridColumns = isWideWeb ? 4 : isTablet ? 3 : 2;
+  const gridColumns = isTablet ? 3 : 2;
   const screenPadding = isSmallPhone ? 14 : isTablet ? 24 : 18;
-  const maxContentWidth = isWideWeb ? 1040 : isTablet ? 760 : 480;
+  const maxContentWidth = Platform.OS === 'web' ? 410 : isTablet ? 760 : 480;
 
   const getGridItemWidth = (gap = 12, horizontalPadding = screenPadding) => {
     const effectiveWidth = Math.min(width, maxContentWidth);

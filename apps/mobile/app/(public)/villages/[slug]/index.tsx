@@ -10,11 +10,14 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
+import * as Clipboard from 'expo-clipboard';
+import * as ExpoLinking from 'expo-linking';
 import {
   HeritageMobileCanvas,
   SERIF_FONT,
@@ -24,6 +27,7 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import { PostService } from '@/services/api/post.service';
 import {
   VillageService,
   type CraftVillageDetailDto,
@@ -60,34 +64,6 @@ function formatViewCount(count: number): string {
   return `${Math.max(0, count).toLocaleString('vi-VN')} lượt xem`;
 }
 
-const FALLBACK_COMMUNITY_POSTS: TaggedCommunityPostDto[] = [
-  {
-    id: 'mock-post-1',
-    title: 'Một buổi sáng tự tay chuốt gốm cùng nghệ nhân địa phương',
-    content:
-      'Trải nghiệm rất chân thực, không gian làng nghề yên bình và được hướng dẫn tận tình từng bước tạo hình.',
-    likesCount: 128,
-    commentsCount: 24,
-    sharesCount: 16,
-    publishedAt: new Date().toISOString(),
-    author: {
-      id: 'mock-artisan-1',
-      fullName: 'Trần Văn Bảy',
-      avatarUrl:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
-      role: 'ARTISAN',
-      isVerifiedArtisan: true,
-    },
-    media: [
-      {
-        id: 'mock-media-1',
-        mediaType: 'IMAGE',
-        url: 'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=600&q=80',
-      },
-    ],
-  },
-];
-
 export default function VillageDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
@@ -96,26 +72,25 @@ export default function VillageDetailScreen() {
     publicArtisans,
     glossary,
     user,
+    isAuthenticated,
+    requireAuth,
     toggleSaveVillage,
   } = useMobileStore();
 
-  const mockVillage =
-    villages.find((v) => v.slug === slug) ?? villages[0];
+  const mockVillage = villages.find((v) => v.slug === slug) ?? villages[0];
 
-  const [apiVillage, setApiVillage] = useState<CraftVillageDetailDto | null>(
-    null,
-  );
+  const [apiVillage, setApiVillage] = useState<CraftVillageDetailDto | null>(null);
   const [viewCount, setViewCount] = useState<number>(1420);
   const [isSavedOverride, setIsSavedOverride] = useState<boolean | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const [postsState, setPostsState] = useState<
-    'loading' | 'loaded' | 'empty' | 'error'
-  >('loading');
+  const [postsState, setPostsState] = useState<'loading' | 'loaded' | 'empty' | 'error'>(
+    'loading'
+  );
   const [taggedPosts, setTaggedPosts] = useState<TaggedCommunityPostDto[]>([]);
 
   const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'process'>(
-    'overview',
+    'overview'
   );
   const [glossaryEnabled, setGlossaryEnabled] = useState(true);
   const [selectedTermId, setSelectedTermId] = useState<string | null>(null);
@@ -123,6 +98,7 @@ export default function VillageDetailScreen() {
   const [aiModalVisible, setAiModalVisible] = useState(false);
   const [loginPromptVisible, setLoginPromptVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [shareFallbackUrl, setShareFallbackUrl] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewIncrementedRef = useRef<string | null>(null);
 
@@ -140,13 +116,8 @@ export default function VillageDetailScreen() {
     };
   }, []);
 
-  const loadTaggedPosts = useCallback(async (villageId: string, useMock = false) => {
+  const loadTaggedPosts = useCallback(async (villageId: string, _useMock = false) => {
     setPostsState('loading');
-    if (useMock) {
-      setTaggedPosts(FALLBACK_COMMUNITY_POSTS);
-      setPostsState('loaded');
-      return;
-    }
     try {
       const items = await VillageService.getTaggedPostsByVillage(villageId, 1, 10);
       setTaggedPosts(items);
@@ -207,17 +178,29 @@ export default function VillageDetailScreen() {
     };
   }, [slug, mockVillage?.slug, mockVillage?.id, loadTaggedPosts]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !apiVillage?.id) return;
+    let active = true;
+    void PostService.getCraftVillageBookmarkStatus(apiVillage.id)
+      .then((result) => {
+        if (active) setIsSavedOverride(result.is_bookmarked);
+      })
+      .catch(() => {
+        if (active) setIsSavedOverride(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiVillage?.id, isAuthenticated]);
+
   const villageId = apiVillage?.id ?? mockVillage.id;
   const villageSlug = apiVillage?.slug ?? mockVillage.slug;
   const villageName = apiVillage?.name ?? mockVillage.name;
   const coverImage =
-    apiVillage?.coverImageUrl ??
-    apiVillage?.thumbnailUrl ??
-    mockVillage.hero_image;
+    apiVillage?.coverImageUrl ?? apiVillage?.thumbnailUrl ?? mockVillage.hero_image;
   const isVerified = apiVillage ? apiVillage.isVerified : true;
   const addressText =
-    apiVillage?.address ??
-    `${mockVillage.district}, ${mockVillage.province}`;
+    apiVillage?.address ?? `${mockVillage.district}, ${mockVillage.province}`;
   const regionLabel =
     REGION_LABEL[apiVillage?.region ?? mockVillage.region] ?? 'Việt Nam';
   const openingHours = apiVillage?.openingHours?.trim() || '08:00 – 17:30 hằng ngày';
@@ -249,16 +232,13 @@ export default function VillageDetailScreen() {
         user.saved_village_ids.includes(mockVillage.id);
 
   const villageTerms = glossary.filter((g) => g.village_id === mockVillage.id);
-  const villageArtisans = publicArtisans.filter(
-    (a) => a.village_id === mockVillage.id,
-  );
-  const activeTerm =
-    villageTerms.find((t) => t.id === selectedTermId) ?? villageTerms[0];
+  const villageArtisans = publicArtisans.filter((a) => a.village_id === mockVillage.id);
+  const activeTerm = villageTerms.find((t) => t.id === selectedTermId) ?? villageTerms[0];
 
   const handleSaveToggle = async () => {
     if (isSaving) return;
 
-    if (!user.id || user.role === 'guest') {
+    if (!isAuthenticated) {
       setLoginPromptVisible(true);
       return;
     }
@@ -269,10 +249,11 @@ export default function VillageDetailScreen() {
 
     try {
       if (apiVillage) {
-        const res = await VillageService.toggleSavedVillage(apiVillage.id);
-        setIsSavedOverride(res.isSaved);
+        const result = await PostService.toggleBookmark('CRAFT_VILLAGE', apiVillage.id);
+        setIsSavedOverride(result.is_bookmarked);
       } else {
         toggleSaveVillage(mockVillage.id);
+        setIsSavedOverride(!previousSaved);
       }
       showToast(!previousSaved ? 'Đã lưu làng nghề' : 'Đã bỏ lưu làng nghề');
     } catch {
@@ -284,17 +265,14 @@ export default function VillageDetailScreen() {
   };
 
   const handleShare = async () => {
-    const shareUrl = `https://apex-culture.vn/villages/${encodeURIComponent(villageSlug)}`;
-    if (
-      Platform.OS === 'web' &&
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard?.writeText
-    ) {
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-      } catch {
-        // Toast still communicates link action cleanly
-      }
+    const shareUrl =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? `${window.location.origin}/villages/${encodeURIComponent(villageSlug)}`
+        : ExpoLinking.createURL(`/villages/${encodeURIComponent(villageSlug)}`);
+    try {
+      await Clipboard.setStringAsync(shareUrl);
+    } catch {
+      setShareFallbackUrl(shareUrl);
     }
     showToast('Đã sao chép liên kết');
   };
@@ -315,10 +293,19 @@ export default function VillageDetailScreen() {
                 onPress={() => safeBack(router)}
                 style={styles.roundBtn}
               >
+                <Ionicons name="chevron-back" size={22} color={colors.brand.deepGreen} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isSaved ? 'Bỏ lưu làng nghề' : 'Lưu làng nghề'}
+                disabled={isSaving}
+                onPress={() => void handleSaveToggle()}
+                style={styles.roundBtn}
+              >
                 <Ionicons
-                  name="chevron-back"
-                  size={22}
-                  color={colors.brand.deepGreen}
+                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                  size={20}
+                  color={isSaved ? colors.brand.jadeGreen : colors.brand.deepGreen}
                 />
               </Pressable>
               <Pressable
@@ -348,25 +335,15 @@ export default function VillageDetailScreen() {
                   </View>
                 )}
                 <View style={styles.viewBadge}>
-                  <Ionicons
-                    name="eye-outline"
-                    size={13}
-                    color={colors.surface.white}
-                  />
-                  <Text style={styles.viewBadgeText}>
-                    {formatViewCount(viewCount)}
-                  </Text>
+                  <Ionicons name="eye-outline" size={13} color={colors.surface.white} />
+                  <Text style={styles.viewBadgeText}>{formatViewCount(viewCount)}</Text>
                 </View>
               </View>
 
               <Text style={styles.heroTitle}>{villageName}</Text>
 
               <View style={styles.heroLocRow}>
-                <Ionicons
-                  name="location"
-                  size={15}
-                  color={colors.brand.gold}
-                />
+                <Ionicons name="location" size={15} color={colors.brand.gold} />
                 <Text style={styles.heroLocText} numberOfLines={1}>
                   {addressText} • {regionLabel}
                 </Text>
@@ -380,15 +357,21 @@ export default function VillageDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Lên lịch trình với AI"
-                onPress={() => setAiModalVisible(true)}
+                onPress={() =>
+                  router.push({
+                    pathname: '/ai-planner',
+                    params: {
+                      villageId: apiVillage?.id ?? '',
+                      villageName,
+                      villageSlug,
+                      villageImage: coverImage,
+                    },
+                  } as never)
+                }
                 style={styles.quickActionSlot}
               >
                 <View style={styles.aiActionBtn}>
-                  <Ionicons
-                    name="sparkles"
-                    size={16}
-                    color={colors.surface.white}
-                  />
+                  <Ionicons name="sparkles" size={16} color={colors.surface.white} />
                   <Text style={styles.aiActionText} numberOfLines={1}>
                     Lên lịch trình với AI
                   </Text>
@@ -410,19 +393,12 @@ export default function VillageDetailScreen() {
                   ]}
                 >
                   {isSaving ? (
-                    <ActivityIndicator
-                      size="small"
-                      color={colors.brand.jadeGreen}
-                    />
+                    <ActivityIndicator size="small" color={colors.brand.jadeGreen} />
                   ) : (
                     <Ionicons
                       name={isSaved ? 'bookmark' : 'bookmark-outline'}
                       size={16}
-                      color={
-                        isSaved
-                          ? colors.brand.jadeGreen
-                          : colors.brand.deepGreen
-                      }
+                      color={isSaved ? colors.brand.jadeGreen : colors.brand.deepGreen}
                     />
                   )}
                   <Text style={styles.saveActionText} numberOfLines={1}>
@@ -434,16 +410,10 @@ export default function VillageDetailScreen() {
 
             {/* Card 1: Thông tin chuẩn bị chuyến đi (US-AV3-001-001) */}
             <View style={styles.infoCard}>
-              <Text style={styles.cardHeading}>
-                Thông tin chuẩn bị chuyến đi
-              </Text>
+              <Text style={styles.cardHeading}>Thông tin chuẩn bị chuyến đi</Text>
 
               <View style={styles.metaRow}>
-                <Ionicons
-                  name="time-outline"
-                  size={17}
-                  color={colors.brand.jadeGreen}
-                />
+                <Ionicons name="time-outline" size={17} color={colors.brand.jadeGreen} />
                 <Text style={styles.metaText}>
                   <Text style={styles.metaLabel}>Giờ mở cửa: </Text>
                   {openingHours}
@@ -463,11 +433,7 @@ export default function VillageDetailScreen() {
               </View>
 
               <View style={styles.metaRow}>
-                <Ionicons
-                  name="cash-outline"
-                  size={17}
-                  color={colors.brand.jadeGreen}
-                />
+                <Ionicons name="cash-outline" size={17} color={colors.brand.jadeGreen} />
                 <Text style={styles.metaText}>
                   <Text style={styles.metaLabel}>Chi phí tham khảo: </Text>
                   {estimatedCost}
@@ -525,11 +491,156 @@ export default function VillageDetailScreen() {
               )}
             </View>
 
+            {/* Real Cloudinary Images & YouTube Videos from DB */}
+            {apiVillage?.media && apiVillage.media.length > 0 && (
+              <View style={styles.communitySection}>
+                {apiVillage.media.some((m) => m.mediaType === 'IMAGE') && (
+                  <View style={{ gap: 8 }}>
+                    <Text style={styles.secHeading}>
+                      Hình ảnh tư liệu (
+                      {
+                        apiVillage.media.filter((m) => m.mediaType === 'IMAGE')
+                          .length
+                      }
+                      )
+                    </Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 10 }}
+                    >
+                      {apiVillage.media
+                        .filter((m) => m.mediaType === 'IMAGE')
+                        .map((img) => (
+                          <Pressable
+                            key={img.id}
+                            onPress={() => void ExpoLinking.openURL(img.url)}
+                            style={styles.galleryCard}
+                          >
+                            <Image
+                              source={{ uri: img.thumbnailUrl || img.url }}
+                              style={styles.galleryImg}
+                              resizeMode="cover"
+                            />
+                            {img.caption ? (
+                              <Text
+                                style={styles.galleryCaption}
+                                numberOfLines={1}
+                              >
+                                {img.caption}
+                              </Text>
+                            ) : null}
+                          </Pressable>
+                        ))}
+                    </ScrollView>
+                  </View>
+                )}
+
+                {apiVillage.media.some((m) => m.mediaType === 'VIDEO') && (
+                  <View style={{ gap: 8, marginTop: 6 }}>
+                    <Text style={styles.secHeading}>
+                      Video giới thiệu (
+                      {
+                        apiVillage.media.filter((m) => m.mediaType === 'VIDEO')
+                          .length
+                      }
+                      )
+                    </Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 10 }}
+                    >
+                      {apiVillage.media
+                        .filter((m) => m.mediaType === 'VIDEO')
+                        .map((vid) => (
+                          <Pressable
+                            key={vid.id}
+                            onPress={() => void ExpoLinking.openURL(vid.url)}
+                            style={styles.videoCard}
+                          >
+                            <View style={styles.videoThumbWrap}>
+                              <Image
+                                source={{ uri: vid.thumbnailUrl || vid.url }}
+                                style={styles.videoThumb}
+                                resizeMode="cover"
+                              />
+                              <View style={styles.playOverlay}>
+                                <Ionicons
+                                  name="play-circle"
+                                  size={34}
+                                  color="#FFFFFF"
+                                />
+                              </View>
+                            </View>
+                            <Text style={styles.videoTitle} numberOfLines={2}>
+                              {vid.title || vid.caption || 'Video làng nghề'}
+                            </Text>
+                            {vid.licenseCredit ? (
+                              <Text style={styles.videoMeta} numberOfLines={1}>
+                                {vid.licenseCredit}
+                              </Text>
+                            ) : null}
+                          </Pressable>
+                        ))}
+                    </ScrollView>
+                  </View>
+                )}
+              </View>
+            )}
+
             {/* Section 3: Chia sẻ từ cộng đồng (US-AV3-001-003) */}
             <View style={styles.communitySection}>
-              <Text style={styles.secHeading}>
-                Chia sẻ từ cộng đồng ({taggedPosts.length})
-              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <Text style={styles.secHeading}>
+                  Chia sẻ từ cộng đồng ({taggedPosts.length})
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Đăng bài viết về làng nghề này"
+                  onPress={() => {
+                    requireAuth(
+                      'Đăng nhập để chia sẻ bài viết và trải nghiệm về làng nghề này.',
+                      () =>
+                        router.push({
+                          pathname: '/posts/create',
+                          params: { villageId },
+                        }),
+                    );
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    backgroundColor: colors.brand.jadeGreen,
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: radii.pill,
+                  }}
+                >
+                  <Ionicons
+                    name="add"
+                    size={16}
+                    color={colors.surface.white}
+                  />
+                  <Text
+                    style={{
+                      color: colors.surface.white,
+                      fontSize: 12.5,
+                      fontWeight: '700',
+                    }}
+                  >
+                    Đăng bài
+                  </Text>
+                </Pressable>
+              </View>
 
               {postsState === 'loading' && (
                 <View style={styles.skeletonCard}>
@@ -559,9 +670,7 @@ export default function VillageDetailScreen() {
 
               {postsState === 'error' && (
                 <View style={styles.emptyCard}>
-                  <Text style={styles.errorText}>
-                    Không thể tải bài viết cộng đồng.
-                  </Text>
+                  <Text style={styles.errorText}>Không thể tải bài viết cộng đồng.</Text>
                   <GoldPillButton
                     label="Thử lại"
                     iconLeft="refresh"
@@ -576,9 +685,7 @@ export default function VillageDetailScreen() {
                   return (
                     <Pressable
                       key={post.id}
-                      onPress={() =>
-                        router.push(`/posts/${post.id}` as never)
-                      }
+                      onPress={() => router.push(`/posts/${post.id}` as never)}
                       style={styles.postCard}
                     >
                       <View style={styles.postAuthorRow}>
@@ -596,16 +703,10 @@ export default function VillageDetailScreen() {
                             />
                           </View>
                         )}
-                        <Text style={styles.postAuthorName}>
-                          {post.author.fullName}
-                        </Text>
+                        <Text style={styles.postAuthorName}>{post.author.fullName}</Text>
                         {post.author.isVerifiedArtisan && (
                           <View style={styles.artisanBadge}>
-                            <Ionicons
-                              name="star"
-                              size={11}
-                              color={colors.brand.gold}
-                            />
+                            <Ionicons name="star" size={11} color={colors.brand.gold} />
                             <Text style={styles.artisanBadgeText}>
                               Nghệ nhân xác thực
                             </Text>
@@ -615,10 +716,7 @@ export default function VillageDetailScreen() {
 
                       <View style={styles.postBodyRow}>
                         {thumbUrl && (
-                          <Image
-                            source={{ uri: thumbUrl }}
-                            style={styles.postThumb}
-                          />
+                          <Image source={{ uri: thumbUrl }} style={styles.postThumb} />
                         )}
                         <View style={styles.postContentCol}>
                           <Text style={styles.postTitle} numberOfLines={2}>
@@ -630,18 +728,14 @@ export default function VillageDetailScreen() {
                               size={13}
                               color={colors.text.secondary}
                             />
-                            <Text style={styles.postStatText}>
-                              {post.likesCount}
-                            </Text>
+                            <Text style={styles.postStatText}>{post.likesCount}</Text>
                             <Text style={styles.postStatDot}>•</Text>
                             <Ionicons
                               name="chatbubble"
                               size={12}
                               color={colors.text.secondary}
                             />
-                            <Text style={styles.postStatText}>
-                              {post.commentsCount}
-                            </Text>
+                            <Text style={styles.postStatText}>{post.commentsCount}</Text>
                           </View>
                         </View>
                       </View>
@@ -669,9 +763,7 @@ export default function VillageDetailScreen() {
                           source={{ uri: st.media_url }}
                           style={styles.miniStepImg}
                         />
-                        <Text style={styles.miniStepLabel}>
-                          {st.short_label}
-                        </Text>
+                        <Text style={styles.miniStepLabel}>{st.short_label}</Text>
                       </Pressable>
                       {idx < mockVillage.craft_steps.length - 1 && (
                         <Ionicons
@@ -697,10 +789,7 @@ export default function VillageDetailScreen() {
                 <Pressable
                   key={key}
                   onPress={() => setActiveTab(key)}
-                  style={[
-                    styles.subTab,
-                    activeTab === key && styles.subTabActive,
-                  ]}
+                  style={[styles.subTab, activeTab === key && styles.subTabActive]}
                 >
                   <Text
                     style={[
@@ -774,15 +863,11 @@ export default function VillageDetailScreen() {
               <View style={styles.section}>
                 <Text style={styles.bodyText}>{mockVillage.overview}</Text>
                 <View style={styles.quoteBox}>
-                  <Text style={styles.quoteText}>
-                    {mockVillage.cultural_meaning}
-                  </Text>
+                  <Text style={styles.quoteText}>{mockVillage.cultural_meaning}</Text>
                 </View>
                 {villageArtisans.length > 0 && (
                   <View style={{ gap: 8 }}>
-                    <Text style={styles.secHeading}>
-                      Chủ thể di sản tiêu biểu
-                    </Text>
+                    <Text style={styles.secHeading}>Chủ thể di sản tiêu biểu</Text>
                     {villageArtisans.map((art) => (
                       <Pressable
                         key={art.id}
@@ -794,12 +879,9 @@ export default function VillageDetailScreen() {
                           style={styles.artisanThumb}
                         />
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.artisanName}>
-                            {art.attribution_name}
-                          </Text>
+                          <Text style={styles.artisanName}>{art.attribution_name}</Text>
                           <Text style={styles.artisanMeta}>
-                            {art.honorific_title} · {art.years_of_craft}+ năm
-                            kinh nghiệm
+                            {art.honorific_title} · {art.years_of_craft}+ năm kinh nghiệm
                           </Text>
                         </View>
                         <Ionicons
@@ -834,10 +916,7 @@ export default function VillageDetailScreen() {
               <View style={styles.section}>
                 {mockVillage.craft_steps.map((step) => (
                   <View key={step.id} style={styles.stepCard}>
-                    <Image
-                      source={{ uri: step.media_url }}
-                      style={styles.stepImg}
-                    />
+                    <Image source={{ uri: step.media_url }} style={styles.stepImg} />
                     <View style={styles.stepBody}>
                       <Text style={styles.stepTitle}>{step.title}</Text>
                       <Text style={styles.bodyText}>{step.description}</Text>
@@ -878,14 +957,31 @@ export default function VillageDetailScreen() {
         {/* Non-blocking Toast */}
         {toastMessage && (
           <View style={styles.toast} pointerEvents="none">
-            <Ionicons
-              name="checkmark-circle"
-              size={18}
-              color={colors.brand.gold}
-            />
+            <Ionicons name="checkmark-circle" size={18} color={colors.brand.gold} />
             <Text style={styles.toastText}>{toastMessage}</Text>
           </View>
         )}
+
+        <Modal
+          transparent
+          visible={shareFallbackUrl !== null}
+          animationType="fade"
+          onRequestClose={() => setShareFallbackUrl(null)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>Sao chép liên kết</Text>
+              <TextInput
+                accessibilityLabel="Liên kết làng nghề"
+                editable={false}
+                selectTextOnFocus
+                value={shareFallbackUrl ?? ''}
+                style={styles.shareUrl}
+              />
+              <SecondaryButton label="Đóng" onPress={() => setShareFallbackUrl(null)} />
+            </View>
+          </View>
+        </Modal>
 
         {/* AI Trip Planner Context Handoff Modal */}
         <Modal
@@ -897,15 +993,13 @@ export default function VillageDetailScreen() {
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
               <View style={styles.modalHeader}>
-                <Ionicons
-                  name="sparkles"
-                  size={20}
-                  color={colors.brand.jadeGreen}
-                />
+                <Ionicons name="sparkles" size={20} color={colors.brand.jadeGreen} />
                 <Text style={styles.modalTitle}>Lên lịch trình với AI</Text>
               </View>
               <Text style={styles.bodyText}>
-                Đã nạp sẵn ngữ cảnh làng nghề <Text style={{ fontWeight: '700' }}>{villageName}</Text> cho trợ lý AI Trip Planner:
+                Đã nạp sẵn ngữ cảnh làng nghề{' '}
+                <Text style={{ fontWeight: '700' }}>{villageName}</Text> cho trợ lý AI
+                Trip Planner:
               </Text>
               <View style={styles.contextPreview}>
                 <Text style={styles.contextLine}>• Địa chỉ: {addressText}</Text>
@@ -914,10 +1008,7 @@ export default function VillageDetailScreen() {
                 <Text style={styles.contextLine}>• Thời lượng: {suggestedDuration}</Text>
                 <Text style={styles.contextLine}>• Chi phí: {estimatedCost}</Text>
               </View>
-              <PrimaryButton
-                label="Đóng"
-                onPress={() => setAiModalVisible(false)}
-              />
+              <PrimaryButton label="Đóng" onPress={() => setAiModalVisible(false)} />
             </View>
           </View>
         </Modal>
@@ -933,14 +1024,19 @@ export default function VillageDetailScreen() {
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>Đăng nhập để lưu làng nghề</Text>
               <Text style={styles.bodyText}>
-                Hãy đăng nhập để lưu <Text style={{ fontWeight: '700' }}>{villageName}</Text> vào danh sách yêu thích trong hồ sơ cá nhân.
+                Hãy đăng nhập để lưu{' '}
+                <Text style={{ fontWeight: '700' }}>{villageName}</Text> vào danh sách yêu
+                thích trong hồ sơ cá nhân.
               </Text>
               <View style={{ gap: 8 }}>
                 <PrimaryButton
                   label="Đăng nhập"
                   onPress={() => {
                     setLoginPromptVisible(false);
-                    router.push('/(auth)/login');
+                    router.push({
+                      pathname: '/(auth)/login',
+                      params: { returnUrl: `/villages/${villageSlug}` },
+                    });
                   }}
                 />
                 <SecondaryButton
@@ -1176,6 +1272,69 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   communitySection: { gap: 10 },
+  galleryCard: {
+    width: 190,
+    backgroundColor: colors.surface.white,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    overflow: 'hidden',
+  },
+  galleryImg: {
+    width: 190,
+    height: 120,
+    backgroundColor: colors.surface.cream,
+  },
+  galleryCaption: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  videoCard: {
+    width: 210,
+    backgroundColor: colors.surface.white,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    overflow: 'hidden',
+    paddingBottom: 9,
+  },
+  videoThumbWrap: {
+    width: 210,
+    height: 118,
+    backgroundColor: '#143025',
+    position: 'relative',
+  },
+  videoThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  playOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.22)',
+  },
+  videoTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    lineHeight: 17,
+  },
+  videoMeta: {
+    fontSize: 11,
+    color: colors.text.secondary,
+    paddingHorizontal: 10,
+    paddingTop: 3,
+  },
   secHeading: {
     fontSize: 19,
     fontWeight: '700',
@@ -1428,6 +1587,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
+  },
+  shareUrl: {
+    color: colors.text.primary,
+    backgroundColor: colors.surface.cream,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    borderRadius: 12,
+    padding: 12,
   },
   contextPreview: {
     backgroundColor: colors.surface.parchment,

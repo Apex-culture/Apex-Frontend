@@ -1,5 +1,57 @@
 import { requestData } from '../http/httpClient';
 
+export type BookmarkTargetType = 'POST' | 'CRAFT_VILLAGE';
+
+export interface CommunityPost {
+  id: string;
+  title: string;
+  content: string;
+  likes_count: number;
+  comments_count: number;
+  is_liked: boolean;
+  is_bookmarked: boolean;
+  isVerified?: boolean;
+  isEdited?: boolean;
+  publishedAt: string | null;
+  author: {
+    id: string;
+    fullName: string;
+    avatarUrl: string | null;
+    role: string;
+    isVerifiedArtisan?: boolean;
+  };
+  village: {
+    id: string;
+    name: string;
+    slug: string;
+    province: string;
+  } | null;
+  media: Array<{ id: string; url: string; caption: string | null }>;
+}
+
+export interface BookmarkItem {
+  targetType: BookmarkTargetType;
+  targetId: string;
+  createdAt: string;
+  post?: CommunityPost;
+  village?: {
+    id: string;
+    name: string;
+    slug: string;
+    province: string;
+    thumbnailUrl: string | null;
+  };
+}
+
+export interface BookmarksResult {
+  items: BookmarkItem[];
+  counts: { posts: number; villages: number };
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+}
+
 export type PostFeedSort = 'latest' | 'popular';
 
 export interface PostFeedAuthorDto {
@@ -33,6 +85,12 @@ export interface PostFeedItemDto {
   likesCount: number;
   commentsCount: number;
   sharesCount: number;
+  likes_count?: number;
+  comments_count?: number;
+  isLiked?: boolean;
+  isBookmarked?: boolean;
+  is_liked?: boolean;
+  is_bookmarked?: boolean;
   isVerified?: boolean;
   isEdited?: boolean;
   editedAt?: string | null;
@@ -48,6 +106,12 @@ export interface PostFeedMetaDto {
   limit: number;
   total: number;
   hasMore: boolean;
+}
+
+export interface CraftVillageBookmarkStatus {
+  id: string;
+  slug: string;
+  is_bookmarked: boolean;
 }
 
 export interface PostFeedResponseDto {
@@ -214,6 +278,56 @@ export interface CreatedPostResponseDto extends PostFeedItemDto {
   }>;
 }
 
+export const SHARE_CAPTION_MAX_LENGTH = 500;
+
+export interface PostShareItem {
+  id: string;
+  postId: string;
+  shareType: 'ACCOUNT' | 'LINK';
+  caption: string | null;
+  createdAt: string;
+  post: {
+    id: string;
+    title: string;
+    content: string;
+    isVerified: boolean;
+    likesCount: number;
+    commentsCount: number;
+    sharesCount: number;
+    publishedAt: string | null;
+    createdAt: string;
+    author: {
+      id: string;
+      fullName: string;
+      avatarUrl: string | null;
+      role: string;
+      isVerifiedArtisan: boolean;
+    };
+    village: {
+      id: string;
+      name: string;
+      slug: string;
+      province: string;
+      region?: 'NORTH' | 'CENTRAL' | 'SOUTH';
+    } | null;
+    media: PostFeedMediaDto[];
+  };
+}
+
+export interface SharePostResult {
+  share: PostShareItem;
+  post_id: string;
+  shares_count: number;
+  sharesCount: number;
+}
+
+export interface DeletePostShareResult {
+  deletedShareId: string;
+  post_id: string;
+  shares_count: number;
+  sharesCount: number;
+}
+
 export const PostService = {
   getFeed(params?: {
     sort?: PostFeedSort;
@@ -237,6 +351,68 @@ export const PostService = {
     return requestData<PostFeedItemDto | null>({
       url: `/posts/${encodeURIComponent(postId)}`,
       method: 'GET',
+    });
+  },
+
+  getCraftVillageBookmarkStatus(idOrSlug: string): Promise<CraftVillageBookmarkStatus> {
+    return requestData<CraftVillageBookmarkStatus>({
+      url: `/craft-villages/${encodeURIComponent(idOrSlug)}`,
+      method: 'GET',
+    });
+  },
+
+  getPosts(): Promise<CommunityPost[]> {
+    return requestData<CommunityPost[]>({
+      url: '/posts',
+      method: 'GET',
+    });
+  },
+
+  getPost(postId: string): Promise<CommunityPost> {
+    return requestData<CommunityPost>({
+      url: `/posts/${encodeURIComponent(postId)}`,
+      method: 'GET',
+    });
+  },
+
+  toggleLike(postId: string): Promise<{
+    post_id: string;
+    is_liked: boolean;
+    likes_count: number;
+  }> {
+    return requestData({
+      url: `/posts/${encodeURIComponent(postId)}/like`,
+      method: 'POST',
+      requiresAuth: true,
+    });
+  },
+
+  toggleBookmark(
+    targetType: BookmarkTargetType,
+    targetId: string
+  ): Promise<{
+    target_type: BookmarkTargetType;
+    target_id: string;
+    is_bookmarked: boolean;
+  }> {
+    return requestData({
+      url: '/bookmarks/toggle',
+      method: 'POST',
+      data: { target_type: targetType, target_id: targetId },
+      requiresAuth: true,
+    });
+  },
+
+  getBookmarks(
+    type?: BookmarkTargetType,
+    page = 1,
+    limit = 20
+  ): Promise<BookmarksResult> {
+    return requestData<BookmarksResult>({
+      url: '/bookmarks',
+      method: 'GET',
+      params: { type, page, limit },
+      requiresAuth: true,
     });
   },
 
@@ -279,7 +455,7 @@ export const PostService = {
 
   updatePost(
     postId: string,
-    payload: Partial<CreatePostPayload>,
+    payload: Partial<CreatePostPayload>
   ): Promise<CreatedPostResponseDto> {
     return requestData<CreatedPostResponseDto>({
       url: `/posts/${encodeURIComponent(postId)}`,
@@ -292,6 +468,26 @@ export const PostService = {
   deletePost(postId: string): Promise<{ deleted: boolean; postId: string }> {
     return requestData<{ deleted: boolean; postId: string }>({
       url: `/posts/${encodeURIComponent(postId)}`,
+      method: 'DELETE',
+      requiresAuth: true,
+    });
+  },
+
+  sharePost(
+    postId: string,
+    caption?: string
+  ): Promise<SharePostResult> {
+    return requestData<SharePostResult>({
+      url: `/posts/${encodeURIComponent(postId)}/share`,
+      method: 'POST',
+      data: caption?.trim() ? { caption: caption.trim() } : {},
+      requiresAuth: true,
+    });
+  },
+
+  deletePostShare(shareId: string): Promise<DeletePostShareResult> {
+    return requestData<DeletePostShareResult>({
+      url: `/posts/shares/${encodeURIComponent(shareId)}`,
       method: 'DELETE',
       requiresAuth: true,
     });

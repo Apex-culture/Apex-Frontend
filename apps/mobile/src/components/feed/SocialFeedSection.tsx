@@ -2,16 +2,23 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
-import { SERIF_FONT, SOFT_SHADOW } from '@/components/ui';
+import {
+  HeritageShimmerBlock,
+  ImageLightbox,
+  RichPostText,
+  SERIF_FONT,
+  SOFT_SHADOW,
+  type LightboxImageItem,
+} from '@/components/ui';
+import { PostActionBar } from '@/components/ui/PostActionBar';
 import {
   FALLBACK_FEED_POSTS,
   PostService,
@@ -37,7 +44,7 @@ function formatRelativeDate(iso?: string | null): string {
 
 function mergeUniquePosts(
   existing: PostFeedItemDto[],
-  incoming: PostFeedItemDto[],
+  incoming: PostFeedItemDto[]
 ): PostFeedItemDto[] {
   const seen = new Set(existing.map((p) => p.id));
   const merged = [...existing];
@@ -57,11 +64,16 @@ export function SocialFeedSection() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'empty' | 'error'>(
-    'loading',
+    'loading'
   );
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const [shareToast, setShareToast] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [lightbox, setLightbox] = useState<{
+    images: LightboxImageItem[];
+    index: number;
+  } | null>(null);
+
 
   const fetchFeed = useCallback(
     async (targetSort: PostFeedSort, targetPage: number, append: boolean) => {
@@ -85,7 +97,7 @@ export function SocialFeedSection() {
             targetSort === 'popular'
               ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
               : new Date(b.publishedAt ?? 0).getTime() -
-                new Date(a.publishedAt ?? 0).getTime(),
+                new Date(a.publishedAt ?? 0).getTime()
           );
           setPosts(sortedSamples);
           setHasMore(false);
@@ -94,9 +106,7 @@ export function SocialFeedSection() {
           return;
         }
 
-        setPosts((prev) =>
-          append ? mergeUniquePosts(prev, res.items) : res.items,
-        );
+        setPosts((prev) => (append ? mergeUniquePosts(prev, res.items) : res.items));
         setHasMore(res.meta.hasMore);
         setPage(targetPage);
         setStatus('loaded');
@@ -108,7 +118,7 @@ export function SocialFeedSection() {
             targetSort === 'popular'
               ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
               : new Date(b.publishedAt ?? 0).getTime() -
-                new Date(a.publishedAt ?? 0).getTime(),
+                new Date(a.publishedAt ?? 0).getTime()
           );
           setPosts(sortedSamples);
           setHasMore(false);
@@ -119,7 +129,7 @@ export function SocialFeedSection() {
         setLoadingMore(false);
       }
     },
-    [],
+    []
   );
 
   useEffect(() => {
@@ -139,7 +149,7 @@ export function SocialFeedSection() {
             sort === 'popular'
               ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
               : new Date(b.publishedAt ?? 0).getTime() -
-                new Date(a.publishedAt ?? 0).getTime(),
+                new Date(a.publishedAt ?? 0).getTime()
           );
           setPosts(sortedSamples);
           setHasMore(false);
@@ -158,7 +168,7 @@ export function SocialFeedSection() {
           sort === 'popular'
             ? b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
             : new Date(b.publishedAt ?? 0).getTime() -
-              new Date(a.publishedAt ?? 0).getTime(),
+              new Date(a.publishedAt ?? 0).getTime()
         );
         setPosts(sortedSamples);
         setHasMore(false);
@@ -172,6 +182,28 @@ export function SocialFeedSection() {
     };
   }, [sort]);
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void PostService.getFeed({
+        sort,
+        page: 1,
+        limit: Math.max(PAGE_LIMIT, page * PAGE_LIMIT),
+      })
+        .then((res) => {
+          if (!active || res.items.length === 0) return;
+          setPosts(res.items);
+          setHasMore(res.meta.hasMore);
+        })
+        .catch(() => {
+          // Keep current visible list on silent focus sync failure
+        });
+      return () => {
+        active = false;
+      };
+    }, [sort, page])
+  );
+
   const handleSortChange = (nextSort: PostFeedSort) => {
     if (nextSort === sort) return;
     setStatus('loading');
@@ -182,23 +214,6 @@ export function SocialFeedSection() {
   const handleLoadMore = () => {
     if (loadingMore || !hasMore) return;
     fetchFeed(sort, page + 1, true);
-  };
-
-  const handleSharePost = async (postId: string) => {
-    const url = `https://apex-culture.vn/posts/${encodeURIComponent(postId)}`;
-    if (
-      Platform.OS === 'web' &&
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard?.writeText
-    ) {
-      try {
-        await navigator.clipboard.writeText(url);
-      } catch {
-        // Fallback notice still displayed
-      }
-    }
-    setShareToast('Đã sao chép liên kết');
-    setTimeout(() => setShareToast(null), 2400);
   };
 
   return (
@@ -222,12 +237,7 @@ export function SocialFeedSection() {
                 onPress={() => handleSortChange(key)}
                 style={[styles.sortPill, active && styles.sortPillActive]}
               >
-                <Text
-                  style={[
-                    styles.sortPillText,
-                    active && styles.sortPillTextActive,
-                  ]}
-                >
+                <Text style={[styles.sortPillText, active && styles.sortPillTextActive]}>
                   {label}
                 </Text>
               </Pressable>
@@ -236,32 +246,18 @@ export function SocialFeedSection() {
         </View>
       </View>
 
-      {shareToast && (
-        <View style={styles.toastBanner}>
-          <Ionicons
-            name="checkmark-circle"
-            size={15}
-            color={colors.brand.gold}
-          />
-          <Text style={styles.toastBannerText}>{shareToast}</Text>
-        </View>
-      )}
 
       {status === 'loading' && (
         <View style={styles.skeletonCard}>
-          <View style={styles.skeletonLineShort} />
-          <View style={styles.skeletonLineFull} />
-          <View style={styles.skeletonImage} />
+          <HeritageShimmerBlock width="45%" height={13} />
+          <HeritageShimmerBlock width="90%" height={16} />
+          <HeritageShimmerBlock width="100%" height={150} borderRadius={14} />
         </View>
       )}
 
       {status === 'empty' && (
         <View style={styles.emptyCard}>
-          <Ionicons
-            name="newspaper-outline"
-            size={28}
-            color={colors.text.secondary}
-          />
+          <Ionicons name="newspaper-outline" size={28} color={colors.text.secondary} />
           <Text style={styles.emptyText}>
             Chưa có bài viết cộng đồng nào được xuất bản.
           </Text>
@@ -271,10 +267,7 @@ export function SocialFeedSection() {
       {status === 'error' && (
         <View style={styles.emptyCard}>
           <Text style={styles.errorText}>Không thể tải bảng tin.</Text>
-          <Pressable
-            onPress={() => fetchFeed(sort, 1, false)}
-            style={styles.retryBtn}
-          >
+          <Pressable onPress={() => fetchFeed(sort, 1, false)} style={styles.retryBtn}>
             <Text style={styles.retryBtnText}>Thử lại</Text>
           </Pressable>
         </View>
@@ -283,146 +276,216 @@ export function SocialFeedSection() {
       {status === 'loaded' && (
         <View style={styles.list}>
           {posts.map((post) => {
-            const mediaUrl = post.media?.[0]?.url;
+            const postImages: LightboxImageItem[] = (post.media ?? [])
+              .filter((m) => m.mediaType === 'IMAGE' && Boolean(m.url))
+              .map((m) => ({ url: m.url, caption: m.caption ?? null }));
+            const mediaUrl = postImages[0]?.url ?? post.media?.[0]?.url;
+            const extraImageCount = Math.max(0, postImages.length - 1);
+            const isExpanded = Boolean(expandedIds[post.id]);
+            const isLongContent =
+              (post.content?.length ?? 0) > 140 ||
+              (post.content?.split('\n').length ?? 0) > 2;
             const regionLabel = post.village?.region
               ? REGION_LABELS[post.village.region]
               : undefined;
 
             return (
-              <Pressable
-                key={post.id}
-                onPress={() => router.push(`/posts/${post.id}` as never)}
-                style={styles.card}
-              >
-                {/* Author Header */}
-                <View style={styles.authorRow}>
-                  {post.author.avatarUrl ? (
-                    <Image
-                      source={{ uri: post.author.avatarUrl }}
-                      style={styles.avatar}
-                    />
-                  ) : (
-                    <View style={styles.avatarFallback}>
-                      <Ionicons
-                        name="person"
-                        size={16}
-                        color={colors.brand.jadeGreen}
+              <View key={post.id} style={styles.card}>
+                <Pressable
+                  onPress={() => router.push(`/posts/${post.id}` as never)}
+                  style={styles.cardContent}
+                >
+                  {/* Author Header */}
+                  <View style={styles.authorRow}>
+                    {post.author.avatarUrl ? (
+                      <Image
+                        source={{ uri: post.author.avatarUrl }}
+                        style={styles.avatar}
                       />
-                    </View>
-                  )}
+                    ) : (
+                      <View style={styles.avatarFallback}>
+                        <Ionicons
+                          name="person"
+                          size={16}
+                          color={colors.brand.jadeGreen}
+                        />
+                      </View>
+                    )}
 
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.authorNameRow}>
-                      <Text style={styles.authorName}>
-                        {post.author.fullName}
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.authorNameRow}>
+                        <Text style={styles.authorName}>{post.author.fullName}</Text>
+                        {post.author.isVerifiedArtisan && (
+                          <View style={styles.artisanBadge}>
+                            <Ionicons name="star" size={11} color={colors.brand.gold} />
+                            <Text style={styles.artisanBadgeText}>
+                              Nghệ nhân xác thực
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.timestamp}>
+                        {formatRelativeDate(post.publishedAt)}
+                        {post.isEdited ? ' · Đã chỉnh sửa' : ''}
                       </Text>
-                      {post.author.isVerifiedArtisan && (
-                        <View style={styles.artisanBadge}>
-                          <Ionicons
-                            name="star"
-                            size={11}
-                            color={colors.brand.gold}
-                          />
-                          <Text style={styles.artisanBadgeText}>
-                            Nghệ nhân xác thực
+                    </View>
+
+                  </View>
+
+                  {/* Village & Region Tags */}
+                  <View style={styles.tagRow}>
+                    {post.village && (
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          router.push(`/villages/${post.village!.slug}`);
+                        }}
+                        style={styles.locationTag}
+                      >
+                        <Ionicons
+                          name="location-outline"
+                          size={13}
+                          color={colors.brand.jadeGreen}
+                        />
+                        <Text style={styles.locationTagText} numberOfLines={1}>
+                          {post.village.name}
+                          {regionLabel ? ` • ${regionLabel}` : ''}
+                        </Text>
+                      </Pressable>
+                    )}
+
+                    {post.isVerified && (
+                      <View style={styles.verifiedTag}>
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={13}
+                          color={colors.brand.jadeGreen}
+                        />
+                        <Text style={styles.verifiedTagText}>Thông tin đã xác thực</Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {/* Title & Excerpt with inline Xem thêm / Thu gọn */}
+                  <Text style={styles.postTitle}>{post.title}</Text>
+                  <RichPostText
+                    text={post.content}
+                    style={styles.postExcerpt}
+                    numberOfLines={isExpanded ? undefined : 3}
+                  />
+                  {isLongContent ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        isExpanded ? 'Thu gọn nội dung' : 'Xem thêm nội dung'
+                      }
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setExpandedIds((prev) => ({
+                          ...prev,
+                          [post.id]: !prev[post.id],
+                        }));
+                      }}
+                      hitSlop={6}
+                      style={{ alignSelf: 'flex-start', marginTop: 2 }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '700',
+                          color: colors.brand.jadeGreen,
+                        }}
+                      >
+                        {isExpanded ? 'Thu gọn' : 'Xem thêm'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
+                  {/* Media Preview (tap to zoom via shared ImageLightbox) */}
+                  {mediaUrl && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Phóng to ảnh bài viết"
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        if (postImages.length > 0) {
+                          setLightbox({ images: postImages, index: 0 });
+                        }
+                      }}
+                      style={{ position: 'relative' }}
+                    >
+                      <Image
+                        source={{ uri: mediaUrl }}
+                        style={styles.postImage}
+                      />
+                      {extraImageCount > 0 ? (
+                        <View
+                          style={{
+                            position: 'absolute',
+                            right: 10,
+                            bottom: 10,
+                            backgroundColor: 'rgba(0,0,0,0.65)',
+                            borderRadius: 12,
+                            paddingHorizontal: 10,
+                            paddingVertical: 4,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: colors.surface.white,
+                              fontSize: 12.5,
+                              fontWeight: '700',
+                            }}
+                          >
+                            +{extraImageCount} ảnh
                           </Text>
                         </View>
-                      )}
-                    </View>
-                    <Text style={styles.timestamp}>
-                      {formatRelativeDate(post.publishedAt)}
-                      {post.isEdited ? ' · Đã chỉnh sửa' : ''}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Village & Region Tags */}
-                <View style={styles.tagRow}>
-                  {post.village && (
-                    <Pressable
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        router.push(`/villages/${post.village!.slug}`);
-                      }}
-                      style={styles.locationTag}
-                    >
-                      <Ionicons
-                        name="location-outline"
-                        size={13}
-                        color={colors.brand.jadeGreen}
-                      />
-                      <Text style={styles.locationTagText} numberOfLines={1}>
-                        {post.village.name}
-                        {regionLabel ? ` • ${regionLabel}` : ''}
-                      </Text>
+                      ) : null}
                     </Pressable>
                   )}
-
-                  {post.isVerified && (
-                    <View style={styles.verifiedTag}>
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={13}
-                        color={colors.brand.jadeGreen}
-                      />
-                      <Text style={styles.verifiedTagText}>
-                        Thông tin đã xác thực
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* Title & Excerpt */}
-                <Text style={styles.postTitle}>{post.title}</Text>
-                <Text style={styles.postExcerpt} numberOfLines={2}>
-                  {post.content}
-                </Text>
-
-                {/* Media Preview */}
-                {mediaUrl && (
-                  <Image source={{ uri: mediaUrl }} style={styles.postImage} />
-                )}
-
-                {/* Action / Engagement Footer */}
-                <View style={styles.footerRow}>
-                  <View style={styles.footerLeft}>
-                    <View style={styles.statItem}>
-                      <Ionicons
-                        name="heart"
-                        size={15}
-                        color={colors.semantic.error}
-                      />
-                      <Text style={styles.statText}>{post.likesCount ?? 0}</Text>
-                    </View>
-
-                    <Pressable
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        handleSharePost(post.id);
-                      }}
-                      style={styles.statItem}
-                    >
-                      <Ionicons
-                        name="share-social-outline"
-                        size={15}
-                        color={colors.text.secondary}
-                      />
-                      <Text style={styles.statText}>Chia sẻ</Text>
-                    </Pressable>
-                  </View>
-
-                  <View style={styles.statItem}>
-                    <Ionicons
-                      name="chatbubble-outline"
-                      size={14}
-                      color={colors.text.secondary}
-                    />
-                    <Text style={styles.statText}>
-                      {post.commentsCount ?? 0} bình luận
-                    </Text>
-                  </View>
-                </View>
-              </Pressable>
+                </Pressable>
+                <PostActionBar
+                  postId={post.id}
+                  likesCount={post.likesCount ?? post.likes_count ?? 0}
+                  commentsCount={post.commentsCount ?? post.comments_count ?? 0}
+                  isLiked={post.isLiked ?? post.is_liked ?? false}
+                  isBookmarked={post.isBookmarked ?? post.is_bookmarked ?? false}
+                  onCommentPress={() =>
+                    router.push({
+                      pathname: '/posts/[postId]',
+                      params: { postId: post.id, focus: 'comments' },
+                    })
+                  }
+                  onLikeChanged={({ isLiked: nextLiked, likesCount: nextCount }) => {
+                    setPosts((prev) =>
+                      prev.map((item) =>
+                        item.id === post.id
+                          ? {
+                              ...item,
+                              isLiked: nextLiked,
+                              is_liked: nextLiked,
+                              likesCount: nextCount,
+                              likes_count: nextCount,
+                            }
+                          : item
+                      )
+                    );
+                  }}
+                  onBookmarkChanged={(nextBookmarked) => {
+                    setPosts((prev) =>
+                      prev.map((item) =>
+                        item.id === post.id
+                          ? {
+                              ...item,
+                              isBookmarked: nextBookmarked,
+                              is_bookmarked: nextBookmarked,
+                            }
+                          : item
+                      )
+                    );
+                  }}
+                />
+              </View>
             );
           })}
 
@@ -439,16 +502,10 @@ export function SocialFeedSection() {
             <Pressable
               disabled={loadingMore}
               onPress={handleLoadMore}
-              style={[
-                styles.loadMoreBtn,
-                loadingMore && { opacity: 0.65 },
-              ]}
+              style={[styles.loadMoreBtn, loadingMore && { opacity: 0.65 }]}
             >
               {loadingMore ? (
-                <ActivityIndicator
-                  size="small"
-                  color={colors.brand.jadeGreen}
-                />
+                <ActivityIndicator size="small" color={colors.brand.jadeGreen} />
               ) : (
                 <Text style={styles.loadMoreText}>Xem thêm bài viết</Text>
               )}
@@ -458,6 +515,13 @@ export function SocialFeedSection() {
           )}
         </View>
       )}
+
+      <ImageLightbox
+        visible={lightbox !== null}
+        images={lightbox?.images ?? []}
+        initialIndex={lightbox?.index ?? 0}
+        onClose={() => setLightbox(null)}
+      />
     </View>
   );
 }
@@ -471,7 +535,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   heading: {
-    fontSize: 18,
+    fontSize: 21,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
@@ -493,28 +557,13 @@ const styles = StyleSheet.create({
     ...SOFT_SHADOW,
   },
   sortPillText: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '600',
     color: colors.text.secondary,
   },
   sortPillTextActive: {
     color: colors.brand.deepGreen,
     fontWeight: '700',
-  },
-  toastBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'center',
-    gap: 6,
-    backgroundColor: colors.brand.deepGreen,
-    borderRadius: radii.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  toastBannerText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: colors.surface.white,
   },
   list: { gap: 12 },
   card: {
@@ -525,6 +574,24 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
     ...SOFT_SHADOW,
+  },
+  cardContent: { gap: 10 },
+  commentCount: {
+    alignSelf: 'flex-end',
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
+  },
+  commentCountPressed: {
+    backgroundColor: colors.surface.parchment,
+    opacity: 0.85,
+  },
+  commentCountText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.brand.jadeGreen,
   },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 38, height: 38, borderRadius: 19 },
@@ -543,7 +610,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   authorName: {
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -557,11 +624,11 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   artisanBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
-  timestamp: { fontSize: 11.5, color: colors.text.secondary, marginTop: 1 },
+  timestamp: { fontSize: 13, color: colors.text.secondary, marginTop: 1 },
   tagRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -576,7 +643,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   locationTagText: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '600',
     color: colors.brand.jadeGreen,
   },
@@ -586,25 +653,25 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: '#EAF3EE',
     borderRadius: radii.pill,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
   },
   verifiedTagText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: colors.brand.jadeGreen,
   },
   postTitle: {
-    fontSize: 16,
+    fontSize: 17.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
-    lineHeight: 22,
+    lineHeight: 24,
   },
   postExcerpt: {
-    fontSize: 13.5,
+    fontSize: 15.5,
     color: colors.text.primary,
-    lineHeight: 20,
+    lineHeight: 23,
   },
   postImage: {
     width: '100%',
@@ -621,9 +688,9 @@ const styles = StyleSheet.create({
   },
   footerLeft: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   statItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  statText: { fontSize: 12.5, fontWeight: '600', color: colors.text.secondary },
+  statText: { fontSize: 13.5, fontWeight: '600', color: colors.text.secondary },
   loadMoreBtn: {
-    minHeight: 44,
+    minHeight: 46,
     borderRadius: radii.pill,
     borderWidth: 1.5,
     borderColor: colors.brand.jadeGreen,
@@ -632,12 +699,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.white,
   },
   loadMoreText: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     fontWeight: '700',
     color: colors.brand.jadeGreen,
   },
   endOfFeed: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     color: colors.text.secondary,
     textAlign: 'center',
     paddingVertical: 6,

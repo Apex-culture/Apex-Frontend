@@ -1,18 +1,25 @@
 export const typography = {
   fontFamily: {
     serif: 'Playfair Display',
-    sans: 'Inter',
+    sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   },
+  /**
+   * Social-app readable mobile scale (Facebook / Instagram standard):
+   * - Body reading: 15-16px
+   * - Card & post titles: 17-18px
+   * - Minimum readable metadata/caption: 13px (12px only for micro badges)
+   */
   sizes: {
-    display: { fontSize: 28, lineHeight: 36, fontWeight: '700' as const },
-    h1: { fontSize: 24, lineHeight: 32, fontWeight: '700' as const },
-    h2: { fontSize: 20, lineHeight: 28, fontWeight: '600' as const },
-    h3: { fontSize: 17, lineHeight: 24, fontWeight: '600' as const },
-    body: { fontSize: 15, lineHeight: 22, fontWeight: '400' as const },
-    bodySm: { fontSize: 14, lineHeight: 20, fontWeight: '400' as const },
+    display: { fontSize: 30, lineHeight: 38, fontWeight: '700' as const },
+    h1: { fontSize: 26, lineHeight: 34, fontWeight: '700' as const },
+    h2: { fontSize: 21, lineHeight: 28, fontWeight: '700' as const },
+    h3: { fontSize: 17, lineHeight: 23, fontWeight: '700' as const },
+    body: { fontSize: 16, lineHeight: 24, fontWeight: '400' as const },
+    bodySm: { fontSize: 15, lineHeight: 21, fontWeight: '400' as const },
     button: { fontSize: 15, lineHeight: 20, fontWeight: '600' as const },
-    label: { fontSize: 13, lineHeight: 18, fontWeight: '500' as const },
-    caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' as const },
+    label: { fontSize: 14, lineHeight: 19, fontWeight: '600' as const },
+    caption: { fontSize: 13, lineHeight: 18, fontWeight: '500' as const },
+    micro: { fontSize: 12, lineHeight: 16, fontWeight: '600' as const },
   },
 } as const;
 
