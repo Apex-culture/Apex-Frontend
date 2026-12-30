@@ -32,6 +32,7 @@ export {
   REPORT_DESCRIPTION_MAX_LENGTH,
   type CommentAuthor,
   type CommentReportReason,
+  type CommentSortOrder,
   type CommentsPageResult,
   type CreateCommentResult,
   type DeleteCommentResult,
@@ -48,17 +49,4 @@ export {
   type ExplorerSavedData,
 } from './user.service';
 export { HealthService, type HealthData } from './health.service';
-export {
-  AiPlannerService,
-  AI_PROMPT_MAX_LENGTH,
-  AI_QUICK_PROMPTS,
-  type AiChatResponseDto,
-  type AiItinerarySlotDto,
-  type AiVillageRefDto,
-  type SendAiChatPayload,
-} from './aiPlanner.service';
-export {
-  ItineraryService,
-  type CreateItineraryPayload,
-  type SavedItineraryDto,
-} from './itinerary.service';
+export { SearchService } from './search.service';

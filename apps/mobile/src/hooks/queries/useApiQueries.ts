@@ -16,11 +16,15 @@ import {
   VillageService,
   type BookmarkTargetType,
   type CommentReportReason,
+  type CommentSortOrder,
   type CommentsPageResult,
   type CommunityPost,
+  type PostComment,
   type LoginPayload,
+  type CommunityPost,
   type RegisterPayload,
   type VillagesQueryParams,
+  type BookmarkTargetType,
 } from '../../services/api';
 import type { AppApiError } from '../../services/http/apiError';
 import { queryKeys } from '../../services/query/queryKeys';
@@ -359,191 +363,6 @@ export function useToggleBookmarkMutation() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.bookmarks.all,
       });
-    },
-  });
-}
-
-// Comments & Comment Reporting (AV-18)
-export function usePostCommentsQuery(postId: string, enabled = true) {
-  return useInfiniteQuery({
-    queryKey: queryKeys.comments.list(postId),
-    initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      CommentService.getPostComments(postId, pageParam, 20),
-    getNextPageParam: (lastPage) =>
-      lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined,
-    enabled: Boolean(postId) && enabled,
-  });
-}
-
-export function useCreateCommentMutation(postId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (content: string) =>
-      CommentService.createComment(postId, content),
-    onSuccess: (result) => {
-      queryClient.setQueryData<InfiniteData<CommentsPageResult>>(
-        queryKeys.comments.list(postId),
-        (data) => {
-          if (!data || data.pages.length === 0) {
-            return {
-              pageParams: [1],
-              pages: [
-                {
-                  comments: [result.comment],
-                  meta: {
-                    page: 1,
-                    limit: 20,
-                    total: result.commentsCount,
-                    hasMore: false,
-                  },
-                },
-              ],
-            };
-          }
-          return {
-            ...data,
-            pages: data.pages.map((page, index) =>
-              index === 0
-                ? {
-                    ...page,
-                    comments: [result.comment, ...page.comments],
-                    meta: {
-                      ...page.meta,
-                      total: result.commentsCount,
-                    },
-                  }
-                : {
-                    ...page,
-                    meta: {
-                      ...page.meta,
-                      total: result.commentsCount,
-                    },
-                  }
-            ),
-          };
-        }
-      );
-      queryClient.setQueryData(
-        queryKeys.posts.detail(postId),
-        (post: CommunityPost | undefined) =>
-          post ? { ...post, comments_count: result.commentsCount } : post
-      );
-      queryClient.setQueryData<CommunityPost[]>(
-        queryKeys.posts.list(),
-        (posts) =>
-          posts?.map((post) =>
-            post.id === postId
-              ? { ...post, comments_count: result.commentsCount }
-              : post
-          )
-      );
-    },
-  });
-}
-
-export function useUpdateCommentMutation(postId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      commentId,
-      content,
-    }: {
-      commentId: string;
-      content: string;
-    }) => CommentService.updateComment(commentId, content),
-    onSuccess: (result) => {
-      queryClient.setQueryData<InfiniteData<CommentsPageResult>>(
-        queryKeys.comments.list(postId),
-        (data) =>
-          data
-            ? {
-                ...data,
-                pages: data.pages.map((page) => ({
-                  ...page,
-                  comments: page.comments.map((comment) =>
-                    comment.id === result.comment.id ? result.comment : comment
-                  ),
-                })),
-              }
-            : data
-      );
-    },
-  });
-}
-
-export function useDeleteCommentMutation(postId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (commentId: string) => CommentService.deleteComment(commentId),
-    onSuccess: (result) => {
-      queryClient.setQueryData<InfiniteData<CommentsPageResult>>(
-        queryKeys.comments.list(postId),
-        (data) =>
-          data
-            ? {
-                ...data,
-                pages: data.pages.map((page) => ({
-                  ...page,
-                  comments: page.comments.filter(
-                    (comment) => comment.id !== result.deletedCommentId
-                  ),
-                  meta: {
-                    ...page.meta,
-                    total: result.commentsCount,
-                  },
-                })),
-              }
-            : data
-      );
-      queryClient.setQueryData(
-        queryKeys.posts.detail(postId),
-        (post: CommunityPost | undefined) =>
-          post ? { ...post, comments_count: result.commentsCount } : post
-      );
-      queryClient.setQueryData<CommunityPost[]>(
-        queryKeys.posts.list(),
-        (posts) =>
-          posts?.map((post) =>
-            post.id === postId
-              ? { ...post, comments_count: result.commentsCount }
-              : post
-          )
-      );
-    },
-  });
-}
-
-export function useReportCommentMutation(postId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      commentId,
-      reason,
-      description,
-    }: {
-      commentId: string;
-      reason: CommentReportReason;
-      description?: string;
-    }) => CommentService.reportComment(commentId, { reason, description }),
-    onSuccess: (_result, variables) => {
-      queryClient.setQueryData<InfiniteData<CommentsPageResult>>(
-        queryKeys.comments.list(postId),
-        (data) =>
-          data
-            ? {
-                ...data,
-                pages: data.pages.map((page) => ({
-                  ...page,
-                  comments: page.comments.map((comment) =>
-                    comment.id === variables.commentId
-                      ? { ...comment, hasReported: true }
-                      : comment
-                  ),
-                })),
-              }
-            : data
-      );
     },
   });
 }

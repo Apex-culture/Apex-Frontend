@@ -10,10 +10,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { colors } from '@apex/shared';
+import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
 import { useAppTheme } from '@/theme/useAppTheme';
 
-const TOP_CLOUDS_IMG = require('../../../assets/heritage/ai-top-clouds.jpg');
-const BOTTOM_WAVE_IMG = require('../../../assets/heritage/ai-bottom-wave.jpg');
+const TOP_CLOUDS_IMG = HERITAGE_ASSETS.topClouds;
+const BOTTOM_WAVE_IMG = HERITAGE_ASSETS.bottomWave;
 
 /**
  * Font tiếng Việt chuẩn (Playfair Display + Noto Serif) — KHÔNG fallback sang Georgia
@@ -255,6 +256,7 @@ const styles = StyleSheet.create({
     backgroundColor: Platform.OS === 'web' ? '#EDE6D3' : colors.surface.cream,
     alignItems: 'center',
     paddingVertical: Platform.OS === 'web' ? 10 : 0,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
   },
   phoneCanvas: {
     flex: 1,
@@ -265,6 +267,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     ...(Platform.OS === 'web'
       ? {
+          minHeight: 0,
           borderRadius: 32,
           boxShadow: '0 18px 50px rgba(24, 63, 50, 0.14)',
         }

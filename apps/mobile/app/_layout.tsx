@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MobileStoreProvider } from '@/services/MobileStoreContext';
 import { QueryProvider } from '@/services/query/QueryProvider';
 import { AuthRequiredModal } from '@/components/ui/AuthRequiredModal';
+import { GlobalToast } from '@/components/ui/GlobalToast';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 function RootNavigator() {
@@ -31,6 +32,7 @@ function RootNavigator() {
         }}
       />
       <AuthRequiredModal />
+      <GlobalToast />
     </>
   );
 }
@@ -48,18 +50,27 @@ export default function RootLayout() {
       document.head.appendChild(link);
     }
     const styleId = 'apex-web-base-style';
-    if (!document.getElementById(styleId)) {
-      const style = document.createElement('style');
+    let style = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!style) {
+      style = document.createElement('style');
       style.id = styleId;
-      style.textContent = `
+      document.head.appendChild(style);
+    }
+    style.textContent = `
         html, body, #root {
           background-color: #EDE6D3;
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
           -webkit-font-smoothing: antialiased;
         }
+        input, textarea, select {
+          outline: none !important;
+        }
+        input:focus, textarea:focus, select:focus, [role="textbox"]:focus {
+          outline: none !important;
+          outline-width: 0 !important;
+          box-shadow: none !important;
+        }
       `;
-      document.head.appendChild(style);
-    }
   }, []);
 
   return (

@@ -1,0 +1,350 @@
+import type { Region } from '@apex/shared';
+
+export interface RealMapVillagePin {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  province: string;
+  district: string;
+  region: Region;
+  lat: number;
+  lng: number;
+  heroImage: string;
+  isVerified?: boolean;
+  postCount?: number;
+}
+
+export interface RealCraftMapHandle {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  resetView: () => void;
+  focusVillage: (id: string) => void;
+}
+
+export interface RealCraftMapProps {
+  villages: RealMapVillagePin[];
+  selectedId: string | null;
+  region: 'Tất cả' | Region;
+  selectedProvince: string | null;
+  isDark: boolean;
+  onSelectVillage: (id: string) => void;
+}
+
+export const REGION_BOUNDS: Record<
+  'Tất cả' | Region,
+  { center: [number, number]; zoom: number }
+> = {
+  'Tất cả': { center: [16.047, 107.2], zoom: 5 },
+  'Miền Bắc': { center: [21.0285, 105.8542], zoom: 9 },
+  'Miền Trung': { center: [15.95, 108.25], zoom: 10 },
+  'Miền Nam': { center: [10.4, 105.8], zoom: 8 },
+};
+
+export function buildLeafletHtml(): string {
+  return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body, #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #F4EFE0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body.dark, body.dark #map { background: #141F1B; }
+    .leaflet-tile-pane {
+      filter: saturate(0.62) sepia(0.1) brightness(1.03);
+    }
+    body.dark .leaflet-tile-pane {
+      filter: invert(90%) hue-rotate(180deg) saturate(0.55) brightness(92%) contrast(92%);
+    }
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(255, 253, 245, 0.72) !important;
+      color: #5E6E64 !important;
+      padding: 1px 5px !important;
+      border-top-left-radius: 6px;
+    }
+    body.dark .leaflet-control-attribution {
+      background: rgba(20, 31, 27, 0.75) !important;
+      color: #9FB1A6 !important;
+    }
+    .apex-pin-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+    }
+    .apex-pin-dot {
+      position: relative;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2.5px solid #FFFDF5;
+      background: #D6B85A;
+      box-shadow: 0 2px 6px rgba(24, 63, 50, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+    .apex-pin-dot::after {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #FFFDF5;
+    }
+    .apex-pin-dot.region-north {
+      background: #17634B;
+    }
+    .apex-pin-dot.region-central {
+      background: #D97706;
+    }
+    .apex-pin-dot.region-south {
+      background: #2563EB;
+    }
+    .apex-pin-dot.active {
+      width: 24px;
+      height: 24px;
+      border-color: #FFFDF5;
+      box-shadow: 0 0 0 6px rgba(23, 99, 75, 0.24), 0 3px 10px rgba(24, 63, 50, 0.42);
+    }
+    .apex-pin-dot.region-central.active {
+      box-shadow: 0 0 0 6px rgba(217, 119, 6, 0.26), 0 3px 10px rgba(24, 63, 50, 0.42);
+    }
+    .apex-pin-dot.region-south.active {
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.26), 0 3px 10px rgba(24, 63, 50, 0.42);
+    }
+    .apex-pin-dot.active::after {
+      width: 7px;
+      height: 7px;
+    }
+    .apex-pin-count {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 16px;
+      height: 16px;
+      border-radius: 8px;
+      background: #17634B;
+      color: #FFFDF5;
+      border: 1.5px solid #FFFDF5;
+      font-size: 9px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 3px;
+    }
+    .apex-pin-label {
+      margin-top: 2px;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      background: rgba(255, 253, 245, 0.94);
+      border: 1px solid #D6B85A;
+      color: #183F32;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      max-width: 108px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 2px 5px rgba(24, 63, 50, 0.16);
+    }
+    .apex-pin-label.region-north { border-color: #17634B; color: #17634B; }
+    .apex-pin-label.region-central { border-color: #D97706; color: #B45309; }
+    .apex-pin-label.region-south { border-color: #2563EB; color: #1D4ED8; }
+    .apex-pin-label.active.region-north {
+      background: #17634B;
+      border-color: #FFFDF5;
+      color: #FFFDF5;
+    }
+    .apex-pin-label.active.region-central {
+      background: #D97706;
+      border-color: #FFFDF5;
+      color: #FFFDF5;
+    }
+    .apex-pin-label.active.region-south {
+      background: #2563EB;
+      border-color: #FFFDF5;
+      color: #FFFDF5;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function () {
+      var map = L.map('map', {
+        center: [16.047, 106.5],
+        zoom: 5,
+        minZoom: 5,
+        maxZoom: 18,
+        maxBounds: [[7.8, 101.5], [24.0, 112.5]],
+        maxBoundsViscosity: 1.0,
+        zoomControl: false,
+        tap: true
+      });
+
+      var baseTiles = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxZoom: 18,
+          attribution: '&copy; Esri, OpenStreetMap contributors'
+        }
+      );
+
+      var currentIsDark = false;
+      baseTiles.addTo(map);
+
+      var markersLayer = L.layerGroup().addTo(map);
+      var currentVillages = [];
+      var currentSelectedId = null;
+
+      function sendToHost(payload) {
+        var msg = JSON.stringify(payload);
+        if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+          window.ReactNativeWebView.postMessage(msg);
+        } else if (window.parent && window.parent !== window) {
+          window.parent.postMessage(msg, '*');
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function shortLabel(name) {
+        var cleaned = String(name || '').replace(/^Làng\\s+/i, '');
+        return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+      }
+
+      function regionClass(regionName) {
+        if (regionName === 'Miền Trung') return 'region-central';
+        if (regionName === 'Miền Nam') return 'region-south';
+        return 'region-north';
+      }
+
+      function renderMarkers(villages, selectedId) {
+        markersLayer.clearLayers();
+        currentVillages = villages || [];
+        currentSelectedId = selectedId || null;
+
+        currentVillages.forEach(function (v) {
+          if (typeof v.lat !== 'number' || typeof v.lng !== 'number') return;
+          var isActive = v.id === currentSelectedId;
+          var rCls = regionClass(v.region);
+
+          var labelHtml =
+            '<div class="apex-pin-label ' + rCls + (isActive ? ' active' : '') + '">' +
+              escapeHtml(shortLabel(v.name)) +
+            '</div>';
+
+          var html =
+            '<div class="apex-pin-wrap">' +
+              '<div class="apex-pin-dot ' + rCls + (isActive ? ' active' : '') + '"></div>' +
+              labelHtml +
+            '</div>';
+
+          var icon = L.divIcon({
+            className: '',
+            html: html,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0]
+          });
+
+          var marker = L.marker([v.lat, v.lng], {
+            icon: icon,
+            zIndexOffset: isActive ? 1000 : 10
+          });
+
+          marker.on('click', function () {
+            sendToHost({ type: 'SELECT_VILLAGE', id: v.id });
+          });
+
+          marker.addTo(markersLayer);
+        });
+      }
+
+      function fitToVillages(villages, fallbackCenter, fallbackZoom) {
+        var valid = (villages || []).filter(function (v) {
+          return typeof v.lat === 'number' && typeof v.lng === 'number';
+        });
+        if (valid.length === 0) {
+          map.setView(fallbackCenter, fallbackZoom, { animate: true });
+          return;
+        }
+        if (valid.length === 1) {
+          map.flyTo([valid[0].lat, valid[0].lng], 13, { duration: 0.65 });
+          return;
+        }
+        var bounds = L.latLngBounds(valid.map(function (v) { return [v.lat, v.lng]; }));
+        map.flyToBounds(bounds, { padding: [44, 44], maxZoom: 12, duration: 0.65 });
+      }
+
+      function handleCommand(raw) {
+        var data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!data || !data.type) return;
+
+        if (data.type === 'SET_THEME') {
+          var nextDark = Boolean(data.isDark);
+          if (nextDark !== currentIsDark) {
+            currentIsDark = nextDark;
+            if (nextDark) {
+              document.body.classList.add('dark');
+            } else {
+              document.body.classList.remove('dark');
+            }
+          }
+        } else if (data.type === 'SET_STATE') {
+          renderMarkers(data.villages, data.selectedId);
+          if (data.fitBounds) {
+            fitToVillages(data.villages, data.fallbackCenter || [16.047, 107.2], data.fallbackZoom || 5);
+          }
+        } else if (data.type === 'FOCUS_VILLAGE') {
+          var target = currentVillages.find(function (v) { return v.id === data.id; });
+          if (target) {
+            map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 12), { duration: 0.55 });
+          }
+        } else if (data.type === 'ZOOM_IN') {
+          map.zoomIn();
+        } else if (data.type === 'ZOOM_OUT') {
+          map.zoomOut();
+        } else if (data.type === 'RESET_VIEW') {
+          fitToVillages(currentVillages, data.fallbackCenter || [16.047, 107.2], data.fallbackZoom || 5);
+        }
+      }
+
+      window.__APEX_MAP_CMD__ = handleCommand;
+      map.on('zoomend', function () {
+        if (currentVillages.length > 0) {
+          renderMarkers(currentVillages, currentSelectedId);
+        }
+      });
+      window.addEventListener('message', function (event) {
+        try {
+          handleCommand(event.data);
+        } catch (e) {}
+      });
+
+      sendToHost({ type: 'MAP_READY' });
+    })();
+  </script>
+</body>
+</html>`;
+}

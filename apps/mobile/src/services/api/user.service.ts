@@ -5,6 +5,7 @@ import type {
   Village,
 } from '@apex/shared';
 import { requestData } from '../http/httpClient';
+import type { PostShareItem } from './post.service';
 
 export interface ExplorerAchievementsData {
   points: number;
@@ -36,10 +37,43 @@ export interface PersonalProfileData {
   bio: string | null;
   isActive: boolean;
   isVerifiedArtisan: boolean;
+  artisanTickStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+  artisanVerifiedAt?: string | null;
   craftTypeName?: string | null;
   craftName: string | null;
   artisanLabel?: string | null;
+  artisanProfile?: {
+    id: string;
+    craftName: string;
+    craftVillageId?: string | null;
+    craftVillage?: {
+      id: string;
+      name: string;
+      slug: string;
+      province: string;
+    } | null;
+    yearsOfExperience?: number | null;
+    proofType?: 'WORKSHOP_PHOTO' | 'CERTIFICATE' | 'BUSINESS_LICENSE';
+    workshopAddress?: string | null;
+    businessLicenseNumber?: string | null;
+    businessLicenseUrl?: string | null;
+    verificationStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    rejectionReason?: string | null;
+    verifiedAt?: string | null;
+  } | null;
   createdAt: string;
+}
+
+export interface RequestArtisanVerificationPayload {
+  phoneNumber: string;
+  craftVillageType: string;
+  artisanTitle?: string;
+  yearsOfExperience?: number;
+  craftVillageId?: string;
+  proofType: 'WORKSHOP_PHOTO' | 'CERTIFICATE' | 'BUSINESS_LICENSE';
+  workshopAddress?: string;
+  businessLicenseNumber?: string;
+  businessLicenseUrl: string;
 }
 
 export interface UpdatePersonalProfilePayload {
@@ -136,6 +170,25 @@ export const UserService = {
     });
   },
 
+  requestArtisanVerification(
+    payload: RequestArtisanVerificationPayload
+  ): Promise<PersonalProfileData> {
+    return requestData<PersonalProfileData>({
+      url: '/users/me/artisan-verification',
+      method: 'POST',
+      data: payload,
+      requiresAuth: true,
+    });
+  },
+
+  withdrawArtisanVerification(): Promise<PersonalProfileData> {
+    return requestData<PersonalProfileData>({
+      url: '/users/me/artisan-verification',
+      method: 'DELETE',
+      requiresAuth: true,
+    });
+  },
+
   getMyPosts(status?: 'PUBLISHED' | 'PRIVATE'): Promise<MyPostSummary[]> {
     return requestData<MyPostSummary[]>({
       url: '/users/me/posts',
@@ -156,6 +209,14 @@ export const UserService = {
   getMySaved(): Promise<MySavedSummary> {
     return requestData<MySavedSummary>({
       url: '/users/me/saved',
+      method: 'GET',
+      requiresAuth: true,
+    });
+  },
+
+  getMyShares(): Promise<PostShareItem[]> {
+    return requestData<PostShareItem[]>({
+      url: '/users/me/shares',
       method: 'GET',
       requiresAuth: true,
     });
