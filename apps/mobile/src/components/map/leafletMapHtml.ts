@@ -256,6 +256,7 @@ export function buildLeafletHtml(): string {
       baseTiles.addTo(map);
 
       var markersLayer = L.layerGroup().addTo(map);
+      var routeLayer = L.layerGroup().addTo(map);
       var sovereigntyLayer = L.layerGroup().addTo(map);
       var currentVillages = [];
       var currentSelectedId = null;
@@ -436,6 +437,7 @@ export function buildLeafletHtml(): string {
           }
         } else if (data.type === 'SET_STATE') {
           renderMarkers(data.villages, data.selectedId);
+          renderRouteLine(data.villages, Boolean(data.showRouteLine));
           if (data.fitBounds) {
             if (Array.isArray(data.focusCenter) && data.focusCenter.length === 2) {
               var fc = L.latLng(data.focusCenter[0], data.focusCenter[1]);

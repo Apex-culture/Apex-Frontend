@@ -122,9 +122,7 @@ export default function LibraryScreen() {
           dropdownTitle="Loại tư liệu"
           options={TABS.map((t) => ({ key: t, label: t }))}
           selectedKey={activeTab}
-          onSelect={(key) =>
-            setActiveTab(key as 'Tất cả' | LibraryMediaType | 'Thuật ngữ')
-          }
+          onSelect={(key) => setActiveTab(key as (typeof TABS)[number])}
         />
 
           <StateContainer

@@ -86,6 +86,7 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         type: 'SET_STATE',
         villages,
         selectedId,
+        showRouteLine: Boolean(showRouteLine),
         fitBounds: shouldFit,
         focusCenter,
         focusPoints,

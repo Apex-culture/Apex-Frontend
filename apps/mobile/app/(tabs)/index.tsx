@@ -531,51 +531,6 @@ export default function HomeScreen() {
               </View>
             </TactilePressable>
 
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-                Bảng tin làng nghề
-              </Text>
-              <Text style={[styles.seeAll, { color: theme.accent }]}>
-                Mới nhất
-              </Text>
-            </View>
-            {postsQuery.isLoading ? (
-              <View style={styles.feedState}>
-                <ActivityIndicator color={colors.brand.jadeGreen} />
-                <Text style={styles.feedStateText}>Đang tải bài viết...</Text>
-              </View>
-            ) : postsQuery.isError ? (
-              <View style={styles.feedState}>
-                <Text style={styles.feedStateText}>
-                  Không thể tải bảng tin. Vui lòng thử lại.
-                </Text>
-                <Pressable onPress={() => void postsQuery.refetch()}>
-                  <Text style={styles.seeAll}>Thử lại</Text>
-                </Pressable>
-              </View>
-            ) : filteredPosts.length ? (
-              <View style={{ gap: 12 }}>
-                {filteredPosts.map((post) => (
-                  <CommunityPostCard key={post.id} post={post} />
-                ))}
-              </View>
-            ) : (
-              <View style={styles.feedState}>
-                <Text style={styles.feedStateText}>
-                  {hasActiveFilters
-                    ? 'Không có bài viết nào khớp với bộ lọc hiện tại.'
-                    : 'Chưa có bài viết cộng đồng nào.'}
-                </Text>
-                {hasActiveFilters && (
-                  <Pressable onPress={clearAllFilters}>
-                    <Text style={[styles.seeAll, { color: theme.accent }]}>
-                      Xóa bộ lọc
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-            )}
-
             {/* Danh mục nổi bật (Illustrated rounded-square cards) */}
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}>
