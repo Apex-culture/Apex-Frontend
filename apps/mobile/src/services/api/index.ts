@@ -57,3 +57,8 @@ export {
   type AiVillageRefDto,
   type SendAiChatPayload,
 } from './aiPlanner.service';
+export {
+  ItineraryService,
+  type CreateItineraryPayload,
+  type SavedItineraryDto,
+} from './itinerary.service';
