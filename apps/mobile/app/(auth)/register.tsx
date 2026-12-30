@@ -24,6 +24,41 @@ import { safeBack } from '@/utils/navigation';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+type RegisterField = 'fullName' | 'email' | 'password' | 'confirmPassword';
+
+function getRegisterFieldErrors(values: {
+  fullName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}): Record<RegisterField, string | null> {
+  const trimmedName = values.fullName.trim();
+  const trimmedEmail = values.email.trim();
+
+  return {
+    fullName: !trimmedName
+      ? 'Vui lòng nhập họ và tên.'
+      : trimmedName.length < 2
+        ? 'Họ và tên cần ít nhất 2 ký tự.'
+        : null,
+    email: !trimmedEmail
+      ? 'Vui lòng nhập email.'
+      : !EMAIL_REGEX.test(trimmedEmail)
+        ? 'Email chưa đúng định dạng.'
+        : null,
+    password: !values.password
+      ? 'Vui lòng tạo mật khẩu.'
+      : values.password.length < 8
+        ? 'Mật khẩu cần tối thiểu 8 ký tự.'
+        : null,
+    confirmPassword: !values.confirmPassword
+      ? 'Vui lòng nhập lại mật khẩu.'
+      : values.confirmPassword !== values.password
+        ? 'Mật khẩu xác nhận không khớp.'
+        : null,
+  };
+}
+
 export default function RegisterScreen() {
   const router = useRouter();
   const registerMutation = useRegisterMutation();
@@ -34,34 +69,49 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [touched, setTouched] = useState<Record<RegisterField, boolean>>({
+    fullName: false,
+    email: false,
+    password: false,
+    confirmPassword: false,
+  });
+  const [serverError, setServerError] = useState<string | null>(null);
 
-  const clearError = () => {
-    if (error) setError(null);
+  const errors = getRegisterFieldErrors({
+    fullName,
+    email,
+    password,
+    confirmPassword,
+  });
+
+  const hasMinLen = password.length >= 8;
+  const hasLetter = /[a-zA-Z]/.test(password);
+  const hasNumber = /\d/.test(password);
+
+  const markTouched = (field: RegisterField) => {
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+  };
+
+  const clearServerError = () => {
+    if (serverError) setServerError(null);
   };
 
   const handleSubmit = async () => {
+    setTouched({
+      fullName: true,
+      email: true,
+      password: true,
+      confirmPassword: true,
+    });
+
+    if (Object.values(errors).some(Boolean)) {
+      return;
+    }
+
+    setServerError(null);
+
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
-
-    if (trimmedName.length < 2) {
-      setError('Vui lòng nhập họ và tên (tối thiểu 2 ký tự).');
-      return;
-    }
-    if (!EMAIL_REGEX.test(trimmedEmail)) {
-      setError('Vui lòng nhập địa chỉ email hợp lệ.');
-      return;
-    }
-    if (password.length < 8) {
-      setError('Mật khẩu phải có tối thiểu 8 ký tự.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('Mật khẩu xác nhận không khớp.');
-      return;
-    }
-
-    setError(null);
 
     try {
       await registerMutation.mutateAsync({
@@ -82,8 +132,13 @@ export default function RegisterScreen() {
       const message = isAppApiError(err)
         ? err.message
         : 'Đăng ký không thành công. Vui lòng thử lại.';
-      setError(message);
+      setServerError(message);
     }
+  };
+
+  const getInputStateStyle = (field: RegisterField) => {
+    if (!touched[field]) return null;
+    return errors[field] ? styles.inputRowError : styles.inputRowValid;
   };
 
   return (
@@ -99,76 +154,127 @@ export default function RegisterScreen() {
         <View style={styles.introBlock}>
           <Text style={styles.introTitle}>Tham gia cộng đồng làng nghề</Text>
           <Text style={styles.introSubtitle}>
-            Tạo tài khoản nhanh để lưu làng nghề, chia sẻ trải nghiệm và lập
-            lịch trình AI.
+            Các trường có dấu <Text style={styles.requiredStar}>*</Text> là bắt
+            buộc.
           </Text>
         </View>
 
         <View style={[styles.formCard, SOFT_SHADOW]}>
+          {/* Họ và tên */}
           <View style={styles.field}>
-            <Text style={styles.label}>Họ và tên</Text>
-            <View style={styles.inputRow}>
+            <Text style={styles.label}>
+              Họ và tên <Text style={styles.requiredStar}>*</Text>
+            </Text>
+            <View style={[styles.inputRow, getInputStateStyle('fullName')]}>
               <Ionicons
                 name="person-outline"
                 size={18}
-                color={colors.text.secondary}
+                color={
+                  touched.fullName && errors.fullName
+                    ? colors.semantic.error
+                    : colors.text.secondary
+                }
               />
               <TextInput
                 value={fullName}
                 onChangeText={(value) => {
                   setFullName(value);
-                  clearError();
+                  clearServerError();
                 }}
+                onBlur={() => markTouched('fullName')}
                 placeholder="Nguyễn Minh Anh"
                 placeholderTextColor={colors.text.secondary}
                 style={styles.input}
               />
+              {touched.fullName && !errors.fullName && (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={18}
+                  color={colors.brand.jadeGreen}
+                />
+              )}
             </View>
+            {touched.fullName && errors.fullName && (
+              <InlineErrorText message={errors.fullName} />
+            )}
           </View>
 
+          {/* Email */}
           <View style={styles.field}>
-            <Text style={styles.label}>Email</Text>
-            <View style={styles.inputRow}>
+            <Text style={styles.label}>
+              Email <Text style={styles.requiredStar}>*</Text>
+            </Text>
+            <View style={[styles.inputRow, getInputStateStyle('email')]}>
               <Ionicons
                 name="mail-outline"
                 size={18}
-                color={colors.text.secondary}
+                color={
+                  touched.email && errors.email
+                    ? colors.semantic.error
+                    : colors.text.secondary
+                }
               />
               <TextInput
                 value={email}
                 onChangeText={(value) => {
                   setEmail(value);
-                  clearError();
+                  clearServerError();
                 }}
+                onBlur={() => markTouched('email')}
                 placeholder="minh.anh@apex-culture.vn"
                 placeholderTextColor={colors.text.secondary}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 style={styles.input}
               />
+              {touched.email && !errors.email && (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={18}
+                  color={colors.brand.jadeGreen}
+                />
+              )}
             </View>
+            {touched.email && errors.email && (
+              <InlineErrorText message={errors.email} />
+            )}
           </View>
 
+          {/* Mật khẩu */}
           <View style={styles.field}>
-            <Text style={styles.label}>Mật khẩu</Text>
-            <View style={styles.inputRow}>
+            <Text style={styles.label}>
+              Mật khẩu <Text style={styles.requiredStar}>*</Text>
+            </Text>
+            <View style={[styles.inputRow, getInputStateStyle('password')]}>
               <Ionicons
                 name="lock-closed-outline"
                 size={18}
-                color={colors.text.secondary}
+                color={
+                  touched.password && errors.password
+                    ? colors.semantic.error
+                    : colors.text.secondary
+                }
               />
               <TextInput
                 value={password}
                 onChangeText={(value) => {
                   setPassword(value);
-                  clearError();
+                  clearServerError();
                 }}
+                onBlur={() => markTouched('password')}
                 placeholder="Tối thiểu 8 ký tự"
                 placeholderTextColor={colors.text.secondary}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 style={styles.input}
               />
+              {touched.password && !errors.password && (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={18}
+                  color={colors.brand.jadeGreen}
+                />
+              )}
               <Pressable
                 onPress={() => setShowPassword((prev) => !prev)}
                 hitSlop={8}
@@ -180,28 +286,58 @@ export default function RegisterScreen() {
                 />
               </Pressable>
             </View>
+            {touched.password && errors.password && (
+              <InlineErrorText message={errors.password} />
+            )}
+
+            {/* Live Password Checklist (Mẫu B) */}
+            <View style={styles.checklistBox}>
+              <PasswordCheckRow met={hasMinLen} label="Từ 8 ký tự trở lên" />
+              <PasswordCheckRow
+                met={hasLetter}
+                label="Có ít nhất 1 chữ cái"
+              />
+              <PasswordCheckRow met={hasNumber} label="Có ít nhất 1 chữ số" />
+            </View>
           </View>
 
+          {/* Xác nhận mật khẩu */}
           <View style={styles.field}>
-            <Text style={styles.label}>Xác nhận mật khẩu</Text>
-            <View style={styles.inputRow}>
+            <Text style={styles.label}>
+              Xác nhận mật khẩu <Text style={styles.requiredStar}>*</Text>
+            </Text>
+            <View
+              style={[styles.inputRow, getInputStateStyle('confirmPassword')]}
+            >
               <Ionicons
                 name="lock-closed-outline"
                 size={18}
-                color={colors.text.secondary}
+                color={
+                  touched.confirmPassword && errors.confirmPassword
+                    ? colors.semantic.error
+                    : colors.text.secondary
+                }
               />
               <TextInput
                 value={confirmPassword}
                 onChangeText={(value) => {
                   setConfirmPassword(value);
-                  clearError();
+                  clearServerError();
                 }}
+                onBlur={() => markTouched('confirmPassword')}
                 placeholder="Nhập lại mật khẩu"
                 placeholderTextColor={colors.text.secondary}
                 secureTextEntry={!showConfirmPassword}
                 autoCapitalize="none"
                 style={styles.input}
               />
+              {touched.confirmPassword && !errors.confirmPassword && (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={18}
+                  color={colors.brand.jadeGreen}
+                />
+              )}
               <Pressable
                 onPress={() => setShowConfirmPassword((prev) => !prev)}
                 hitSlop={8}
@@ -215,16 +351,19 @@ export default function RegisterScreen() {
                 />
               </Pressable>
             </View>
+            {touched.confirmPassword && errors.confirmPassword && (
+              <InlineErrorText message={errors.confirmPassword} />
+            )}
           </View>
 
-          {error && (
+          {serverError && (
             <View style={styles.errorBanner}>
               <Ionicons
                 name="alert-circle-outline"
                 size={16}
                 color={colors.semantic.error}
               />
-              <Text style={styles.errorText}>{error}</Text>
+              <Text style={styles.errorBannerText}>{serverError}</Text>
             </View>
           )}
 
@@ -264,6 +403,34 @@ export default function RegisterScreen() {
   );
 }
 
+function InlineErrorText({ message }: { message: string }) {
+  return (
+    <View style={styles.inlineErrorRow}>
+      <Ionicons
+        name="alert-circle-outline"
+        size={14}
+        color={colors.semantic.error}
+      />
+      <Text style={styles.inlineErrorText}>{message}</Text>
+    </View>
+  );
+}
+
+function PasswordCheckRow({ met, label }: { met: boolean; label: string }) {
+  return (
+    <View style={styles.checkRow}>
+      <Ionicons
+        name={met ? 'checkmark-circle' : 'ellipse-outline'}
+        size={14}
+        color={met ? colors.brand.jadeGreen : colors.text.secondary}
+      />
+      <Text style={[styles.checkText, met && styles.checkTextMet]}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   introBlock: {
     alignItems: 'center',
@@ -284,6 +451,10 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     textAlign: 'center',
     marginTop: 6,
+  },
+  requiredStar: {
+    color: colors.semantic.error,
+    fontWeight: '700',
   },
   formCard: {
     backgroundColor: colors.surface.white,
@@ -307,16 +478,59 @@ const styles = StyleSheet.create({
     gap: 10,
     height: 46,
     backgroundColor: colors.surface.cream,
-    borderWidth: 1,
+    borderWidth: 1.25,
     borderColor: colors.border.subtle,
     borderRadius: radii.md,
     paddingHorizontal: 13,
+  },
+  inputRowError: {
+    borderColor: colors.semantic.error,
+    backgroundColor: '#FFF9F8',
+  },
+  inputRowValid: {
+    borderColor: colors.brand.jadeGreen,
   },
   input: {
     flex: 1,
     fontSize: 14.5,
     color: colors.text.primary,
     paddingVertical: 0,
+  },
+  inlineErrorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 1,
+  },
+  inlineErrorText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.semantic.error,
+    fontWeight: '500',
+  },
+  checklistBox: {
+    backgroundColor: colors.surface.cream,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 5,
+    marginTop: 2,
+  },
+  checkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  checkText: {
+    fontSize: 12,
+    color: colors.text.secondary,
+  },
+  checkTextMet: {
+    color: colors.brand.jadeGreen,
+    fontWeight: '600',
   },
   errorBanner: {
     flexDirection: 'row',
@@ -327,7 +541,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  errorText: {
+  errorBannerText: {
     flex: 1,
     fontSize: 13,
     color: colors.semantic.error,
