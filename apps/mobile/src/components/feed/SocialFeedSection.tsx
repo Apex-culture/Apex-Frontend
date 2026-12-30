@@ -9,13 +9,20 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radii } from '@apex/shared';
 import {
-  HeritageShimmerBlock,
-  SERIF_FONT,
-  SOFT_SHADOW,
-} from '@/components/ui';
+  colors,
+  matchesVietnameseQuery,
+  radii,
+  type CraftCategory,
+  type Region,
+} from '@apex/shared';
+import { HybridFilterBar, SERIF_FONT, SOFT_SHADOW } from '@/components/ui';
 import { PostActionBar } from '@/components/ui/PostActionBar';
+import { useMobileStore } from '@/services/MobileStoreContext';
+import {
+  PostCommentsSheet,
+  type CommentsSheetPostInfo,
+} from '@/components/ui/PostCommentsSheet';
 import {
   FALLBACK_FEED_POSTS,
   PostService,
@@ -56,6 +63,14 @@ function mergeUniquePosts(
 
 export function SocialFeedSection() {
   const router = useRouter();
+  const {
+    villages,
+    selectedRegion,
+    selectedCraftCategory,
+    setSelectedRegion,
+    setSelectedCraftCategory,
+    clearAllFilters,
+  } = useMobileStore();
   const [sort, setSort] = useState<PostFeedSort>('latest');
   const [posts, setPosts] = useState<PostFeedItemDto[]>([]);
   const [page, setPage] = useState(1);
@@ -65,7 +80,8 @@ export function SocialFeedSection() {
   );
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-
+  const [activeCommentsPost, setActiveCommentsPost] =
+    useState<CommentsSheetPostInfo | null>(null);
 
   const fetchFeed = useCallback(
     async (targetSort: PostFeedSort, targetPage: number, append: boolean) => {
@@ -208,6 +224,37 @@ export function SocialFeedSection() {
     fetchFeed(sort, page + 1, true);
   };
 
+  const hasActiveFilters =
+    selectedRegion !== 'Tất cả' || selectedCraftCategory !== 'Tất cả';
+
+  const visiblePosts = posts.filter((post) => {
+    const regionLabel = post.village?.region
+      ? REGION_LABELS[post.village.region]
+      : undefined;
+    const linkedVillage = post.village
+      ? villages.find(
+          (v) =>
+            v.id === post.village?.id ||
+            v.slug === post.village?.slug ||
+            v.name === post.village?.name
+        )
+      : undefined;
+    const matchRegion =
+      selectedRegion === 'Tất cả' ||
+      regionLabel === selectedRegion ||
+      linkedVillage?.region === selectedRegion;
+    const matchCraft =
+      selectedCraftCategory === 'Tất cả' ||
+      linkedVillage?.category === selectedCraftCategory ||
+      matchesVietnameseQuery(
+        selectedCraftCategory,
+        post.title,
+        post.content,
+        post.village?.name ?? ''
+      );
+    return matchRegion && matchCraft;
+  });
+
   return (
     <View style={styles.wrapper}>
       <View style={styles.headerRow}>
@@ -238,6 +285,45 @@ export function SocialFeedSection() {
         </View>
       </View>
 
+      <HybridFilterBar
+        dropdownTitle="Lọc theo vùng miền"
+        options={(
+          ['Tất cả', 'Miền Bắc', 'Miền Trung', 'Miền Nam'] as Array<
+            'Tất cả' | Region
+          >
+        ).map((r) => ({ key: r, label: r }))}
+        selectedKey={selectedRegion}
+        onSelect={(key) => setSelectedRegion(key as 'Tất cả' | Region)}
+        secondaryFilter={{
+          title: 'Nghề thủ công',
+          options: (
+            [
+              'Tất cả',
+              'Gốm',
+              'Mộc',
+              'Dệt',
+              'Tranh',
+              'Đá',
+            ] as Array<'Tất cả' | CraftCategory>
+          ).map((c) => ({ key: c, label: c })),
+          selectedKey: selectedCraftCategory,
+          onSelect: (key) =>
+            setSelectedCraftCategory(key as 'Tất cả' | CraftCategory),
+        }}
+      />
+
+      {hasActiveFilters && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ fontSize: 12.5, color: colors.text.secondary }}>
+            Đang lọc: {selectedRegion} · {selectedCraftCategory}
+          </Text>
+          <Pressable onPress={clearAllFilters}>
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.brand.jadeGreen }}>
+              Xóa bộ lọc
+            </Text>
+          </Pressable>
+        </View>
+      )}
 
       {status === 'loading' && (
         <View style={styles.skeletonCard}>
@@ -267,7 +353,18 @@ export function SocialFeedSection() {
 
       {status === 'loaded' && (
         <View style={styles.list}>
-          {posts.map((post) => {
+          {visiblePosts.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Ionicons name="newspaper-outline" size={28} color={colors.text.secondary} />
+              <Text style={styles.emptyText}>
+                Không có bài viết nào khớp với bộ lọc hiện tại.
+              </Text>
+              <Pressable onPress={clearAllFilters} style={styles.retryBtn}>
+                <Text style={styles.retryBtnText}>Xóa bộ lọc</Text>
+              </Pressable>
+            </View>
+          ) : (
+            visiblePosts.map((post) => {
             const mediaUrl = post.media?.[0]?.url;
             const regionLabel = post.village?.region
               ? REGION_LABELS[post.village.region]
@@ -310,10 +407,8 @@ export function SocialFeedSection() {
                       </View>
                       <Text style={styles.timestamp}>
                         {formatRelativeDate(post.publishedAt)}
-                        {post.isEdited ? ' · Đã chỉnh sửa' : ''}
                       </Text>
                     </View>
-
                   </View>
 
                   {/* Village & Region Tags */}
@@ -350,65 +445,91 @@ export function SocialFeedSection() {
                     )}
                   </View>
 
-                  {/* Title & Excerpt */}
+                  {/* Title & Excerpt with inline Xem thêm / Thu gọn */}
                   <Text style={styles.postTitle}>{post.title}</Text>
-                  <Text style={styles.postExcerpt} numberOfLines={2}>
-                    {post.content}
-                  </Text>
+                  <RichPostText
+                    text={post.content}
+                    style={styles.postExcerpt}
+                    numberOfLines={isExpanded ? undefined : 3}
+                  />
+                  {isLongContent ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        isExpanded ? 'Thu gọn nội dung' : 'Xem thêm nội dung'
+                      }
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setExpandedIds((prev) => ({
+                          ...prev,
+                          [post.id]: !prev[post.id],
+                        }));
+                      }}
+                      hitSlop={6}
+                      style={{ alignSelf: 'flex-start', marginTop: 2 }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '700',
+                          color: colors.brand.jadeGreen,
+                        }}
+                      >
+                        {isExpanded ? 'Thu gọn' : 'Xem thêm'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
 
-                  {/* Media Preview */}
+                  {/* Media Preview (tap to zoom via shared ImageLightbox) */}
                   {mediaUrl && (
-                    <Image source={{ uri: mediaUrl }} style={styles.postImage} />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Phóng to ảnh bài viết"
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        if (postImages.length > 0) {
+                          setLightbox({ images: postImages, index: 0 });
+                        }
+                      }}
+                      style={{ position: 'relative' }}
+                    >
+                      <Image
+                        source={{ uri: mediaUrl }}
+                        style={styles.postImage}
+                      />
+                      {extraImageCount > 0 ? (
+                        <View
+                          style={{
+                            position: 'absolute',
+                            right: 10,
+                            bottom: 10,
+                            backgroundColor: 'rgba(0,0,0,0.65)',
+                            borderRadius: 12,
+                            paddingHorizontal: 10,
+                            paddingVertical: 4,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: colors.surface.white,
+                              fontSize: 12.5,
+                              fontWeight: '700',
+                            }}
+                          >
+                            +{extraImageCount} ảnh
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
                   )}
                 </Pressable>
                 <PostActionBar
                   postId={post.id}
-                  likesCount={post.likesCount ?? post.likes_count ?? 0}
-                  isLiked={post.isLiked ?? post.is_liked ?? false}
-                  isBookmarked={post.isBookmarked ?? post.is_bookmarked ?? false}
-                  onLikeChanged={({ isLiked: nextLiked, likesCount: nextCount }) => {
-                    setPosts((prev) =>
-                      prev.map((item) =>
-                        item.id === post.id
-                          ? {
-                              ...item,
-                              isLiked: nextLiked,
-                              is_liked: nextLiked,
-                              likesCount: nextCount,
-                              likes_count: nextCount,
-                            }
-                          : item
-                      )
-                    );
-                  }}
-                  onBookmarkChanged={(nextBookmarked) => {
-                    setPosts((prev) =>
-                      prev.map((item) =>
-                        item.id === post.id
-                          ? {
-                              ...item,
-                              isBookmarked: nextBookmarked,
-                              is_bookmarked: nextBookmarked,
-                            }
-                          : item
-                      )
-                    );
-                  }}
+                  likesCount={post.likesCount ?? 0}
+                  isLiked={post.isLiked ?? false}
+                  isBookmarked={post.isBookmarked ?? false}
                 />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Xem và viết bình luận, ${post.commentsCount ?? post.comments_count ?? 0} bình luận`}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/posts/[postId]',
-                      params: { postId: post.id, focus: 'comments' },
-                    })
-                  }
-                  style={({ pressed }) => [
-                    styles.commentCount,
-                    pressed && styles.commentCountPressed,
-                  ]}
-                >
+                <View style={styles.commentCount}>
                   <View style={styles.statItem}>
                     <Ionicons
                       name="chatbubble-outline"
@@ -419,10 +540,11 @@ export function SocialFeedSection() {
                       {post.commentsCount ?? post.comments_count ?? 0} bình luận
                     </Text>
                   </View>
-                </Pressable>
+                </View>
               </View>
             );
-          })}
+          })
+          )}
 
           {loadMoreError && (
             <View style={styles.inlineErrorRow}>
@@ -450,6 +572,32 @@ export function SocialFeedSection() {
           )}
         </View>
       )}
+
+      <PostCommentsSheet
+        post={activeCommentsPost}
+        onClose={() => setActiveCommentsPost(null)}
+        onCommentsCountChanged={(targetPostId, nextCount) => {
+          setPosts((prev) => {
+            const target = prev.find((item) => item.id === targetPostId);
+            if (
+              !target ||
+              (target.commentsCount === nextCount &&
+                target.comments_count === nextCount)
+            ) {
+              return prev;
+            }
+            return prev.map((item) =>
+              item.id === targetPostId
+                ? {
+                    ...item,
+                    commentsCount: nextCount,
+                    comments_count: nextCount,
+                  }
+                : item
+            );
+          });
+        }}
+      />
     </View>
   );
 }
@@ -506,20 +654,7 @@ const styles = StyleSheet.create({
   cardContent: { gap: 10 },
   commentCount: {
     alignSelf: 'flex-end',
-    minHeight: 36,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    justifyContent: 'center',
-  },
-  commentCountPressed: {
-    backgroundColor: colors.surface.parchment,
-    opacity: 0.85,
-  },
-  commentCountText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: colors.brand.jadeGreen,
+    paddingTop: 2,
   },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 38, height: 38, borderRadius: 19 },

@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
+  Platform,
+  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -7,29 +9,28 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '@apex/shared';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, radii } from '@apex/shared';
+import { useFloatingTabBarSpacing } from '@/components/ui/useFloatingTabBarSpacing';
 import {
   BackToTopPill,
   HeritageMobileCanvas,
   SERIF_FONT,
-  SocialSpeedDialFab,
+  SOFT_SHADOW,
 } from '@/components/ui';
 import { SocialFeedSection } from '@/components/feed/SocialFeedSection';
 import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function FeedTabScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const { bottomOffset, contentPaddingBottom } = useFloatingTabBarSpacing();
   const { requireAuth } = useMobileStore();
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [showBackTop, setShowBackTop] = useState(false);
-  const fabBottom = Math.max(insets.bottom, 12) + 74;
+  const fabBottom = bottomOffset + 74;
 
   const handleCreatePost = () => {
     requireAuth(
       'Đăng nhập để chia sẻ câu chuyện, hình ảnh và kinh nghiệm tham quan làng nghề cùng cộng đồng Apex.',
-      () => router.push('/posts/create')
+      () => router.push('/contribute/new')
     );
   };
 
@@ -37,20 +38,34 @@ export default function FeedTabScreen() {
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={styles.scroll}
-          scrollEventThrottle={16}
-          onScroll={(e) => {
-            const y = e.nativeEvent.contentOffset.y;
-            if (y > 220 && !showBackTop) setShowBackTop(true);
-            else if (y <= 220 && showBackTop) setShowBackTop(false);
-          }}
+          style={styles.scrollView}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: Math.max(152, contentPaddingBottom) },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <View style={styles.titleBlock}>
-            <Text style={styles.pageTitle}>Bảng tin cộng đồng</Text>
-            <Text style={styles.pageSub}>
-              Câu chuyện trải nghiệm & chia sẻ từ nghệ nhân khắp 3 miền
-            </Text>
+          <View style={styles.headerRow}>
+            <View style={styles.titleBlock}>
+              <Text style={styles.pageTitle}>Bảng tin cộng đồng</Text>
+              <Text style={styles.pageSub}>
+                Câu chuyện trải nghiệm & chia sẻ từ nghệ nhân khắp 3 miền
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đăng bài viết mới"
+              onPress={handleCreatePost}
+              style={[styles.createBtn, SOFT_SHADOW]}
+            >
+              <Ionicons
+                name="create-outline"
+                size={16}
+                color={colors.surface.white}
+              />
+              <Text style={styles.createBtnText}>Đăng bài</Text>
+            </Pressable>
           </View>
 
           <SocialFeedSection />
@@ -61,53 +76,62 @@ export default function FeedTabScreen() {
           onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
           style={{ bottom: fabBottom }}
         />
-
-        <SocialSpeedDialFab
-          bottomOffset={fabBottom}
-          actions={[
-            {
-              key: 'create-post',
-              label: 'Đăng bài chia sẻ',
-              icon: 'create-outline',
-              highlight: true,
-              onPress: handleCreatePost,
-            },
-            {
-              key: 'open-map',
-              label: 'Bản đồ làng nghề',
-              icon: 'map-outline',
-              onPress: () => router.push('/(tabs)/map'),
-            },
-            {
-              key: 'spotlight',
-              label: 'Khám phá di sản',
-              icon: 'sparkles-outline',
-              onPress: () => router.push('/spotlight'),
-            },
-          ]}
-        />
       </SafeAreaView>
     </HeritageMobileCanvas>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, zIndex: 2 },
+  safe: {
+    flex: 1,
+    zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scrollView: {
+    flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
   scroll: {
     paddingHorizontal: 16,
     paddingTop: 14,
-    paddingBottom: 152,
+    paddingBottom: 120,
     gap: 12,
   },
-  titleBlock: { gap: 3, marginBottom: 2 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 2,
+  },
+  titleBlock: {
+    flex: 1,
+    gap: 3,
+  },
   pageTitle: {
-    fontSize: 25,
+    fontSize: 23,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
   pageSub: {
-    fontSize: 14,
+    fontSize: 13.5,
     color: colors.text.secondary,
+  },
+  createBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.brand.jadeGreen,
+    borderWidth: 1,
+    borderColor: colors.brand.gold,
+    borderRadius: radii.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  createBtnText: {
+    color: colors.surface.white,
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

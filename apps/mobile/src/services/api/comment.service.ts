@@ -3,6 +3,8 @@ import { requestData } from '../http/httpClient';
 export const COMMENT_MAX_LENGTH = 500;
 export const REPORT_DESCRIPTION_MAX_LENGTH = 300;
 
+export type CommentSortOrder = 'newest' | 'oldest' | 'top';
+
 export type CommentReportReason =
   | 'INACCURATE_INFO'
   | 'SPAM_OR_ADS'
@@ -34,11 +36,17 @@ export interface PostComment {
   parentId: string | null;
   content: string;
   isEdited: boolean;
+  likesCount?: number;
+  likes_count?: number;
+  isLiked?: boolean;
+  is_liked?: boolean;
   createdAt: string;
   updatedAt: string;
   isOwner: boolean;
   hasReported: boolean;
   author: CommentAuthor;
+  replies?: PostComment[];
+  repliesCount?: number;
 }
 
 export interface CommentsPageResult {
@@ -47,6 +55,7 @@ export interface CommentsPageResult {
     page: number;
     limit: number;
     total: number;
+    topLevelTotal?: number;
     hasMore: boolean;
   };
 }
@@ -80,24 +89,54 @@ export interface ReportCommentResult {
   };
 }
 
+export interface ToggleCommentLikeResult {
+  commentId: string;
+  comment_id: string;
+  postId: string;
+  isLiked: boolean;
+  is_liked: boolean;
+  likesCount: number;
+  likes_count: number;
+}
+
+export interface CommentLikeUser {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  role: string;
+  isVerifiedArtisan: boolean;
+  likedAt: string;
+}
+
+export interface CommentLikesListResult {
+  commentId: string;
+  total: number;
+  users: CommentLikeUser[];
+}
+
 export const CommentService = {
   getPostComments(
     postId: string,
     page = 1,
-    limit = 20
+    limit = 20,
+    sort: CommentSortOrder = 'newest'
   ): Promise<CommentsPageResult> {
     return requestData<CommentsPageResult>({
       url: `/posts/${encodeURIComponent(postId)}/comments`,
       method: 'GET',
-      params: { page, limit },
+      params: { page, limit, sort },
     });
   },
 
-  createComment(postId: string, content: string): Promise<CreateCommentResult> {
+  createComment(
+    postId: string,
+    content: string,
+    parentId?: string
+  ): Promise<CreateCommentResult> {
     return requestData<CreateCommentResult>({
       url: `/posts/${encodeURIComponent(postId)}/comments`,
       method: 'POST',
-      data: { content },
+      data: parentId ? { content, parentId } : { content },
       requiresAuth: true,
     });
   },
@@ -131,6 +170,21 @@ export const CommentService = {
       method: 'POST',
       data: payload,
       requiresAuth: true,
+    });
+  },
+
+  toggleCommentLike(commentId: string): Promise<ToggleCommentLikeResult> {
+    return requestData<ToggleCommentLikeResult>({
+      url: `/comments/${encodeURIComponent(commentId)}/like`,
+      method: 'POST',
+      requiresAuth: true,
+    });
+  },
+
+  getCommentLikes(commentId: string): Promise<CommentLikesListResult> {
+    return requestData<CommentLikesListResult>({
+      url: `/comments/${encodeURIComponent(commentId)}/likes`,
+      method: 'GET',
     });
   },
 };
