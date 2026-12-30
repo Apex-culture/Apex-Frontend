@@ -35,7 +35,7 @@ export const REGION_BOUNDS: Record<
   'Tất cả' | Region,
   { center: [number, number]; zoom: number }
 > = {
-  'Tất cả': { center: [16.047, 107.2], zoom: 5 },
+  'Tất cả': { center: [15.8, 108.8], zoom: 5 },
   'Miền Bắc': { center: [21.0285, 105.8542], zoom: 9 },
   'Miền Trung': { center: [15.95, 108.25], zoom: 10 },
   'Miền Nam': { center: [10.4, 105.8], zoom: 8 },
@@ -179,6 +179,47 @@ export function buildLeafletHtml(): string {
       border-color: #FFFDF5;
       color: #FFFDF5;
     }
+    .apex-island-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .apex-island-star {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #C0392B;
+      border: 2px solid #FFFDF5;
+      box-shadow: 0 2px 5px rgba(24, 63, 50, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FACC15;
+      font-size: 8px;
+      line-height: 1;
+    }
+    .apex-island-label {
+      margin-top: 2px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 253, 245, 0.92);
+      border: 1px solid #C0392B;
+      color: #991B1B;
+      font-size: 9px;
+      font-weight: 700;
+      white-space: nowrap;
+      text-align: center;
+      line-height: 1.25;
+      box-shadow: 0 2px 5px rgba(24, 63, 50, 0.14);
+    }
+    .apex-island-sub {
+      display: block;
+      font-size: 7.5px;
+      font-weight: 600;
+      color: #6B7B72;
+    }
   </style>
 </head>
 <body>
@@ -187,11 +228,11 @@ export function buildLeafletHtml(): string {
   <script>
     (function () {
       var map = L.map('map', {
-        center: [16.047, 106.5],
+        center: [15.8, 108.8],
         zoom: 5,
         minZoom: 5,
         maxZoom: 18,
-        maxBounds: [[7.8, 101.5], [24.0, 112.5]],
+        maxBounds: [[7.0, 101.5], [24.0, 117.5]],
         maxBoundsViscosity: 1.0,
         zoomControl: false,
         tap: true
@@ -209,8 +250,53 @@ export function buildLeafletHtml(): string {
       baseTiles.addTo(map);
 
       var markersLayer = L.layerGroup().addTo(map);
+      var sovereigntyLayer = L.layerGroup().addTo(map);
       var currentVillages = [];
       var currentSelectedId = null;
+
+      function renderSovereigntyArchipelagos() {
+        sovereigntyLayer.clearLayers();
+        var islands = [
+          {
+            name: 'Quần đảo Hoàng Sa',
+            sub: 'TP. Đà Nẵng · Việt Nam',
+            lat: 16.53,
+            lng: 111.95
+          },
+          {
+            name: 'Quần đảo Trường Sa',
+            sub: 'Tỉnh Khánh Hòa · Việt Nam',
+            lat: 9.95,
+            lng: 114.35
+          }
+        ];
+
+        islands.forEach(function (isl) {
+          var html =
+            '<div class="apex-island-wrap">' +
+              '<div class="apex-island-star">&#9733;</div>' +
+              '<div class="apex-island-label">' +
+                escapeHtml(isl.name) +
+                '<span class="apex-island-sub">' + escapeHtml(isl.sub) + '</span>' +
+              '</div>' +
+            '</div>';
+
+          var icon = L.divIcon({
+            className: '',
+            html: html,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0]
+          });
+
+          L.marker([isl.lat, isl.lng], {
+            icon: icon,
+            interactive: false,
+            zIndexOffset: 5
+          }).addTo(sovereigntyLayer);
+        });
+      }
+
+      renderSovereigntyArchipelagos();
 
       function sendToHost(payload) {
         var msg = JSON.stringify(payload);
@@ -246,7 +332,9 @@ export function buildLeafletHtml(): string {
         currentSelectedId = selectedId || null;
 
         currentVillages.forEach(function (v) {
-          if (typeof v.lat !== 'number' || typeof v.lng !== 'number') return;
+          var lat = Number(v.lat);
+          var lng = Number(v.lng);
+          if (!isFinite(lat) || !isFinite(lng)) return;
           var isActive = v.id === currentSelectedId;
           var rCls = regionClass(v.region);
 
@@ -268,7 +356,7 @@ export function buildLeafletHtml(): string {
             iconAnchor: [0, 0]
           });
 
-          var marker = L.marker([v.lat, v.lng], {
+          var marker = L.marker([lat, lng], {
             icon: icon,
             zIndexOffset: isActive ? 1000 : 10
           });
@@ -282,9 +370,13 @@ export function buildLeafletHtml(): string {
       }
 
       function fitToVillages(villages, fallbackCenter, fallbackZoom) {
-        var valid = (villages || []).filter(function (v) {
-          return typeof v.lat === 'number' && typeof v.lng === 'number';
-        });
+        var valid = (villages || [])
+          .map(function (v) {
+            return { lat: Number(v.lat), lng: Number(v.lng) };
+          })
+          .filter(function (v) {
+            return isFinite(v.lat) && isFinite(v.lng);
+          });
         if (valid.length === 0) {
           map.setView(fallbackCenter, fallbackZoom, { animate: true });
           return;
@@ -293,7 +385,12 @@ export function buildLeafletHtml(): string {
           map.flyTo([valid[0].lat, valid[0].lng], 13, { duration: 0.65 });
           return;
         }
-        var bounds = L.latLngBounds(valid.map(function (v) { return [v.lat, v.lng]; }));
+        var points = valid.map(function (v) { return [v.lat, v.lng]; });
+        if (fallbackZoom <= 5) {
+          points.push([16.53, 111.95]);
+          points.push([9.95, 114.35]);
+        }
+        var bounds = L.latLngBounds(points);
         map.flyToBounds(bounds, { padding: [44, 44], maxZoom: 12, duration: 0.65 });
       }
 

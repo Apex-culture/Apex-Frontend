@@ -342,8 +342,13 @@ export default function HeritageMapScreen() {
   const realMapPins = useMemo<RealMapVillagePin[]>(
     () =>
       visibleVillages
-        .filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lng))
         .map((v) => ({
+          village: v,
+          lat: Number(v.lat),
+          lng: Number(v.lng),
+        }))
+        .filter(({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng))
+        .map(({ village: v, lat, lng }) => ({
           id: v.id,
           slug: v.slug,
           name: v.name,
@@ -351,8 +356,8 @@ export default function HeritageMapScreen() {
           province: v.province,
           district: v.district,
           region: v.region,
-          lat: v.lat,
-          lng: v.lng,
+          lat,
+          lng,
           heroImage: v.hero_image,
           isVerified: v.featured,
           postCount: villageSocialStats[v.slug]?.count ?? 0,
