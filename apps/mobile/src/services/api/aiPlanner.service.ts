@@ -17,6 +17,8 @@ export interface AiVillageRefDto {
   province: string;
   region: 'NORTH' | 'CENTRAL' | 'SOUTH';
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
   openingHours?: string | null;
   visitDurationMinutes?: number | null;
   estimatedCost?: string | number | null;
@@ -32,16 +34,33 @@ export interface AiRouteStopDto {
 
 export interface TripIntakePayload {
   departureLocation?: string;
+  departureLat?: number;
+  departureLng?: number;
+  destinationProvinces?: string[];
+  durationDays?: number;
   startTime?: string;
   endTime?: string;
   participantsCount?: number;
   budget?: string;
   transportMode?: string;
+  intercityTransport?: string;
+  localTransport?: string;
+  budgetStrategy?: 'shorten_days' | 'budget_optimize' | 'show_deficit';
   diningPreference?: string;
   restPreference?: string;
   activityInterests?: string[];
   desiredVillageIds?: string[];
   desiredPlaces?: string[];
+}
+
+export interface BudgetWarningDto {
+  isInsufficient: boolean;
+  estimatedMinVnd: number;
+  userBudgetVnd: number | null;
+  deficitVnd: number;
+  suggestedDays: number;
+  message: string;
+  costSavingTips?: string[];
 }
 
 export interface AiChatResponseDto {
@@ -53,12 +72,16 @@ export interface AiChatResponseDto {
   suggestedVillages: AiVillageRefDto[];
   routeOrder?: AiRouteStopDto[];
   routeSummary?: string;
+  budgetWarning?: BudgetWarningDto | null;
+  savedTripId?: string | null;
   preferences: {
     region: 'NORTH' | 'CENTRAL' | 'SOUTH' | null;
     durationLabel: string;
     budgetText: string | null;
     departureLocation?: string | null;
     transportMode?: string | null;
+    intercityTransport?: string | null;
+    localTransport?: string | null;
     participantsCount?: number | null;
   };
 }
@@ -71,6 +94,33 @@ export interface SendAiChatPayload {
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
 }
 
+export type NearbyPlaceType = 'hotel' | 'restaurant';
+
+export interface NearbyPlaceItemDto {
+  id: string;
+  type: NearbyPlaceType;
+  name: string;
+  address: string;
+  distanceText: string;
+  priceRange: string;
+  highlight: string;
+}
+
+export interface NearbyPlacesResponseDto {
+  type: NearbyPlaceType;
+  province: string;
+  villageName: string | null;
+  mode: 'gemini' | 'mock';
+  items: NearbyPlaceItemDto[];
+}
+
+export interface GetNearbyPlacesPayload {
+  type: NearbyPlaceType;
+  province: string;
+  villageName?: string;
+  budget?: string;
+}
+
 export const AI_QUICK_PROMPTS = [
   'Lên lịch trình 1 ngày tham quan Làng chiếu Định Yên',
   'Gợi ý 2 làng nghề ở miền Trung cho dịp cuối tuần',
@@ -81,6 +131,16 @@ export const AiPlannerService = {
   chat(payload: SendAiChatPayload): Promise<AiChatResponseDto> {
     return requestData<AiChatResponseDto>({
       url: '/ai-trip-planner/chat',
+      method: 'POST',
+      data: payload,
+    });
+  },
+
+  getNearbyPlaces(
+    payload: GetNearbyPlacesPayload,
+  ): Promise<NearbyPlacesResponseDto> {
+    return requestData<NearbyPlacesResponseDto>({
+      url: '/ai-trip-planner/nearby-places',
       method: 'POST',
       data: payload,
     });
