@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.text.primary,
   },
   chip: {
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: colors.brand.gold,
   },
-  chipText: { fontSize: 13, fontWeight: '600' },
+  chipText: { fontSize: 14, fontWeight: '600' },
   chipTextActive: { color: colors.text.onPrimary },
   chipTextInactive: { color: colors.brand.deepGreen },
   locationChip: {
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   locationChipText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: colors.brand.deepGreen,
   },
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   pillBadgeText: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '600',
   },
   bellBtn: {

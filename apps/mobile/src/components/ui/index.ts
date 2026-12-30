@@ -1,3 +1,4 @@
+export * from './ApexAnimations';
 export * from './ApexIcon';
 export * from './ApexLogo';
 export * from './AuthRequiredModal';
@@ -7,6 +8,7 @@ export * from './CommunityPostCard';
 export * from './Feedback';
 export * from './HeritageDecorations';
 export * from './HeritageLayout';
+export * from './HybridFilterBar';
 export * from './Inputs';
 export * from './PostActionBar';
 export * from './PostCommentsSection';

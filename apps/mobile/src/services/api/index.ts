@@ -48,3 +48,12 @@ export {
   type ExplorerSavedData,
 } from './user.service';
 export { HealthService, type HealthData } from './health.service';
+export {
+  AiPlannerService,
+  AI_PROMPT_MAX_LENGTH,
+  AI_QUICK_PROMPTS,
+  type AiChatResponseDto,
+  type AiItinerarySlotDto,
+  type AiVillageRefDto,
+  type SendAiChatPayload,
+} from './aiPlanner.service';

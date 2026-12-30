@@ -221,12 +221,12 @@ const styles = StyleSheet.create({
   },
   listTextWrap: { flex: 1 },
   listTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
   listSubtitle: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.text.secondary,
     marginTop: 2,
   },
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.94)',
   },
   villageCatText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   },
   villageBody: { paddingHorizontal: 12, paddingVertical: 12, gap: 6 },
   villageName: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   villageLoc: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     color: colors.text.secondary,
     flex: 1,
   },
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   },
   quizLabel: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '500',
     color: colors.text.primary,
   },

@@ -38,6 +38,16 @@ import {
   type MySavedSummary,
 } from '@/services/api/user.service';
 import { PostService } from '@/services/api/post.service';
+import {
+  ItineraryService,
+  extractScheduleDays,
+  formatItineraryBudget,
+  formatItineraryDate,
+  formatItineraryRegion,
+  isItineraryExpired,
+  resolveItineraryCompletionDate,
+  type SavedItineraryDto,
+} from '@/services/api/itinerary.service';
 import { getAccessToken } from '@/services/tokenStorage';
 import { useAppTheme } from '@/theme/useAppTheme';
 
@@ -52,15 +62,18 @@ export default function ProfileScreen() {
   } = useMobileStore();
   const theme = useAppTheme();
   const { screenPadding, maxContentWidth } = useResponsive();
-  const [activeTab, setActiveTab] = useState<'posts' | 'photos' | 'saved'>(
-    'posts'
-  );
+  const [activeTab, setActiveTab] = useState<
+    'posts' | 'photos' | 'saved' | 'itineraries'
+  >('posts');
   const [editOpen, setEditOpen] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [apiLoading, setApiLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [apiPosts, setApiPosts] = useState<MyPostSummary[] | null>(null);
   const [apiSaved, setApiSaved] = useState<MySavedSummary | null>(null);
+  const [apiItineraries, setApiItineraries] = useState<SavedItineraryDto[]>([]);
+  const [selectedItinerary, setSelectedItinerary] =
+    useState<SavedItineraryDto | null>(null);
   const [postFilter, setPostFilter] = useState<
     'ALL' | 'PUBLISHED' | 'PRIVATE' | 'VIOLATION'
   >('ALL');
@@ -76,15 +89,17 @@ export default function ProfileScreen() {
         if (!token || !isAuthenticated) {
           setApiPosts(null);
           setApiSaved(null);
+          setApiItineraries([]);
           return;
         }
         setApiLoading(true);
         setApiError(null);
         try {
-          const [me, posts, saved] = await Promise.all([
+          const [me, posts, saved, itineraries] = await Promise.all([
             UserService.getMyProfile(),
             UserService.getMyPosts(),
             UserService.getMySaved(),
+            ItineraryService.getMyItineraries().catch(() => []),
           ]);
           if (!active) return;
           updateProfile({
@@ -100,6 +115,7 @@ export default function ProfileScreen() {
           });
           setApiPosts(posts);
           setApiSaved(saved);
+          setApiItineraries(itineraries);
         } catch (err) {
           if (!active) return;
           setApiError(
@@ -616,6 +632,7 @@ export default function ProfileScreen() {
                     ]}
                   >
                     <Text
+                      numberOfLines={1}
                       style={[
                         styles.tabText,
                         { color: theme.textSecondary },
@@ -628,6 +645,29 @@ export default function ProfileScreen() {
                       Đã lưu ({displaySavedCount})
                     </Text>
                   </Pressable>
+                  <Pressable
+                    onPress={() => setActiveTab('itineraries')}
+                    style={[
+                      styles.tabBtn,
+                      activeTab === 'itineraries' && {
+                        borderBottomColor: theme.accent,
+                      },
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.tabText,
+                        { color: theme.textSecondary },
+                        activeTab === 'itineraries' && {
+                          color: theme.textPrimary,
+                          fontWeight: '700',
+                        },
+                      ]}
+                    >
+                      Lịch trình ({apiItineraries.length})
+                    </Text>
+                  </Pressable>
                 </View>
 
                 <StateContainer
@@ -638,11 +678,15 @@ export default function ProfileScreen() {
                       ? 'Bạn chưa có bài viết nào'
                       : activeTab === 'photos'
                       ? 'Chưa có ảnh nào'
+                      : activeTab === 'itineraries'
+                      ? 'Chưa có lịch trình nào được lưu'
                       : 'Chưa có làng nghề đã lưu'
                   }
                   emptySubtitle={
                     activeTab === 'posts'
                       ? 'Hãy chia sẻ câu chuyện trải nghiệm làng nghề đầu tiên của bạn.'
+                      : activeTab === 'itineraries'
+                      ? 'Lưu lịch trình từ trợ lý AI để xem lại tại đây.'
                       : 'Hãy khám phá bản đồ và lưu các làng nghề yêu thích.'
                   }
                 >
@@ -1101,6 +1145,157 @@ export default function ProfileScreen() {
                         ))}
                       </View>
                     )
+                  ) : activeTab === 'itineraries' ? (
+                    apiItineraries.length === 0 ? (
+                      <View
+                        style={[
+                          styles.emptyCard,
+                          {
+                            backgroundColor: theme.surfaceCard,
+                            borderColor: theme.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.emptyText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          Bạn chưa lưu lịch trình nào.
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={{ gap: 10 }}>
+                        {apiItineraries.map((item) => {
+                          const completionDate =
+                            resolveItineraryCompletionDate(item);
+                          const expired = isItineraryExpired(item);
+                          const budgetText = formatItineraryBudget(
+                            item.estimatedBudget
+                          );
+                          const metaParts = [
+                            formatItineraryRegion(item.region),
+                            item.durationDays
+                              ? `${item.durationDays} ngày`
+                              : null,
+                            budgetText,
+                          ].filter(Boolean);
+
+                          const cardBody = (
+                            <>
+                              <View style={styles.myPostTop}>
+                                <Text
+                                  style={[
+                                    styles.myPostTitle,
+                                    { color: theme.textPrimary, flex: 1 },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {item.title}
+                                </Text>
+                                <View
+                                  style={[
+                                    styles.statusBadge,
+                                    {
+                                      backgroundColor: expired
+                                        ? 'rgba(107, 123, 114, 0.16)'
+                                        : colors.surface.jadeTint,
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.myPostStatus,
+                                      {
+                                        color: expired
+                                          ? theme.textSecondary
+                                          : colors.brand.jadeGreen,
+                                      },
+                                    ]}
+                                  >
+                                    {expired ? 'Đã qua hạn' : 'Còn hiệu lực'}
+                                  </Text>
+                                </View>
+                              </View>
+                              {item.description ? (
+                                <Text
+                                  style={[
+                                    styles.postExcerpt,
+                                    { color: theme.textSecondary },
+                                  ]}
+                                  numberOfLines={2}
+                                >
+                                  {item.description}
+                                </Text>
+                              ) : null}
+                              <View style={styles.itineraryFooterRow}>
+                                <Text
+                                  style={[
+                                    styles.itineraryMetaText,
+                                    { color: theme.textSecondary },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {metaParts.join(' · ')}
+                                </Text>
+                                <Text
+                                  style={[
+                                    styles.itineraryDateText,
+                                    {
+                                      color: expired
+                                        ? theme.textSecondary
+                                        : theme.accent,
+                                    },
+                                  ]}
+                                >
+                                  Hoàn thành:{' '}
+                                  {formatItineraryDate(completionDate)}
+                                </Text>
+                              </View>
+                            </>
+                          );
+
+                          if (expired) {
+                            return (
+                              <View
+                                key={item.id}
+                                pointerEvents="none"
+                                accessibilityState={{ disabled: true }}
+                                style={[
+                                  styles.myPostCard,
+                                  styles.expiredItineraryCard,
+                                  {
+                                    backgroundColor: theme.surfaceCard,
+                                    borderColor: theme.border,
+                                  },
+                                ]}
+                              >
+                                {cardBody}
+                              </View>
+                            );
+                          }
+
+                          return (
+                            <Pressable
+                              key={item.id}
+                              accessibilityRole="button"
+                              onPress={() => setSelectedItinerary(item)}
+                              style={[
+                                styles.myPostCard,
+                                SOFT_SHADOW,
+                                {
+                                  backgroundColor: theme.surfaceCard,
+                                  borderColor: theme.border,
+                                },
+                              ]}
+                            >
+                              {cardBody}
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    )
                   ) : apiSaved ? (
                     apiSaved.villages.length === 0 &&
                     apiSaved.posts.length === 0 ? (
@@ -1247,6 +1442,130 @@ export default function ProfileScreen() {
           onSave={handleSaveProfile}
         />
       ) : null}
+
+      <Modal
+        visible={Boolean(selectedItinerary)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedItinerary(null)}
+      >
+        <View style={styles.confirmBackdrop}>
+          <View
+            style={[
+              styles.itineraryModalCard,
+              SOFT_SHADOW,
+              {
+                backgroundColor: theme.surfaceCard,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            {selectedItinerary ? (
+              <>
+                <View style={styles.myPostTop}>
+                  <Text
+                    style={[
+                      styles.confirmTitle,
+                      { color: theme.textPrimary, flex: 1 },
+                    ]}
+                  >
+                    {selectedItinerary.title}
+                  </Text>
+                  <Pressable
+                    onPress={() => setSelectedItinerary(null)}
+                    hitSlop={8}
+                    accessibilityLabel="Đóng chi tiết lịch trình"
+                  >
+                    <Ionicons
+                      name="close"
+                      size={20}
+                      color={theme.textSecondary}
+                    />
+                  </Pressable>
+                </View>
+
+                <Text
+                  style={[
+                    styles.itineraryMetaText,
+                    { color: theme.accent, fontWeight: '600' },
+                  ]}
+                >
+                  {formatItineraryRegion(selectedItinerary.region)}
+                  {selectedItinerary.durationDays
+                    ? ` · ${selectedItinerary.durationDays} ngày`
+                    : ''}
+                  {formatItineraryBudget(selectedItinerary.estimatedBudget)
+                    ? ` · ${formatItineraryBudget(selectedItinerary.estimatedBudget)}`
+                    : ''}
+                </Text>
+
+                <Text
+                  style={[
+                    styles.itineraryDateText,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  Ngày hoàn thành:{' '}
+                  {formatItineraryDate(
+                    resolveItineraryCompletionDate(selectedItinerary)
+                  )}
+                </Text>
+
+                {selectedItinerary.description ? (
+                  <Text
+                    style={[
+                      styles.postExcerpt,
+                      { color: theme.textPrimary },
+                    ]}
+                  >
+                    {selectedItinerary.description}
+                  </Text>
+                ) : null}
+
+                <ScrollView
+                  style={{ maxHeight: 260 }}
+                  showsVerticalScrollIndicator
+                >
+                  <View style={{ gap: 10 }}>
+                    {extractScheduleDays(selectedItinerary.scheduleData).map(
+                      (day, idx) => (
+                        <View
+                          key={`${day.dayLabel}-${idx}`}
+                          style={[
+                            styles.itineraryDayBox,
+                            { borderColor: theme.border },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.myPostTitle,
+                              { color: theme.textPrimary, fontSize: 13.5 },
+                            ]}
+                          >
+                            {day.dayLabel}
+                            {day.date ? ` (${day.date})` : ''}
+                          </Text>
+                          {day.activities.map((act, actIdx) => (
+                            <Text
+                              key={actIdx}
+                              style={[
+                                styles.postExcerpt,
+                                { color: theme.textSecondary },
+                              ]}
+                            >
+                              • {act}
+                            </Text>
+                          ))}
+                        </View>
+                      )
+                    )}
+                  </View>
+                </ScrollView>
+              </>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={Boolean(deleteTarget)}
@@ -1460,7 +1779,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
   },
   emptyCard: {
@@ -1545,6 +1864,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radii.pill,
+  },
+  expiredItineraryCard: {
+    opacity: 0.45,
+  },
+  itineraryFooterRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 6,
+  },
+  itineraryMetaText: {
+    fontSize: 12,
+    flex: 1,
+  },
+  itineraryDateText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  itineraryModalCard: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    padding: 18,
+    gap: 10,
+  },
+  itineraryDayBox: {
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: 10,
+    gap: 4,
   },
   filterChipRow: {
     flexDirection: 'row',

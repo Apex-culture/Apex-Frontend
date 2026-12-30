@@ -17,6 +17,7 @@ import { BRAND_INFO, colors, radii } from '@apex/shared';
 import {
   ApexHeader,
   HeritageMobileCanvas,
+  HeritageThemeSwitch,
   SOFT_SHADOW,
   useResponsive,
 } from '@/components/ui';
@@ -165,11 +166,10 @@ export default function SettingsScreen() {
               <Text style={[styles.rowLabel, { color: theme.textPrimary }]}>
                 Chế độ tối
               </Text>
-              <Switch
+              <HeritageThemeSwitch
                 value={darkMode}
                 onValueChange={toggleDarkMode}
-                trackColor={{ false: theme.border, true: theme.accent }}
-                thumbColor={colors.surface.white}
+                variant="scenic"
               />
             </View>
 

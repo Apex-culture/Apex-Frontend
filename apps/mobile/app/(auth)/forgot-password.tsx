@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
@@ -18,6 +18,7 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<'email' | 'otp' | 'done'>('email');
   const [otp, setOtp] = useState('');
+  const [focusedField, setFocusedField] = useState<'email' | 'otp' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSendOtp = () => {
@@ -59,14 +60,29 @@ export default function ForgotPasswordScreen() {
           <>
             <View style={styles.field}>
               <Text style={styles.label}>Email đăng ký</Text>
-              <View style={styles.inputRow}>
-                <Ionicons name="mail-outline" size={18} color={colors.text.secondary} />
+              <View
+                style={[
+                  styles.inputRow,
+                  focusedField === 'email' && styles.inputRowFocused,
+                ]}
+              >
+                <Ionicons
+                  name="mail-outline"
+                  size={19}
+                  color={
+                    focusedField === 'email'
+                      ? colors.brand.jadeGreen
+                      : colors.text.secondary
+                  }
+                />
                 <TextInput
                   value={email}
                   onChangeText={(value) => {
                     setEmail(value);
                     if (error) setError(null);
                   }}
+                  onFocus={() => setFocusedField('email')}
+                  onBlur={() => setFocusedField(null)}
                   placeholder="minh.anh@apex-culture.vn"
                   placeholderTextColor={colors.text.secondary}
                   keyboardType="email-address"
@@ -98,11 +114,16 @@ export default function ForgotPasswordScreen() {
                 setOtp(value);
                 if (error) setError(null);
               }}
+              onFocus={() => setFocusedField('otp')}
+              onBlur={() => setFocusedField(null)}
               keyboardType="number-pad"
               maxLength={6}
               placeholder="000000"
               placeholderTextColor={colors.text.secondary}
-              style={styles.otpInput}
+              style={[
+                styles.otpInput,
+                focusedField === 'otp' && styles.inputRowFocused,
+              ]}
             />
             {error && <Text style={styles.errorText}>{error}</Text>}
             <PrimaryButton label="Xác nhận OTP" onPress={handleVerifyOtp} />
@@ -166,7 +187,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     fontWeight: '600',
     color: colors.brand.deepGreen,
   },
@@ -174,37 +195,53 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 48,
-    backgroundColor: colors.surface.cream,
-    borderWidth: 1,
+    height: 50,
+    backgroundColor: '#F8F4E8',
+    borderWidth: 1.5,
     borderColor: colors.border.subtle,
-    borderRadius: radii.md,
+    borderRadius: 16,
     paddingHorizontal: 14,
+  },
+  inputRowFocused: {
+    backgroundColor: '#FFFFFF',
+    borderColor: colors.brand.jadeGreen,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 0 0 3.5px rgba(23, 99, 75, 0.13)',
+      },
+      default: {
+        shadowColor: colors.brand.jadeGreen,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.14,
+        shadowRadius: 8,
+        elevation: 2,
+      },
+    }),
   },
   input: {
     flex: 1,
-    fontSize: 14.5,
+    fontSize: 15.5,
     color: colors.text.primary,
     paddingVertical: 0,
   },
   desc: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     color: colors.text.secondary,
-    lineHeight: 20,
+    lineHeight: 21,
   },
   descBold: {
     fontWeight: '600',
     color: colors.brand.deepGreen,
   },
   otpInput: {
-    height: 52,
-    backgroundColor: colors.surface.cream,
-    borderWidth: 1,
+    height: 54,
+    backgroundColor: '#F8F4E8',
+    borderWidth: 1.5,
     borderColor: colors.border.subtle,
-    borderRadius: radii.md,
+    borderRadius: 16,
     textAlign: 'center',
     letterSpacing: 8,
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },

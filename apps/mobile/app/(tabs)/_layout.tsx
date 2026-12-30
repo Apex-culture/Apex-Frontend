@@ -44,21 +44,22 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
         tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: theme.textSecondary,
         tabBarItemStyle: styles.tabItem,
         tabBarIconStyle: styles.tabIconWrap,
+        tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: {
           position: 'absolute',
           left: 16,
           right: 16,
           bottom: bottomOffset,
-          height: 60,
+          height: 64,
           borderRadius: radii.pill,
           backgroundColor: theme.isDark
             ? 'rgba(20, 38, 32, 0.94)'
-            : 'rgba(255, 253, 245, 0.94)',
+            : 'rgba(255, 253, 245, 0.96)',
           borderTopWidth: 1,
           borderWidth: 1,
           borderColor: theme.isDark
@@ -163,24 +164,29 @@ const floatingShadow = Platform.select({
 const styles = StyleSheet.create({
   tabItem: {
     flex: 1,
-    height: 60,
-    paddingTop: 0,
-    paddingBottom: 0,
+    height: 64,
+    paddingTop: 4,
+    paddingBottom: 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
   tabIconWrap: {
-    flex: 1,
     width: '100%',
-    height: 60,
+    height: 34,
     marginTop: 0,
     marginBottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tabLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    marginTop: 2,
+    marginBottom: 2,
+  },
   iconPill: {
-    width: 56,
-    height: 44,
+    width: 48,
+    height: 32,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
