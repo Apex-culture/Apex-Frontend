@@ -40,6 +40,7 @@ export interface SendAiChatPayload {
   content: string;
   villageId?: string;
   sessionId?: string;
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
 }
 
 export const AI_QUICK_PROMPTS = [

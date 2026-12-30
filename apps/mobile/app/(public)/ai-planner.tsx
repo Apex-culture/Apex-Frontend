@@ -22,10 +22,12 @@ import {
   SOFT_SHADOW,
 } from '@/components/ui/HeritageDecorations';
 import {
+  AI_PROMPT_MAX_LENGTH,
   AiPlannerService,
   type AiChatResponseDto,
 } from '@/services/api/aiPlanner.service';
 import { VillageService } from '@/services/api/village.service';
+import { ItineraryService } from '@/services/api/itinerary.service';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { safeBack } from '@/utils/navigation';
 
@@ -70,6 +72,11 @@ interface VillageChoice {
   image?: string;
 }
 
+interface HistoryEntry {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export default function AiPlannerScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
@@ -78,7 +85,7 @@ export default function AiPlannerScreen() {
     villageSlug?: string;
     villageImage?: string;
   }>();
-  const { villages: mockVillages } = useMobileStore();
+  const { villages: mockVillages, requireAuth } = useMobileStore();
 
   const [step, setStep] = useState<'form' | 'result'>('form');
   const [villageOptions, setVillageOptions] = useState<VillageChoice[]>([]);
@@ -101,10 +108,14 @@ export default function AiPlannerScreen() {
   ]);
   const [customInterest, setCustomInterest] = useState('');
 
-  // Result state (Right screen)
+  // Result / refinement state (Right screen — AV-22)
   const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedItineraryId, setSavedItineraryId] = useState<string | null>(null);
   const [lastUserPrompt, setLastUserPrompt] = useState('');
   const [resultData, setResultData] = useState<AiChatResponseDto | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [refineInput, setRefineInput] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -177,7 +188,7 @@ export default function AiPlannerScreen() {
   };
 
   const requestItinerary = useCallback(
-    async (promptText: string) => {
+    async (promptText: string, prevHistory: HistoryEntry[]) => {
       const trimmed = promptText.trim();
       if (!trimmed || isLoading) return;
 
@@ -192,9 +203,19 @@ export default function AiPlannerScreen() {
           villageId: UUID_REGEX.test(selectedVillage.id)
             ? selectedVillage.id
             : undefined,
+          history: prevHistory.slice(-4),
         });
 
         setResultData(res);
+        setSavedItineraryId(null);
+        const summaryText = res.itinerary.length
+          ? `${res.reply}\n${res.itinerary.map((s) => `${s.label} (${s.timeRange}): ${s.activity}`).join(' | ')}`
+          : res.reply;
+        setHistory([
+          ...prevHistory.slice(-2),
+          { role: 'user', content: trimmed },
+          { role: 'assistant', content: summaryText },
+        ]);
         setTimeout(() => {
           scrollRef.current?.scrollTo({ y: 0, animated: true });
         }, 120);
@@ -223,7 +244,59 @@ export default function AiPlannerScreen() {
         ? ', ngân sách linh hoạt'
         : `, ngân sách ${finalBudget.replace('≤ ', '')}`;
     const prompt = `Lên lịch tham quan ${selectedVillage.name} ${finalDuration}${budgetStr}${interestStr}.`;
-    requestItinerary(prompt);
+    setHistory([]);
+    requestItinerary(prompt, []);
+  };
+
+  const handleRefine = (customText?: string) => {
+    const text = (customText ?? refineInput).trim();
+    if (!text) return;
+    if (text.length > AI_PROMPT_MAX_LENGTH) {
+      showToast(`Yêu cầu tối đa ${AI_PROMPT_MAX_LENGTH} ký tự.`);
+      return;
+    }
+    setRefineInput('');
+    requestItinerary(text, history);
+  };
+
+  const handleSaveItinerary = () => {
+    if (!resultData || isSaving) return;
+    requireAuth(
+      'Đăng nhập để lưu lịch trình yêu thích vào mục Lịch trình của tôi.',
+      async () => {
+        if (savedItineraryId) {
+          router.push('/profile/itineraries' as never);
+          return;
+        }
+        setIsSaving(true);
+        try {
+          const parsedBudget = Number(
+            (customBudget.trim() || budget).replace(/[^\d]/g, ''),
+          );
+          const created = await ItineraryService.save({
+            title: `Lịch trình ${resultData.villages[0]?.name || selectedVillage.name} (${customDuration.trim() || duration})`,
+            description: resultData.reply,
+            region: resultData.villages[0]?.region ?? undefined,
+            durationDays: (customDuration.trim() || duration).includes('3')
+              ? 3
+              : (customDuration.trim() || duration).includes('2')
+                ? 2
+                : 1,
+            estimatedBudget:
+              Number.isFinite(parsedBudget) && parsedBudget > 0
+                ? parsedBudget
+                : undefined,
+            scheduleData: resultData.itinerary,
+          });
+          setSavedItineraryId(created.id);
+          showToast('Đã lưu vào Lịch trình của tôi!');
+        } catch {
+          showToast('Không thể lưu lịch trình. Vui lòng thử lại.');
+        } finally {
+          setIsSaving(false);
+        }
+      },
+    );
   };
 
   const handleShare = async () => {
@@ -631,7 +704,9 @@ export default function AiPlannerScreen() {
             {!isLoading && errorMsg && (
               <View style={styles.errorCard}>
                 <Text style={styles.errorText}>{errorMsg}</Text>
-                <Pressable onPress={() => requestItinerary(lastUserPrompt)}>
+                <Pressable
+                  onPress={() => requestItinerary(lastUserPrompt, history)}
+                >
                   <View style={styles.retryBtn}>
                     <Text style={styles.retryBtnText}>Thử lại</Text>
                   </View>
@@ -784,17 +859,24 @@ export default function AiPlannerScreen() {
                       </Pressable>
 
                       <Pressable
-                        onPress={() => setStep('form')}
+                        disabled={isSaving}
+                        onPress={handleSaveItinerary}
                         style={styles.actionSlot}
                       >
                         <View style={styles.actionBtnPrimary}>
                           <Ionicons
-                            name="refresh-outline"
+                            name={
+                              savedItineraryId ? 'bookmark' : 'bookmark-outline'
+                            }
                             size={15}
                             color={colors.surface.white}
                           />
                           <Text style={styles.actionBtnPrimaryText}>
-                            Tạo lại
+                            {isSaving
+                              ? 'Đang lưu...'
+                              : savedItineraryId
+                                ? 'Đã lưu ✓'
+                                : 'Lưu lịch trình'}
                           </Text>
                         </View>
                       </Pressable>
@@ -817,9 +899,83 @@ export default function AiPlannerScreen() {
                     </View>
                   </View>
                 </View>
+
+                {/* Quick Refinement Chips (AV-22) */}
+                <View style={styles.refineChipRow}>
+                  {[
+                    {
+                      label: 'Giảm chi phí',
+                      icon: 'refresh-outline' as const,
+                      prompt: 'Chỉnh lịch trình để giảm chi phí tối đa',
+                    },
+                    {
+                      label: 'Thêm hoạt động',
+                      icon: 'add-outline' as const,
+                      prompt:
+                        'Thêm 1 hoạt động trải nghiệm văn hóa vào lịch trình',
+                    },
+                    {
+                      label: 'Đổi thời gian',
+                      icon: 'calendar-outline' as const,
+                      prompt:
+                        'Đổi lịch trình sang chỉ đi buổi chiều từ 13:30 đến 17:00',
+                    },
+                  ].map((chip) => (
+                    <Pressable
+                      key={chip.label}
+                      disabled={isLoading}
+                      onPress={() => handleRefine(chip.prompt)}
+                    >
+                      <View style={styles.refineChip}>
+                        <Ionicons
+                          name={chip.icon}
+                          size={13}
+                          color={colors.brand.deepGreen}
+                        />
+                        <Text style={styles.refineChipText}>{chip.label}</Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
               </>
             )}
           </ScrollView>
+
+          {/* Bottom Refinement Composer (AV-22) */}
+          <View style={styles.composerWrap}>
+            <View style={styles.composerBar}>
+              <TextInput
+                value={refineInput}
+                onChangeText={setRefineInput}
+                placeholder="Bạn muốn điều chỉnh gì không?"
+                placeholderTextColor={colors.text.secondary}
+                maxLength={AI_PROMPT_MAX_LENGTH}
+                style={styles.input}
+                onSubmitEditing={() => handleRefine()}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Gửi yêu cầu điều chỉnh"
+                disabled={isLoading || refineInput.trim().length === 0}
+                onPress={() => handleRefine()}
+              >
+                <View
+                  style={[
+                    styles.sendBtn,
+                    (isLoading || refineInput.trim().length === 0) && {
+                      opacity: 0.45,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="send"
+                    size={16}
+                    color={colors.surface.white}
+                  />
+                </View>
+              </Pressable>
+            </View>
+          </View>
 
           {toastMsg && (
             <View style={styles.toast} pointerEvents="none">
