@@ -27,8 +27,10 @@ export interface RealCraftMapProps {
   selectedId: string | null;
   region: 'Tất cả' | Region;
   selectedProvince: string | null;
+  focusCenter?: [number, number] | null;
+  focusPoints?: Array<[number, number]>;
   isDark: boolean;
-  showRouteLine?: boolean;
+  lockBounds?: boolean;
   onSelectVillage: (id: string) => void;
 }
 
@@ -228,16 +230,19 @@ export function buildLeafletHtml(): string {
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     (function () {
+      var VIETNAM_BOUNDS = L.latLngBounds([[7.0, 101.5], [24.0, 117.5]]);
       var map = L.map('map', {
         center: [15.8, 108.8],
         zoom: 5,
         minZoom: 5,
         maxZoom: 18,
-        maxBounds: [[7.0, 101.5], [24.0, 117.5]],
+        maxBounds: VIETNAM_BOUNDS,
         maxBoundsViscosity: 1.0,
         zoomControl: false,
         tap: true
       });
+      var currentLockBounds = false;
+      var activeAreaBounds = null;
 
       var baseTiles = L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
@@ -371,20 +376,17 @@ export function buildLeafletHtml(): string {
         });
       }
 
-      function renderRouteLine(villages, enabled) {
-        routeLayer.clearLayers();
-        if (!enabled) return;
-        var latLngs = (villages || [])
-          .map(function (v) { return [Number(v.lat), Number(v.lng)]; })
-          .filter(function (pt) { return isFinite(pt[0]) && isFinite(pt[1]); });
-        if (latLngs.length >= 2) {
-          L.polyline(latLngs, {
-            color: '#17634B',
-            weight: 3.5,
-            opacity: 0.85,
-            dashArray: '8, 6'
-          }).addTo(routeLayer);
+      function applyBoundsLock(shouldLock) {
+        currentLockBounds = Boolean(shouldLock);
+        if (!currentLockBounds) {
+          map.setMaxBounds(VIETNAM_BOUNDS);
+          map.setMinZoom(5);
+          return;
         }
+        var targetBounds = activeAreaBounds || map.getBounds().pad(0.15);
+        map.setMaxBounds(targetBounds);
+        var minZ = Math.max(5, Math.min(13, map.getBoundsZoom(targetBounds, true)));
+        map.setMinZoom(minZ);
       }
 
       function fitToVillages(villages, fallbackCenter, fallbackZoom) {
@@ -396,11 +398,16 @@ export function buildLeafletHtml(): string {
             return isFinite(v.lat) && isFinite(v.lng);
           });
         if (valid.length === 0) {
+          activeAreaBounds = null;
           map.setView(fallbackCenter, fallbackZoom, { animate: true });
+          if (currentLockBounds) applyBoundsLock(true);
           return;
         }
         if (valid.length === 1) {
-          map.flyTo([valid[0].lat, valid[0].lng], 13, { duration: 0.65 });
+          var singleLatLng = L.latLng(valid[0].lat, valid[0].lng);
+          activeAreaBounds = singleLatLng.toBounds(22000);
+          map.setView([valid[0].lat, valid[0].lng], 12, { animate: true });
+          if (currentLockBounds) applyBoundsLock(true);
           return;
         }
         var points = valid.map(function (v) { return [v.lat, v.lng]; });
@@ -409,7 +416,9 @@ export function buildLeafletHtml(): string {
           points.push([9.95, 114.35]);
         }
         var bounds = L.latLngBounds(points);
-        map.flyToBounds(bounds, { padding: [44, 44], maxZoom: 12, duration: 0.65 });
+        activeAreaBounds = bounds.pad(0.25);
+        map.fitBounds(bounds, { padding: [44, 44], maxZoom: 12, animate: true });
+        if (currentLockBounds) applyBoundsLock(true);
       }
 
       function handleCommand(raw) {
@@ -430,8 +439,23 @@ export function buildLeafletHtml(): string {
           renderMarkers(data.villages, data.selectedId);
           renderRouteLine(data.villages, Boolean(data.showRouteLine));
           if (data.fitBounds) {
-            fitToVillages(data.villages, data.fallbackCenter || [16.047, 107.2], data.fallbackZoom || 5);
+            if (Array.isArray(data.focusCenter) && data.focusCenter.length === 2) {
+              var fc = L.latLng(data.focusCenter[0], data.focusCenter[1]);
+              activeAreaBounds = fc.toBounds(45000);
+              map.setView(data.focusCenter, 10, { animate: true });
+              if (currentLockBounds) applyBoundsLock(true);
+            } else {
+              var fitTarget = Array.isArray(data.focusPoints) && data.focusPoints.length > 0
+                ? data.focusPoints.map(function (pt) { return { lat: pt[0], lng: pt[1] }; })
+                : data.villages;
+              fitToVillages(fitTarget, data.fallbackCenter || [15.8, 108.8], data.fallbackZoom || 5);
+            }
           }
+          if (typeof data.lockBounds === 'boolean') {
+            applyBoundsLock(data.lockBounds);
+          }
+        } else if (data.type === 'SET_LOCK') {
+          applyBoundsLock(Boolean(data.lockBounds));
         } else if (data.type === 'FOCUS_VILLAGE') {
           var target = currentVillages.find(function (v) { return v.id === data.id; });
           if (target) {

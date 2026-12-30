@@ -28,8 +28,10 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
       selectedId,
       region,
       selectedProvince,
+      focusCenter = null,
+      focusPoints,
       isDark,
-      showRouteLine,
+      lockBounds = false,
       onSelectVillage,
     },
     ref
@@ -70,6 +72,11 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
 
     useEffect(() => {
       if (!mapReady) return;
+      postCommand({ type: 'SET_LOCK', lockBounds });
+    }, [mapReady, lockBounds]);
+
+    useEffect(() => {
+      if (!mapReady) return;
       const scopeKey = `${region}__${selectedProvince ?? ''}__${villages.length}`;
       const shouldFit = prevScopeKeyRef.current !== scopeKey;
       prevScopeKeyRef.current = scopeKey;
@@ -81,10 +88,13 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         selectedId,
         showRouteLine: Boolean(showRouteLine),
         fitBounds: shouldFit,
+        focusCenter,
+        focusPoints,
+        lockBounds,
         fallbackCenter: fallback.center,
         fallbackZoom: fallback.zoom,
       });
-    }, [mapReady, villages, selectedId, region, selectedProvince, showRouteLine]);
+    }, [mapReady, villages, selectedId, region, selectedProvince, focusCenter, focusPoints, lockBounds]);
 
     const handleNativeMessage = (event: WebViewMessageEvent) => {
       try {
