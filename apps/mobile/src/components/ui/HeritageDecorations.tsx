@@ -10,10 +10,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { colors } from '@apex/shared';
+import { HERITAGE_ASSETS } from '@/constants/heritageAssets';
 import { useAppTheme } from '@/theme/useAppTheme';
 
-const TOP_CLOUDS_IMG = require('../../../assets/heritage/ai-top-clouds.jpg');
-const BOTTOM_WAVE_IMG = require('../../../assets/heritage/ai-bottom-wave.jpg');
+const TOP_CLOUDS_IMG = HERITAGE_ASSETS.topClouds;
+const BOTTOM_WAVE_IMG = HERITAGE_ASSETS.bottomWave;
 
 /**
  * Font tiếng Việt chuẩn (Playfair Display + Noto Serif) — KHÔNG fallback sang Georgia

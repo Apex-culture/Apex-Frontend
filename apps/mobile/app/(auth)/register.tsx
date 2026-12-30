@@ -69,18 +69,27 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [touched, setTouched] = useState<Record<RegisterField, boolean>>({
+    fullName: false,
+    email: false,
+    password: false,
+    confirmPassword: false,
+  });
+  const [serverError, setServerError] = useState<string | null>(null);
 
-  // Artisan-specific fields
-  const [phone, setPhone] = useState('');
-  const [craftVillageType, setCraftVillageType] = useState('');
-  const [artisanTitle, setArtisanTitle] = useState('');
-  const [proofDoc, setProofDoc] = useState<ProofDocument | null>(null);
-  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const errors = getRegisterFieldErrors({
+    fullName,
+    email,
+    password,
+    confirmPassword,
+  });
 
-  const [error, setError] = useState<string | null>(null);
+  const hasMinLen = password.length >= 8;
+  const hasLetter = /[a-zA-Z]/.test(password);
+  const hasNumber = /\d/.test(password);
 
-  const clearError = () => {
-    if (error) setError(null);
+  const markTouched = (field: RegisterField) => {
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
   };
 
   const clearServerError = () => {
@@ -148,379 +157,40 @@ export default function RegisterScreen() {
             Các trường có dấu <Text style={styles.requiredStar}>*</Text> là bắt
             buộc.
           </Text>
-        </Pressable>
-      </HeritageScreen>
-    );
-  }
-
-  // Step 2A: Member Registration Form
-  if (accountType === 'member') {
-    return (
-      <HeritageScreen showTopClouds showBottomWave>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ApexHeader
-            title="Đăng ký Thành viên"
-            onBack={() => {
-              setError(null);
-              setStep('role');
-            }}
-          />
-
-          <View style={styles.stepPillWrap}>
-            <View style={styles.stepPill}>
-              <Text style={styles.stepPillText}>
-                Bước 2 / 2 • Tài khoản Người dùng bình thường
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.introBlock}>
-            <Text style={styles.introTitle}>Tham gia cộng đồng làng nghề</Text>
-            <Text style={styles.introSubtitle}>
-              Lưu địa điểm yêu thích, chia sẻ bài viết thực tế và tạo lịch trình cùng AI.
-            </Text>
-          </View>
-
-          <View style={[styles.formCard, SOFT_SHADOW]}>
-            <View style={styles.field}>
-              <Text style={styles.label}>Họ và tên</Text>
-              <View
-                style={[
-                  styles.inputRow,
-                  focusedField === 'fullName' && styles.inputRowFocused,
-                ]}
-              >
-                <Ionicons
-                  name="person-outline"
-                  size={19}
-                  color={
-                    focusedField === 'fullName'
-                      ? colors.brand.jadeGreen
-                      : colors.text.secondary
-                  }
-                />
-                <TextInput
-                  value={fullName}
-                  onChangeText={(value) => {
-                    setFullName(value);
-                    clearError();
-                  }}
-                  onFocus={() => setFocusedField('fullName')}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="Nguyễn Minh Anh"
-                  placeholderTextColor={colors.text.secondary}
-                  style={styles.input}
-                />
-              </View>
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Email</Text>
-              <View
-                style={[
-                  styles.inputRow,
-                  focusedField === 'email' && styles.inputRowFocused,
-                ]}
-              >
-                <Ionicons
-                  name="mail-outline"
-                  size={19}
-                  color={
-                    focusedField === 'email'
-                      ? colors.brand.jadeGreen
-                      : colors.text.secondary
-                  }
-                />
-                <TextInput
-                  value={email}
-                  onChangeText={(value) => {
-                    setEmail(value);
-                    clearError();
-                  }}
-                  onFocus={() => setFocusedField('email')}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="minh.anh@apex-culture.vn"
-                  placeholderTextColor={colors.text.secondary}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  style={styles.input}
-                />
-              </View>
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Mật khẩu</Text>
-              <View
-                style={[
-                  styles.inputRow,
-                  focusedField === 'password' && styles.inputRowFocused,
-                ]}
-              >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={19}
-                  color={
-                    focusedField === 'password'
-                      ? colors.brand.jadeGreen
-                      : colors.text.secondary
-                  }
-                />
-                <TextInput
-                  value={password}
-                  onChangeText={(value) => {
-                    setPassword(value);
-                    clearError();
-                  }}
-                  onFocus={() => setFocusedField('password')}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="••••••••••"
-                  placeholderTextColor={colors.text.secondary}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  style={styles.input}
-                />
-                <Pressable onPress={() => setShowPassword((prev) => !prev)} hitSlop={8}>
-                  <Ionicons
-                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
-                    color={colors.text.secondary}
-                  />
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Xác nhận mật khẩu</Text>
-              <View
-                style={[
-                  styles.inputRow,
-                  focusedField === 'confirmPassword' && styles.inputRowFocused,
-                ]}
-              >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={19}
-                  color={
-                    focusedField === 'confirmPassword'
-                      ? colors.brand.jadeGreen
-                      : colors.text.secondary
-                  }
-                />
-                <TextInput
-                  value={confirmPassword}
-                  onChangeText={(value) => {
-                    setConfirmPassword(value);
-                    clearError();
-                  }}
-                  onFocus={() => setFocusedField('confirmPassword')}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="••••••••••"
-                  placeholderTextColor={colors.text.secondary}
-                  secureTextEntry={!showConfirmPassword}
-                  autoCapitalize="none"
-                  style={styles.input}
-                />
-                <Pressable
-                  onPress={() => setShowConfirmPassword((prev) => !prev)}
-                  hitSlop={8}
-                >
-                  <Ionicons
-                    name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
-                    color={colors.text.secondary}
-                  />
-                </Pressable>
-              </View>
-            </View>
-
-            {error && (
-              <View style={styles.errorBanner}>
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={16}
-                  color={colors.semantic.error}
-                />
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            )}
-
-            <PrimaryButton
-              label="Hoàn tất đăng ký"
-              onPress={() => void handleSubmit()}
-              loading={registerMutation.isPending}
-              style={styles.cardSubmitBtn}
-            />
-          </View>
-
-          <Pressable
-            onPress={() => router.replace('/(auth)/login')}
-            style={styles.switchLink}
-            hitSlop={6}
-          >
-            <Text style={styles.switchText}>
-              Đã có tài khoản? <Text style={styles.switchBold}>Đăng nhập</Text>
-            </Text>
-          </Pressable>
-        </KeyboardAvoidingView>
-      </HeritageScreen>
-    );
-  }
-
-  // Step 2B: Artisan Registration Form
-  return (
-    <HeritageScreen showTopClouds showBottomWave>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ApexHeader
-          title="Đăng ký Nghệ nhân"
-          onBack={() => {
-            setError(null);
-            setStep('role');
-          }}
-        />
-
-        <View style={styles.stepPillWrap}>
-          <View style={styles.artisanStepPill}>
-            <Text style={styles.artisanStepPillText}>Bước 2 / 2 • </Text>
-            <Ionicons name="star" size={12} color={colors.brand.gold} />
-            <Text style={styles.artisanStepPillText}>
-              {' '}
-              Xác thực Nghệ nhân & Xưởng nghề
-            </Text>
-          </View>
         </View>
 
         <View style={[styles.formCard, SOFT_SHADOW]}>
           {/* Họ và tên */}
           <View style={styles.field}>
-            <Text style={styles.label}>Họ và tên</Text>
-            <View
-              style={[
-                styles.plainInputWrap,
-                focusedField === 'aFullName' && styles.inputRowFocused,
-              ]}
-            >
+            <Text style={styles.label}>
+              Họ và tên <Text style={styles.requiredStar}>*</Text>
+            </Text>
+            <View style={[styles.inputRow, getInputStateStyle('fullName')]}>
+              <Ionicons
+                name="person-outline"
+                size={18}
+                color={
+                  touched.fullName && errors.fullName
+                    ? colors.semantic.error
+                    : colors.text.secondary
+                }
+              />
               <TextInput
                 value={fullName}
                 onChangeText={(value) => {
                   setFullName(value);
                   clearServerError();
                 }}
-                onFocus={() => setFocusedField('aFullName')}
-                onBlur={() => setFocusedField(null)}
-                placeholder="Trần Văn Bảy"
+                onBlur={() => markTouched('fullName')}
+                placeholder="Nguyễn Minh Anh"
                 placeholderTextColor={colors.text.secondary}
                 style={styles.input}
               />
-            </View>
-          </View>
-
-          {/* Email + Phone Row */}
-          <View style={styles.twoColRow}>
-            <View style={[styles.field, styles.halfCol]}>
-              <Text style={styles.label}>Email</Text>
-              <View
-                style={[
-                  styles.plainInputWrap,
-                  focusedField === 'aEmail' && styles.inputRowFocused,
-                ]}
-              >
-                <TextInput
-                  value={email}
-                  onChangeText={(value) => {
-                    setEmail(value);
-                    clearError();
-                  }}
-                  onFocus={() => setFocusedField('aEmail')}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="gom.tranbay@thanhha.vn"
-                  placeholderTextColor={colors.text.secondary}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  style={styles.inputCompact}
-                />
-              </View>
-            </View>
-
-            <View style={[styles.field, styles.halfCol]}>
-              <Text style={styles.label}>Số điện thoại</Text>
-              <View
-                style={[
-                  styles.plainInputWrap,
-                  focusedField === 'aPhone' && styles.inputRowFocused,
-                ]}
-              >
-                <TextInput
-                  value={phone}
-                  onChangeText={(value) => {
-                    setPhone(value);
-                    clearError();
-                  }}
-                  onFocus={() => setFocusedField('aPhone')}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="0905 412 868"
-                  placeholderTextColor={colors.text.secondary}
-                  keyboardType="phone-pad"
-                  style={styles.inputCompact}
-                />
-              </View>
-            </View>
-          </View>
-
-          {/* Password + Confirm Password Row */}
-          <View style={styles.twoColRow}>
-            <View style={[styles.field, styles.halfCol]}>
-              <Text style={styles.label}>Mật khẩu</Text>
-              <View
-                style={[
-                  styles.plainInputWrap,
-                  focusedField === 'aPassword' && styles.inputRowFocused,
-                ]}
-              >
-                <TextInput
-                  value={password}
-                  onChangeText={(value) => {
-                    setPassword(value);
-                    clearError();
-                  }}
-                  onFocus={() => setFocusedField('aPassword')}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="••••••••"
-                  placeholderTextColor={colors.text.secondary}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  style={styles.inputCompact}
-                />
-                <Pressable onPress={() => setShowPassword((prev) => !prev)} hitSlop={6}>
-                  <Ionicons
-                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={17}
-                    color={colors.text.secondary}
-                  />
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={[styles.field, styles.halfCol]}>
-              <Text style={styles.label}>Xác nhận mật khẩu</Text>
-              <View
-                style={[
-                  styles.plainInputWrap,
-                  focusedField === 'aConfirmPassword' && styles.inputRowFocused,
-                ]}
-              >
-                <TextInput
-                  value={confirmPassword}
-                  onChangeText={(value) => {
-                    setConfirmPassword(value);
-                    clearError();
-                  }}
-                  onFocus={() => setFocusedField('aConfirmPassword')}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="••••••••"
-                  placeholderTextColor={colors.text.secondary}
-                  secureTextEntry={!showConfirmPassword}
-                  autoCapitalize="none"
-                  style={styles.inputCompact}
+              {touched.fullName && !errors.fullName && (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={18}
+                  color={colors.brand.jadeGreen}
                 />
               )}
             </View>
@@ -531,22 +201,27 @@ export default function RegisterScreen() {
 
           {/* Email */}
           <View style={styles.field}>
-            <Text style={styles.label}>Loại hình nghề & Làng nghề</Text>
-            <View
-              style={[
-                styles.plainInputWrap,
-                focusedField === 'aCraftVillage' && styles.inputRowFocused,
-              ]}
-            >
+            <Text style={styles.label}>
+              Email <Text style={styles.requiredStar}>*</Text>
+            </Text>
+            <View style={[styles.inputRow, getInputStateStyle('email')]}>
+              <Ionicons
+                name="mail-outline"
+                size={18}
+                color={
+                  touched.email && errors.email
+                    ? colors.semantic.error
+                    : colors.text.secondary
+                }
+              />
               <TextInput
                 value={email}
                 onChangeText={(value) => {
                   setEmail(value);
                   clearServerError();
                 }}
-                onFocus={() => setFocusedField('aCraftVillage')}
-                onBlur={() => setFocusedField(null)}
-                placeholder="VD: Nghề Gốm — Làng gốm Thanh Hà (Quảng Nam)"
+                onBlur={() => markTouched('email')}
+                placeholder="minh.anh@apex-culture.vn"
                 placeholderTextColor={colors.text.secondary}
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -567,22 +242,27 @@ export default function RegisterScreen() {
 
           {/* Mật khẩu */}
           <View style={styles.field}>
-            <Text style={styles.label}>Chức danh / Nghệ nhân chuyên môn</Text>
-            <View
-              style={[
-                styles.plainInputWrap,
-                focusedField === 'aTitle' && styles.inputRowFocused,
-              ]}
-            >
+            <Text style={styles.label}>
+              Mật khẩu <Text style={styles.requiredStar}>*</Text>
+            </Text>
+            <View style={[styles.inputRow, getInputStateStyle('password')]}>
+              <Ionicons
+                name="lock-closed-outline"
+                size={18}
+                color={
+                  touched.password && errors.password
+                    ? colors.semantic.error
+                    : colors.text.secondary
+                }
+              />
               <TextInput
                 value={password}
                 onChangeText={(value) => {
                   setPassword(value);
                   clearServerError();
                 }}
-                onFocus={() => setFocusedField('aTitle')}
-                onBlur={() => setFocusedField(null)}
-                placeholder="Nghệ nhân làm gốm"
+                onBlur={() => markTouched('password')}
+                placeholder="Tối thiểu 8 ký tự"
                 placeholderTextColor={colors.text.secondary}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
@@ -788,7 +468,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: colors.brand.deepGreen,
   },
@@ -796,45 +476,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 50,
-    backgroundColor: '#F8F4E8',
-    borderWidth: 1.5,
+    height: 46,
+    backgroundColor: colors.surface.cream,
+    borderWidth: 1.25,
     borderColor: colors.border.subtle,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-  },
-  plainInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 48,
-    backgroundColor: '#F8F4E8',
-    borderWidth: 1.5,
-    borderColor: colors.border.subtle,
-    borderRadius: 16,
+    borderRadius: radii.md,
     paddingHorizontal: 13,
   },
-  inputRowFocused: {
-    backgroundColor: '#FFFFFF',
-    borderColor: colors.brand.jadeGreen,
-    ...Platform.select({
-      web: {
-        boxShadow: '0 0 0 3.5px rgba(23, 99, 75, 0.13)',
-      },
-      default: {
-        shadowColor: colors.brand.jadeGreen,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.14,
-        shadowRadius: 8,
-        elevation: 2,
-      },
-    }),
+  inputRowError: {
+    borderColor: colors.semantic.error,
+    backgroundColor: '#FFF9F8',
   },
-  input: {
-    flex: 1,
-    fontSize: 15.5,
-    color: colors.text.primary,
-    paddingVertical: 0,
+  inputRowValid: {
+    borderColor: colors.brand.jadeGreen,
   },
   input: {
     flex: 1,
