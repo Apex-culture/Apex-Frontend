@@ -4,38 +4,28 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  BookOpen,
-  CheckCircle2,
+  BadgeCheck,
+  Flag,
   Landmark,
   LayoutDashboard,
   LogOut,
-  ShieldCheck,
-  UserCircle2,
   Users,
 } from 'lucide-react';
-import { BRAND_INFO, type UiDemoState } from '@apex/shared';
+import { BRAND_INFO } from '@apex/shared';
 import { useAdminStore } from '@/services/AdminStoreContext';
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Tổng quan CMS', icon: LayoutDashboard },
-  { href: '/moderation', label: 'Duyệt đóng góp', icon: CheckCircle2 },
-  { href: '/artisans', label: 'Nghệ nhân (Assisted)', icon: Users },
-  { href: '/villages', label: 'Làng nghề & Nguồn', icon: Landmark },
-  { href: '/quizzes', label: 'Thuật ngữ & Quiz', icon: BookOpen },
-];
-
-const UI_STATES: Array<{ value: UiDemoState; label: string }> = [
-  { value: 'loaded', label: 'Loaded' },
-  { value: 'loading', label: 'Loading' },
-  { value: 'empty', label: 'Empty' },
-  { value: 'error', label: 'Error' },
+  { href: '/', label: 'Tổng quan', icon: LayoutDashboard },
+  { href: '/artisans', label: 'Tick Nghệ nhân', icon: BadgeCheck },
+  { href: '/users', label: 'Người dùng', icon: Users },
+  { href: '/moderation', label: 'Báo cáo', icon: Flag },
+  { href: '/villages', label: 'Làng nghề & Video', icon: Landmark },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session, isHydrating, logoutAdmin, uiState, setUiState, contributions } =
-    useAdminStore();
+  const { session, isHydrating, logoutAdmin } = useAdminStore();
 
   useEffect(() => {
     if (pathname !== '/login' && !isHydrating && !session) {
@@ -49,7 +39,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (isHydrating || !session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF6E9] text-sm font-medium text-[#183F32]">
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F6F4] text-sm font-medium text-[#183F32]">
         Đang xác thực phiên Quản trị viên...
       </div>
     );
@@ -60,137 +50,86 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     router.replace('/login');
   };
 
-  const pendingCount = contributions.filter(
-    (c) => c.status === 'PENDING' || c.status === 'REVISION_REQUESTED'
-  ).length;
+  const initials = (session.name || 'AD')
+    .split(' ')
+    .filter(Boolean)
+    .slice(-2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('');
 
   return (
-    <div className="flex min-h-screen bg-[#FAF6E9]">
-      {/* Sidebar Imperial Jade */}
-      <aside className="flex w-68 shrink-0 flex-col border-r border-[#D6B85A]/30 bg-[#183F32] text-[#FFFDF5]">
-        <div className="border-b border-[#D6B85A]/25 px-6 py-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D6B85A] bg-[#17634B] font-heritage text-xl font-bold text-[#D6B85A]">
-              A
-            </div>
-            <div>
-              <p className="font-heritage text-xl font-bold tracking-wide text-[#FFFDF5]">
-                {BRAND_INFO.name} CMS
-              </p>
-              <p className="text-[11px] text-[#D6B85A]">{BRAND_INFO.slogan}</p>
-            </div>
+    <div className="flex min-h-screen flex-col bg-[#F5F6F4] text-[#17211C]">
+      {/* Clean SaaS Topbar (Phương án 2) */}
+      <header className="sticky top-0 z-30 border-b border-[#E3E7E4] bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 md:px-8">
+          {/* Brand + Horizontal Navigation */}
+          <div className="flex min-w-0 items-center gap-6">
+            <Link href="/" className="flex shrink-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#143025] font-heritage text-base font-bold text-[#F3E6C3]">
+                A
+              </div>
+              <span className="hidden text-sm font-bold tracking-tight text-[#143025] sm:inline">
+                {BRAND_INFO.name} Admin
+              </span>
+            </Link>
+
+            <nav className="flex items-center gap-1 overflow-x-auto">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active =
+                  item.href === '/'
+                    ? pathname === '/'
+                    : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      active
+                        ? 'bg-[#E8F4EF] text-[#17634B]'
+                        : 'text-[#5A6761] hover:bg-[#F5F6F4] hover:text-[#143025]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
           </div>
-          <div className="mt-4 rounded-xl border border-[#D6B85A]/30 bg-[#17634B]/60 px-3 py-2 text-xs text-[#FAF6E9]">
-            <div className="flex items-center gap-1.5 font-semibold text-[#D6B85A]">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Định vị Phi thương mại
+
+          {/* Right User Menu */}
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="hidden items-center gap-2 sm:flex">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#143025] text-xs font-bold text-white">
+                {initials || 'AD'}
+              </div>
+              <div className="leading-tight">
+                <p className="max-w-[140px] truncate text-xs font-semibold text-[#143025]">
+                  {session.name}
+                </p>
+                <p className="max-w-[140px] truncate text-[11px] text-[#64736B]">
+                  {session.email}
+                </p>
+              </div>
             </div>
-            <p className="mt-0.5 text-[11px] opacity-90">
-              Bắt buộc xác thực đồng thuận (consent_verified) trước khi xuất bản.
-            </p>
+
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="flex items-center gap-1.5 rounded-lg border border-[#E3E7E4] bg-white px-3 py-1.5 text-xs font-semibold text-[#5A6761] transition hover:border-[#C0392B]/40 hover:bg-[#FDECEC] hover:text-[#C0392B]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Đăng xuất</span>
+            </button>
           </div>
         </div>
-
-        <nav className="flex-1 space-y-1.5 px-3 py-5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition ${
-                  active
-                    ? 'border border-[#D6B85A]/60 bg-[#17634B] text-[#FFFDF5] shadow-sm'
-                    : 'text-[#FAF6E9]/80 hover:bg-[#17634B]/40 hover:text-[#FFFDF5]'
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-4 w-4 text-[#D6B85A]" />
-                  {item.label}
-                </span>
-                {item.href === '/moderation' && pendingCount > 0 && (
-                  <span className="rounded-full bg-[#D6B85A] px-2 py-0.5 text-xs font-bold text-[#183F32]">
-                    {pendingCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-[#D6B85A]/20 p-4">
-          <div className="mb-3 rounded-xl bg-[#17634B]/40 px-3 py-2.5 text-xs">
-            <p className="font-semibold text-[#FFFDF5]">
-              {session?.name ?? 'Chưa đăng nhập'}
-            </p>
-            <p className="text-[#FAF6E9]/70">{session?.email ?? 'Admin Demo'}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            className="flex w-full items-center justify-center gap-2 rounded-full border border-[#D6B85A]/40 px-3 py-2 text-xs font-medium text-[#FAF6E9] transition hover:bg-[#17634B]"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Đăng xuất CMS
-          </button>
-        </div>
-      </aside>
+      </header>
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6DEC5] bg-[#FFFDF5] px-8 py-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#A96F4C]">
-              Cổng Quản trị Di sản · Chỉ dành cho Admin
-            </p>
-            <h1 className="font-heritage text-xl font-bold text-[#183F32]">
-              Hệ thống Assisted CMS & Kiểm duyệt Đồng thuận
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {/* 4-State UI Demo Switcher */}
-            <div className="flex items-center gap-2 rounded-full border border-[#E6DEC5] bg-[#FAF6E9] p-1">
-              <span className="pl-2.5 text-xs font-medium text-[#5C6660]">
-                Test 4 trạng thái UI:
-              </span>
-              {UI_STATES.map((st) => (
-                <button
-                  key={st.value}
-                  type="button"
-                  onClick={() => setUiState(st.value)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                    uiState === st.value
-                      ? 'bg-[#17634B] text-[#FFFDF5]'
-                      : 'text-[#183F32] hover:bg-[#F3EBD3]'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Top-Right Username & Log Out */}
-            <div className="flex items-center gap-2 rounded-full border border-[#E6DEC5] bg-[#FAF6E9] py-1 pl-3 pr-1.5">
-              <UserCircle2 className="h-4 w-4 text-[#17634B]" />
-              <span className="max-w-[160px] truncate text-xs font-semibold text-[#183F32]">
-                {session.name}
-              </span>
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="flex items-center gap-1.5 rounded-full border border-[#C0392B]/40 bg-[#C0392B]/10 px-3 py-1 text-xs font-semibold text-[#C0392B] transition hover:bg-[#C0392B] hover:text-[#FFFDF5]"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Đăng xuất
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <main className="flex-1 p-8">{children}</main>
-      </div>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-6 md:px-8">
+        {children}
+      </main>
     </div>
   );
 }
