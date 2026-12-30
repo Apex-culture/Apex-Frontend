@@ -125,10 +125,155 @@ export interface AdminVillageDto {
   slug: string;
   province: string;
   region: 'NORTH' | 'CENTRAL' | 'SOUTH';
+  address?: string | null;
+  craftType?: { id: string; name: string; slug: string } | null;
   shortDescription?: string | null;
+  openingHours?: string | null;
   thumbnailUrl?: string | null;
   isVerified?: boolean;
   status?: string;
+}
+
+export interface AdminCraftTypeDto {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export function listAdminCraftTypesApi(token?: string | null) {
+  return adminFetch<AdminCraftTypeDto[]>(
+    '/admin/craft-types',
+    { method: 'GET' },
+    token
+  );
+}
+
+export function createAdminVillageApi(
+  body: {
+    name: string;
+    craftTypeId: string;
+    province: string;
+    region: 'NORTH' | 'CENTRAL' | 'SOUTH';
+    address: string;
+    shortDescription?: string;
+    openingHours?: string;
+    thumbnailUrl?: string;
+    isVerified?: boolean;
+  },
+  token?: string | null
+) {
+  return adminFetch<AdminVillageDto>(
+    '/admin/villages',
+    { method: 'POST', body: JSON.stringify(body) },
+    token
+  );
+}
+
+export function updateAdminVillageApi(
+  id: string,
+  body: Partial<{
+    name: string;
+    craftTypeId: string;
+    province: string;
+    region: 'NORTH' | 'CENTRAL' | 'SOUTH';
+    address: string;
+    shortDescription: string;
+    openingHours: string;
+    thumbnailUrl: string;
+    isVerified: boolean;
+  }>,
+  token?: string | null
+) {
+  return adminFetch<AdminVillageDto>(
+    `/admin/villages/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(body) },
+    token
+  );
+}
+
+export function deleteAdminVillageApi(id: string, token?: string | null) {
+  return adminFetch<{ id: string }>(
+    `/admin/villages/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    token
+  );
+}
+
+export function createAdminVillageMediaApi(
+  body: {
+    villageId: string;
+    mediaType: 'IMAGE' | 'VIDEO';
+    category?: string;
+    title?: string;
+    caption?: string;
+    url: string;
+    thumbnailUrl?: string;
+    duration?: string;
+    licenseCredit?: string;
+  },
+  token?: string | null
+) {
+  return adminFetch<AdminVillageMediaDto>(
+    '/admin/village-media',
+    { method: 'POST', body: JSON.stringify(body) },
+    token
+  );
+}
+
+export function updateAdminVillageMediaApi(
+  id: string,
+  body: Partial<{
+    villageId: string;
+    category: string;
+    title: string;
+    caption: string;
+    url: string;
+    thumbnailUrl: string;
+    duration: string;
+    licenseCredit: string;
+    isActive: boolean;
+  }>,
+  token?: string | null
+) {
+  return adminFetch<{ id: string }>(
+    `/admin/village-media/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(body) },
+    token
+  );
+}
+
+export function deleteAdminVillageMediaApi(id: string, token?: string | null) {
+  return adminFetch<{ deleted: boolean; id: string }>(
+    `/admin/village-media/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    token
+  );
+}
+
+export async function uploadAdminFileApi(
+  file: File,
+  folder: 'villages' | 'posts' | 'avatars' | 'general' = 'villages',
+  token?: string | null
+): Promise<{ url: string; mediaType: 'IMAGE' | 'VIDEO' | 'DOCUMENT' }> {
+  const authToken = token ?? getStoredToken();
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+  const response = await fetch(
+    `${API_BASE_URL}/uploads?folder=${encodeURIComponent(folder)}`,
+    {
+      method: 'POST',
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+      body: formData,
+    }
+  );
+  const payload = (await response.json().catch(() => null)) as ApiEnvelope<{
+    url: string;
+    mediaType: 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+  }> | null;
+  if (!response.ok || !payload?.data) {
+    throw new Error('Upload tệp lên Cloudinary thất bại.');
+  }
+  return payload.data;
 }
 
 export function getAdminSummaryApi(token?: string | null) {
