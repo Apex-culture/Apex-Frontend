@@ -59,8 +59,17 @@ const INTEREST_OPTIONS = [
   'Đi cùng gia đình',
 ] as const;
 
+const DEPARTURE_PRESETS = ['TP.HCM', 'Hà Nội', 'Đà Nẵng', 'Hội An'] as const;
+const TRANSPORT_OPTIONS = [
+  'Xe máy',
+  'Ô tô',
+  'Xe khách',
+  'Tàu hỏa / Máy bay',
+  'Xe đạp / Đi bộ',
+] as const;
+
 const DEFAULT_HERO_IMG =
-  'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=900&q=80';
+  'https://res.cloudinary.com/czu1wgln/image/upload/v1798599335/apex/seed/seed-18-796f7a082d.jpg';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -107,6 +116,19 @@ export default function AiPlannerScreen() {
     'Tìm hiểu văn hóa',
   ]);
   const [customInterest, setCustomInterest] = useState('');
+  const [departureLocation, setDepartureLocation] = useState('TP.HCM');
+  const [startTime, setStartTime] = useState('08:00');
+  const [endTime, setEndTime] = useState('17:00');
+  const [participantsCount, setParticipantsCount] = useState(2);
+  const [transportMode, setTransportMode] = useState<string>('Xe máy');
+  const [diningPreference, setDiningPreference] = useState('');
+  const [restPreference, setRestPreference] = useState('');
+  const [extraVillageIds, setExtraVillageIds] = useState<string[]>(
+    params.villageId && UUID_REGEX.test(params.villageId)
+      ? [params.villageId]
+      : [],
+  );
+  const [desiredPlacesText, setDesiredPlacesText] = useState('');
 
   // Result / refinement state (Right screen — AV-22)
   const [isLoading, setIsLoading] = useState(false);
@@ -188,7 +210,11 @@ export default function AiPlannerScreen() {
   };
 
   const requestItinerary = useCallback(
-    async (promptText: string, prevHistory: HistoryEntry[]) => {
+    async (
+      promptText: string,
+      prevHistory: HistoryEntry[],
+      overrideIntake?: Parameters<typeof AiPlannerService.chat>[0]['intake'],
+    ) => {
       const trimmed = promptText.trim();
       if (!trimmed || isLoading) return;
 
@@ -203,6 +229,7 @@ export default function AiPlannerScreen() {
           villageId: UUID_REGEX.test(selectedVillage.id)
             ? selectedVillage.id
             : undefined,
+          intake: overrideIntake,
           history: prevHistory.slice(-4),
         });
 
@@ -228,6 +255,12 @@ export default function AiPlannerScreen() {
     [isLoading, selectedVillage.id],
   );
 
+  const toggleExtraVillage = (id: string) => {
+    setExtraVillageIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
   const handleGenerateFromForm = () => {
     const finalDuration = customDuration.trim() || duration;
     const finalBudget = customBudget.trim() || budget;
@@ -235,17 +268,47 @@ export default function AiPlannerScreen() {
       ...interests,
       ...(customInterest.trim() ? [customInterest.trim()] : []),
     ];
+    const desiredIds = Array.from(
+      new Set(
+        [
+          UUID_REGEX.test(selectedVillage.id) ? selectedVillage.id : '',
+          ...extraVillageIds,
+        ].filter((id) => UUID_REGEX.test(id)),
+      ),
+    );
+    const desiredPlaces = desiredPlacesText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const intakePayload = {
+      departureLocation: departureLocation.trim() || undefined,
+      startTime: startTime.trim() || undefined,
+      endTime: endTime.trim() || undefined,
+      participantsCount,
+      budget: finalBudget === 'Linh hoạt' ? 'Linh hoạt' : finalBudget,
+      transportMode,
+      diningPreference: diningPreference.trim() || undefined,
+      restPreference: restPreference.trim() || undefined,
+      activityInterests: allInterests.length > 0 ? allInterests : undefined,
+      desiredVillageIds: desiredIds.length > 0 ? desiredIds : undefined,
+      desiredPlaces: desiredPlaces.length > 0 ? desiredPlaces : undefined,
+    };
+
     const interestStr =
       allInterests.length > 0
-        ? `, ưu tiên trải nghiệm: ${allInterests.join(', ')}`
+        ? `, ưu tiên: ${allInterests.join(', ')}`
         : '';
     const budgetStr =
       finalBudget === 'Linh hoạt'
         ? ', ngân sách linh hoạt'
         : `, ngân sách ${finalBudget.replace('≤ ', '')}`;
-    const prompt = `Lên lịch tham quan ${selectedVillage.name} ${finalDuration}${budgetStr}${interestStr}.`;
+    const departStr = departureLocation.trim()
+      ? ` từ ${departureLocation.trim()}`
+      : '';
+    const prompt = `Lên lịch trình tối ưu lộ trình${departStr} đi ${selectedVillage.name} (${finalDuration}, ${startTime}-${endTime}, ${participantsCount} người, phương tiện ${transportMode})${budgetStr}${interestStr}.`;
     setHistory([]);
-    requestItinerary(prompt, []);
+    void requestItinerary(prompt, [], intakePayload);
   };
 
   const handleRefine = (customText?: string) => {
@@ -566,6 +629,235 @@ export default function AiPlannerScreen() {
                   style={styles.formInput}
                 />
               </View>
+
+              <View style={styles.divider} />
+
+              {/* Điểm xuất phát */}
+              <View style={styles.formBlock}>
+                <View style={styles.rowLeft}>
+                  <Ionicons
+                    name="navigate-outline"
+                    size={19}
+                    color={colors.brand.deepGreen}
+                  />
+                  <Text style={styles.rowLabel}>Điểm xuất phát</Text>
+                </View>
+                <View style={styles.chipWrap}>
+                  {DEPARTURE_PRESETS.map((city) => {
+                    const active = departureLocation.trim() === city;
+                    return (
+                      <Pressable
+                        key={city}
+                        onPress={() => setDepartureLocation(city)}
+                      >
+                        <View
+                          style={[
+                            styles.selectPill,
+                            active && styles.selectPillActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.selectPillText,
+                              active && styles.selectPillTextActive,
+                            ]}
+                          >
+                            {city}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <TextInput
+                  value={departureLocation}
+                  onChangeText={setDepartureLocation}
+                  placeholder="Nhập điểm xuất phát (vd: Quận 1 TP.HCM, Hoàn Kiếm...)"
+                  placeholderTextColor={colors.text.secondary}
+                  style={styles.formInput}
+                />
+              </View>
+
+              <View style={styles.divider} />
+
+              {/* Thời gian bắt đầu - kết thúc & Số người */}
+              <View style={styles.formBlock}>
+                <View style={styles.rowLeft}>
+                  <Ionicons
+                    name="time-outline"
+                    size={19}
+                    color={colors.brand.deepGreen}
+                  />
+                  <Text style={styles.rowLabel}>
+                    Khung giờ & Số người tham gia
+                  </Text>
+                </View>
+                <View style={styles.inlineInputsRow}>
+                  <TextInput
+                    value={startTime}
+                    onChangeText={setStartTime}
+                    placeholder="Bắt đầu (08:00)"
+                    placeholderTextColor={colors.text.secondary}
+                    style={[styles.formInput, { flex: 1 }]}
+                  />
+                  <TextInput
+                    value={endTime}
+                    onChangeText={setEndTime}
+                    placeholder="Kết thúc (17:00)"
+                    placeholderTextColor={colors.text.secondary}
+                    style={[styles.formInput, { flex: 1 }]}
+                  />
+                </View>
+                <View style={styles.stepperRow}>
+                  <Text style={styles.stepperLabel}>
+                    Số người tham gia:
+                  </Text>
+                  <View style={styles.stepperControls}>
+                    <Pressable
+                      onPress={() =>
+                        setParticipantsCount((c) => Math.max(1, c - 1))
+                      }
+                      style={styles.stepperBtn}
+                    >
+                      <Ionicons
+                        name="remove"
+                        size={16}
+                        color={colors.brand.deepGreen}
+                      />
+                    </Pressable>
+                    <Text style={styles.stepperValue}>
+                      {participantsCount}
+                    </Text>
+                    <Pressable
+                      onPress={() =>
+                        setParticipantsCount((c) => Math.min(50, c + 1))
+                      }
+                      style={styles.stepperBtn}
+                    >
+                      <Ionicons
+                        name="add"
+                        size={16}
+                        color={colors.brand.deepGreen}
+                      />
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
+              {/* Phương tiện di chuyển */}
+              <View style={styles.formBlock}>
+                <View style={styles.rowLeft}>
+                  <Ionicons
+                    name="car-outline"
+                    size={19}
+                    color={colors.brand.deepGreen}
+                  />
+                  <Text style={styles.rowLabel}>Phương tiện di chuyển</Text>
+                </View>
+                <View style={styles.chipWrap}>
+                  {TRANSPORT_OPTIONS.map((mode) => {
+                    const active = transportMode === mode;
+                    return (
+                      <Pressable
+                        key={mode}
+                        onPress={() => setTransportMode(mode)}
+                      >
+                        <View
+                          style={[
+                            styles.selectPill,
+                            active && styles.selectPillActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.selectPillText,
+                              active && styles.selectPillTextActive,
+                            ]}
+                          >
+                            {mode}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
+              {/* Nhu cầu ăn uống, nghỉ ngơi & Địa điểm kết hợp */}
+              <View style={styles.formBlock}>
+                <View style={styles.rowLeft}>
+                  <Ionicons
+                    name="restaurant-outline"
+                    size={19}
+                    color={colors.brand.deepGreen}
+                  />
+                  <Text style={styles.rowLabel}>
+                    Ăn uống, nghỉ ngơi & điểm kết hợp
+                  </Text>
+                </View>
+                <TextInput
+                  value={diningPreference}
+                  onChangeText={setDiningPreference}
+                  placeholder="Nhu cầu ăn uống (vd: món địa phương, chay, quán bình dân...)"
+                  placeholderTextColor={colors.text.secondary}
+                  style={styles.formInput}
+                />
+                <TextInput
+                  value={restPreference}
+                  onChangeText={setRestPreference}
+                  placeholder="Nhu cầu nghỉ ngơi (vd: nghỉ trưa 1 tiếng, homestay gần làng...)"
+                  placeholderTextColor={colors.text.secondary}
+                  style={styles.formInput}
+                />
+                <TextInput
+                  value={desiredPlacesText}
+                  onChangeText={setDesiredPlacesText}
+                  placeholder="Địa điểm khác muốn ghé (cách nhau dấu phẩy)"
+                  placeholderTextColor={colors.text.secondary}
+                  style={styles.formInput}
+                />
+                {availableVillages.filter((v) => UUID_REGEX.test(v.id)).length >
+                  1 && (
+                  <View style={styles.chipWrap}>
+                    {availableVillages
+                      .filter(
+                        (v) =>
+                          UUID_REGEX.test(v.id) &&
+                          v.id !== selectedVillage.id,
+                      )
+                      .slice(0, 5)
+                      .map((v) => {
+                        const active = extraVillageIds.includes(v.id);
+                        return (
+                          <Pressable
+                            key={v.id}
+                            onPress={() => toggleExtraVillage(v.id)}
+                          >
+                            <View
+                              style={[
+                                styles.selectPill,
+                                active && styles.selectPillActive,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.selectPillText,
+                                  active && styles.selectPillTextActive,
+                                ]}
+                              >
+                                + {v.name}
+                              </Text>
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                  </View>
+                )}
+              </View>
             </View>
 
             {/* Primary CTA */}
@@ -782,6 +1074,18 @@ export default function AiPlannerScreen() {
 
                   {/* Detailed Timeline */}
                   <View style={styles.cardBody}>
+                    {resultData.routeSummary ? (
+                      <View style={styles.routeBanner}>
+                        <Ionicons
+                          name="map-outline"
+                          size={16}
+                          color={colors.brand.jadeGreen}
+                        />
+                        <Text style={styles.routeBannerText}>
+                          Tuyến tối ưu: {resultData.routeSummary}
+                        </Text>
+                      </View>
+                    ) : null}
                     <Text style={styles.cardHeading}>Lịch trình chi tiết</Text>
 
                     <View style={styles.timeline}>
@@ -1492,5 +1796,60 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: colors.surface.white,
+  },
+  inlineInputsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  stepperLabel: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+  },
+  stepperControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  stepperBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surface.cream,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    minWidth: 22,
+    textAlign: 'center',
+  },
+  routeBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: colors.surface.jadeTint,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.brand.jadeGreen,
+    padding: 10,
+    marginBottom: 10,
+  },
+  routeBannerText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+    lineHeight: 18,
   },
 });

@@ -1,6 +1,6 @@
 import { requestData } from '../http/httpClient';
 
-export const AI_PROMPT_MAX_LENGTH = 500;
+export const AI_PROMPT_MAX_LENGTH = 1200;
 
 export interface AiItinerarySlotDto {
   period: 'morning' | 'noon' | 'afternoon';
@@ -22,6 +22,28 @@ export interface AiVillageRefDto {
   estimatedCost?: string | number | null;
 }
 
+export interface AiRouteStopDto {
+  order: number;
+  name: string;
+  province: string;
+  villageSlug: string;
+  distanceFromPrevKm: number | null;
+}
+
+export interface TripIntakePayload {
+  departureLocation?: string;
+  startTime?: string;
+  endTime?: string;
+  participantsCount?: number;
+  budget?: string;
+  transportMode?: string;
+  diningPreference?: string;
+  restPreference?: string;
+  activityInterests?: string[];
+  desiredVillageIds?: string[];
+  desiredPlaces?: string[];
+}
+
 export interface AiChatResponseDto {
   reply: string;
   mode: 'gemini' | 'mock';
@@ -29,10 +51,15 @@ export interface AiChatResponseDto {
   itinerary: AiItinerarySlotDto[];
   villages: AiVillageRefDto[];
   suggestedVillages: AiVillageRefDto[];
+  routeOrder?: AiRouteStopDto[];
+  routeSummary?: string;
   preferences: {
     region: 'NORTH' | 'CENTRAL' | 'SOUTH' | null;
     durationLabel: string;
     budgetText: string | null;
+    departureLocation?: string | null;
+    transportMode?: string | null;
+    participantsCount?: number | null;
   };
 }
 
@@ -40,6 +67,7 @@ export interface SendAiChatPayload {
   content: string;
   villageId?: string;
   sessionId?: string;
+  intake?: TripIntakePayload;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
 }
 
