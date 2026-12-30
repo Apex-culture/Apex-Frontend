@@ -137,6 +137,9 @@ function sanitizeServerMessage(
 
   // Strip accidental stack traces or multi-line technical dumps
   const singleLine = rawMessage.split(/\r?\n/)[0]?.trim() ?? '';
+  if (singleLine.toLowerCase() === 'invalid credentials') {
+    return 'Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.';
+  }
   return singleLine || 'Yêu cầu không thành công, vui lòng thử lại.';
 }
 

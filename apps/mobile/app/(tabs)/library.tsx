@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Image,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -10,11 +11,13 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radii, type LibraryMediaType } from '@apex/shared';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as ExpoLinking from 'expo-linking';
+import { colors, radii, type UiDemoState } from '@apex/shared';
 import {
   ApexIcon,
-  FilterChip,
   HeritageMobileCanvas,
+  HybridFilterBar,
   SERIF_FONT,
   SOFT_SHADOW,
   StateContainer,
@@ -23,44 +26,79 @@ import {
   useResponsive,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
+import {
+  VillageService,
+  type PublicLibraryMediaDto,
+} from '@/services/api/village.service';
 import { useAppTheme } from '@/theme/useAppTheme';
 
-const TABS: Array<'Tất cả' | LibraryMediaType | 'Thuật ngữ'> = [
-  'Tất cả',
-  'Video',
-  'Hình ảnh',
-  'Tài liệu',
-  'Thuật ngữ',
-];
+const TABS = ['Tất cả', 'Video', 'Hình ảnh', 'Thuật ngữ'] as const;
+type LibraryTab = (typeof TABS)[number];
 
 export default function LibraryScreen() {
   const router = useRouter();
-  const {
-    libraryMedia,
-    glossary,
-    user,
-    toggleSaveMedia,
-    uiState,
-    setUiState,
-  } = useMobileStore();
+  const { glossary, user, toggleSaveMedia } = useMobileStore();
   const theme = useAppTheme();
-  const [activeTab, setActiveTab] = useState<
-    'Tất cả' | LibraryMediaType | 'Thuật ngữ'
-  >('Tất cả');
   const { screenPadding, maxContentWidth } = useResponsive();
   const { contentPaddingBottom } = useFloatingTabBarSpacing();
+  const insets = useSafeAreaInsets();
 
-  const filteredMedia = libraryMedia.filter(
-    (item) => activeTab === 'Tất cả' || item.type === activeTab
-  );
+  const [activeTab, setActiveTab] = useState<LibraryTab>('Tất cả');
+  const [items, setItems] = useState<PublicLibraryMediaDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadMedia = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await VillageService.getLibraryMedia();
+      setItems(data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể tải dữ liệu thư viện từ máy chủ.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMedia();
+  }, [loadMedia]);
+
+  const filteredMedia = useMemo(() => {
+    if (activeTab === 'Video') {
+      return items.filter((m) => m.mediaType === 'VIDEO');
+    }
+    if (activeTab === 'Hình ảnh') {
+      return items.filter((m) => m.mediaType === 'IMAGE');
+    }
+    return items;
+  }, [activeTab, items]);
+
+  const uiState: UiDemoState =
+    activeTab === 'Thuật ngữ'
+      ? 'loaded'
+      : loading
+        ? 'loading'
+        : error
+          ? 'error'
+          : filteredMedia.length === 0
+            ? 'empty'
+            : 'loaded';
 
   return (
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
+          style={styles.scrollView}
           contentContainerStyle={[
             styles.scroll,
             {
+              paddingTop: Math.max(insets.top, 12) + 8,
               paddingHorizontal: screenPadding,
               paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
@@ -68,134 +106,152 @@ export default function LibraryScreen() {
               alignSelf: 'center',
             },
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
-          Thư viện & Kho Video
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Tư liệu văn hóa số chuẩn trích dẫn & video quy trình chế tác có phụ đề
-        </Text>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>
+            Thư viện &amp; Kho Video
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            {items.length > 0
+              ? `${items.filter((m) => m.mediaType === 'VIDEO').length} video & ${items.filter((m) => m.mediaType === 'IMAGE').length} ảnh tư liệu thực tế từ Cloudinary`
+              : 'Tư liệu văn hóa số & video làng nghề Việt Nam'}
+          </Text>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8 }}
-        >
-          {TABS.map((t) => (
-            <FilterChip
-              key={t}
-              label={t}
-              active={activeTab === t}
-              onPress={() => setActiveTab(t)}
-            />
-          ))}
-        </ScrollView>
+        <HybridFilterBar
+          dropdownTitle="Loại tư liệu"
+          options={TABS.map((t) => ({ key: t, label: t }))}
+          selectedKey={activeTab}
+          onSelect={(key) =>
+            setActiveTab(key as 'Tất cả' | LibraryMediaType | 'Thuật ngữ')
+          }
+        />
 
-        <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
-          {activeTab === 'Thuật ngữ' ? (
-            <View style={{ gap: 10 }}>
-              {glossary.map((g) => (
-                <View
-                  key={g.id}
-                  style={[
-                    styles.termCard,
-                    {
-                      backgroundColor: theme.surfaceCard,
-                      borderColor: theme.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.termHeader}>
-                    <Text style={[styles.termTitle, { color: theme.textPrimary }]}>
-                      {g.term}
-                    </Text>
-                    <Text style={styles.termCat}>{g.category}</Text>
-                  </View>
-                  <Text style={[styles.termDef, { color: theme.textPrimary }]}>
-                    {g.definition}
-                  </Text>
-                  <Text style={[styles.termCtx, { color: theme.textSecondary }]}>
-                    Ví dụ: {g.example_context}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <View style={{ gap: 14 }}>
-              {filteredMedia.map((item) => {
-                const saved = user.saved_media_ids.includes(item.id);
-                return (
-                  <View key={item.id} style={styles.mediaCard}>
-                    <View style={styles.thumbWrap}>
-                      <Image
-                        source={{ uri: item.thumbnail_url }}
-                        style={styles.thumb}
-                      />
-                      {item.type === 'Video' && (
-                        <View style={styles.playOverlay}>
-                          <ApexIcon
-                            name="playBadge"
-                            size={44}
-                            variant="filled"
-                            color={colors.brand.gold}
-                          />
-                          {item.duration && (
-                            <Text style={styles.durationPill}>
-                              {item.duration} · Phụ đề VN
-                            </Text>
-                          )}
-                        </View>
-                      )}
+          <StateContainer
+            uiState={uiState}
+            onRetry={() => void loadMedia()}
+            emptyTitle="Chưa có tư liệu"
+            emptySubtitle="Thư viện chưa có hình ảnh hoặc video nào trong mục này."
+          >
+            {activeTab === 'Thuật ngữ' ? (
+              <View style={{ gap: 10 }}>
+                {glossary.map((g) => (
+                  <View
+                    key={g.id}
+                    style={[
+                      styles.termCard,
+                      {
+                        backgroundColor: theme.surfaceCard,
+                        borderColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.termHeader}>
+                      <Text
+                        style={[styles.termTitle, { color: theme.textPrimary }]}
+                      >
+                        {g.term}
+                      </Text>
+                      <Text style={styles.termCat}>{g.category}</Text>
                     </View>
+                    <Text style={[styles.termDef, { color: theme.textPrimary }]}>
+                      {g.definition}
+                    </Text>
+                    <Text
+                      style={[styles.termCtx, { color: theme.textSecondary }]}
+                    >
+                      Ví dụ: {g.example_context}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View style={{ gap: 14 }}>
+                {filteredMedia.map((item) => {
+                  const saved = user.saved_media_ids.includes(item.id);
+                  const isVideo = item.mediaType === 'VIDEO';
+                  return (
+                    <View key={item.id} style={styles.mediaCard}>
+                      <Pressable
+                        onPress={() => void ExpoLinking.openURL(item.url)}
+                        style={styles.thumbWrap}
+                      >
+                        <Image
+                          source={{ uri: item.thumbnailUrl || item.url }}
+                          style={styles.thumb}
+                          resizeMode="cover"
+                        />
+                        {isVideo && (
+                          <View style={styles.playOverlay}>
+                            <ApexIcon
+                              name="playBadge"
+                              size={44}
+                              variant="filled"
+                              color={colors.brand.gold}
+                            />
+                            {item.duration && (
+                              <Text style={styles.durationPill}>
+                                {item.duration}
+                              </Text>
+                            )}
+                          </View>
+                        )}
+                      </Pressable>
 
-                    <View style={styles.mediaBody}>
-                      <View style={styles.metaRow}>
-                        <Text style={styles.typeTag}>
-                          {item.type} · {item.topic}
-                        </Text>
-                        <TactilePressable
-                          onPress={() => toggleSaveMedia(item.id)}
-                          hitSlop={8}
-                          scaleTo={0.88}
+                      <View style={styles.mediaBody}>
+                        <View style={styles.metaRow}>
+                          <Text style={styles.typeTag}>
+                            {isVideo ? 'VIDEO' : 'HÌNH ẢNH'} ·{' '}
+                            {item.category.toUpperCase()}
+                          </Text>
+                          <TactilePressable
+                            onPress={() => toggleSaveMedia(item.id)}
+                            hitSlop={8}
+                            scaleTo={0.88}
+                          >
+                            <Ionicons
+                              name={saved ? 'bookmark' : 'bookmark-outline'}
+                              size={20}
+                              color={colors.brand.jadeGreen}
+                            />
+                          </TactilePressable>
+                        </View>
+
+                        <Pressable
+                          onPress={() => void ExpoLinking.openURL(item.url)}
                         >
-                          <Ionicons
-                            name={saved ? 'bookmark' : 'bookmark-outline'}
-                            size={20}
-                            color={colors.brand.jadeGreen}
-                          />
-                        </TactilePressable>
-                      </View>
-                      <Text style={styles.mediaTitle}>{item.title}</Text>
-                      <Text style={styles.mediaDesc}>{item.summary}</Text>
+                          <Text style={styles.mediaTitle}>
+                            {item.title || item.caption || item.villageName}
+                          </Text>
+                        </Pressable>
 
-                      <View style={styles.footerRow}>
-                        {item.artisan_id ? (
+                        {item.caption && item.caption !== item.title ? (
+                          <Text style={styles.mediaDesc}>{item.caption}</Text>
+                        ) : null}
+
+                        <View style={styles.footerRow}>
                           <Pressable
                             onPress={() =>
-                              router.push(`/artisans/${item.artisan_id}`)
+                              router.push(`/villages/${item.villageSlug}`)
                             }
                           >
-                            <Text style={styles.artisanLink}>
-                              Chủ thể: {item.attribution_name} ›
+                            <Text style={styles.villageLink}>
+                              {item.villageName} ›
                             </Text>
                           </Pressable>
-                        ) : (
-                          <Text style={styles.sourceText}>
-                            Ghi công: {item.attribution_name}
-                          </Text>
-                        )}
+                          {item.licenseCredit ? (
+                            <Text style={styles.sourceText} numberOfLines={1}>
+                              Nguồn: {item.licenseCredit}
+                            </Text>
+                          ) : null}
+                        </View>
                       </View>
-                      <Text style={styles.citation}>
-                        Nguồn: {item.source_citation}
-                      </Text>
                     </View>
-                  </View>
-                );
-              })}
-            </View>
-          )}
-        </StateContainer>
+                  );
+                })}
+              </View>
+            )}
+          </StateContainer>
         </ScrollView>
       </SafeAreaView>
     </HeritageMobileCanvas>
@@ -203,28 +259,41 @@ export default function LibraryScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, zIndex: 2 },
+  safe: {
+    flex: 1,
+    zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scrollView: {
+    flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
   scroll: {
     paddingHorizontal: 18,
     paddingTop: 14,
-    paddingBottom: 70,
+    paddingBottom: 112,
     gap: 14,
   },
   title: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  subtitle: { fontSize: 13, color: colors.text.secondary, marginTop: -8 },
+  subtitle: { fontSize: 13.5, marginTop: -8 },
   mediaCard: {
     backgroundColor: colors.surface.white,
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     overflow: 'hidden',
+    ...SOFT_SHADOW,
   },
-  thumbWrap: { height: 155, position: 'relative' },
+  thumbWrap: {
+    width: '100%',
+    height: 190,
+    backgroundColor: '#143025',
+    position: 'relative',
+  },
   thumb: { width: '100%', height: '100%' },
   playOverlay: {
     position: 'absolute',
@@ -232,18 +301,18 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(24, 63, 50, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.22)',
   },
   durationPill: {
     position: 'absolute',
-    bottom: 8,
-    right: 8,
-    backgroundColor: 'rgba(24, 63, 50, 0.85)',
-    color: colors.surface.white,
-    fontSize: 11,
-    fontWeight: '600',
+    bottom: 10,
+    right: 10,
+    backgroundColor: 'rgba(20,48,37,0.88)',
+    color: '#FFFDF5',
+    fontSize: 11.5,
+    fontWeight: '700',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radii.pill,
@@ -251,58 +320,66 @@ const styles = StyleSheet.create({
   mediaBody: { padding: 14, gap: 6 },
   metaRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
   typeTag: {
     fontSize: 11,
     fontWeight: '700',
     color: colors.brand.brown,
-    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   mediaTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
+    color: colors.brand.deepGreen,
+    lineHeight: 22,
   },
-  mediaDesc: { fontSize: 13, color: colors.text.primary, lineHeight: 19 },
-  footerRow: { marginTop: 4 },
-  artisanLink: {
+  mediaDesc: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 19,
+  },
+  footerRow: {
+    marginTop: 4,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border.subtle,
+    gap: 2,
+  },
+  villageLink: {
     fontSize: 12.5,
     fontWeight: '700',
     color: colors.brand.jadeGreen,
   },
-  sourceText: { fontSize: 12, fontWeight: '600', color: colors.brand.deepGreen },
-  citation: { fontSize: 11, color: colors.text.secondary, fontStyle: 'italic' },
+  sourceText: {
+    fontSize: 11.5,
+    fontStyle: 'italic',
+    color: colors.text.secondary,
+  },
   termCard: {
-    backgroundColor: colors.surface.white,
     borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.brand.gold,
     padding: 14,
     gap: 6,
   },
   termHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  termTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.brand.deepGreen,
-    fontFamily: SERIF_FONT,
-  },
+  termTitle: { fontSize: 15, fontWeight: '700' },
   termCat: {
     fontSize: 11,
     fontWeight: '700',
-    color: colors.brand.deepGreen,
-    backgroundColor: colors.brand.goldSoft,
+    color: colors.brand.jadeGreen,
+    backgroundColor: colors.surface.jadeTint,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: radii.pill,
   },
-  termDef: { fontSize: 13.5, color: colors.text.primary, lineHeight: 20 },
-  termCtx: { fontSize: 12, color: colors.text.secondary, fontStyle: 'italic' },
+  termDef: { fontSize: 13.5, lineHeight: 19 },
+  termCtx: { fontSize: 12.5, fontStyle: 'italic', lineHeight: 18 },
 });

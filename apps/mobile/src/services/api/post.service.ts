@@ -278,6 +278,56 @@ export interface CreatedPostResponseDto extends PostFeedItemDto {
   }>;
 }
 
+export const SHARE_CAPTION_MAX_LENGTH = 500;
+
+export interface PostShareItem {
+  id: string;
+  postId: string;
+  shareType: 'ACCOUNT' | 'LINK';
+  caption: string | null;
+  createdAt: string;
+  post: {
+    id: string;
+    title: string;
+    content: string;
+    isVerified: boolean;
+    likesCount: number;
+    commentsCount: number;
+    sharesCount: number;
+    publishedAt: string | null;
+    createdAt: string;
+    author: {
+      id: string;
+      fullName: string;
+      avatarUrl: string | null;
+      role: string;
+      isVerifiedArtisan: boolean;
+    };
+    village: {
+      id: string;
+      name: string;
+      slug: string;
+      province: string;
+      region?: 'NORTH' | 'CENTRAL' | 'SOUTH';
+    } | null;
+    media: PostFeedMediaDto[];
+  };
+}
+
+export interface SharePostResult {
+  share: PostShareItem;
+  post_id: string;
+  shares_count: number;
+  sharesCount: number;
+}
+
+export interface DeletePostShareResult {
+  deletedShareId: string;
+  post_id: string;
+  shares_count: number;
+  sharesCount: number;
+}
+
 export const PostService = {
   getFeed(params?: {
     sort?: PostFeedSort;
@@ -418,6 +468,26 @@ export const PostService = {
   deletePost(postId: string): Promise<{ deleted: boolean; postId: string }> {
     return requestData<{ deleted: boolean; postId: string }>({
       url: `/posts/${encodeURIComponent(postId)}`,
+      method: 'DELETE',
+      requiresAuth: true,
+    });
+  },
+
+  sharePost(
+    postId: string,
+    caption?: string
+  ): Promise<SharePostResult> {
+    return requestData<SharePostResult>({
+      url: `/posts/${encodeURIComponent(postId)}/share`,
+      method: 'POST',
+      data: caption?.trim() ? { caption: caption.trim() } : {},
+      requiresAuth: true,
+    });
+  },
+
+  deletePostShare(shareId: string): Promise<DeletePostShareResult> {
+    return requestData<DeletePostShareResult>({
+      url: `/posts/shares/${encodeURIComponent(shareId)}`,
       method: 'DELETE',
       requiresAuth: true,
     });

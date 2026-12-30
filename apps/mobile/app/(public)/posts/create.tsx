@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   SafeAreaView,
@@ -12,17 +13,21 @@ import {
   Text,
   TextInput,
   View,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import {
-  HeritageMobileCanvas,
+  ImageLightbox,
   PrimaryButton,
+  RichPostText,
   SERIF_FONT,
   SOFT_SHADOW,
   SecondaryButton,
+  WebRichTextEditor,
+  type WebRichTextEditorHandle,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { VillageService } from '@/services/api/village.service';
@@ -76,6 +81,25 @@ const ALLOWED_VIDEO_MIMES = new Set([
 
 const REGIONS: PostRegionCode[] = ['NORTH', 'CENTRAL', 'SOUTH'];
 
+const QUICK_EMOJIS = [
+  '😊',
+  '😍',
+  '🏺',
+  '🧵',
+  '🪵',
+  '🎨',
+  '📸',
+  '✨',
+  '❤️',
+  '👍',
+  '🔥',
+  '🌿',
+  '🇻🇳',
+  '📍',
+  '🙏',
+  '🎉',
+];
+
 function isSafeHttpUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
@@ -89,7 +113,11 @@ function inferMimeFromName(
   fileName: string,
   fallbackType?: string | null,
 ): string {
-  if (fallbackType && (ALLOWED_IMAGE_MIMES.has(fallbackType) || ALLOWED_VIDEO_MIMES.has(fallbackType))) {
+  if (
+    fallbackType &&
+    (ALLOWED_IMAGE_MIMES.has(fallbackType) ||
+      ALLOWED_VIDEO_MIMES.has(fallbackType))
+  ) {
     return fallbackType;
   }
   const lower = fileName.toLowerCase();
@@ -109,36 +137,62 @@ function notify(title: string, message: string) {
 
 export default function CreatePostScreen() {
   const router = useRouter();
-  const { editId } = useLocalSearchParams<{ editId?: string }>();
+  const { editId, villageId: preselectedVillageId } = useLocalSearchParams<{
+    editId?: string;
+    villageId?: string;
+  }>();
   const isEditMode = Boolean(editId && editId.trim().length > 0);
   const theme = useAppTheme();
   const { isAuthenticated, user } = useMobileStore();
 
   const [editLoading, setEditLoading] = useState(isEditMode);
   const [editLoadError, setEditLoadError] = useState<string | null>(null);
+
+  const [status, setStatus] = useState<CreatePostStatus>('PUBLISHED');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [selection, setSelection] = useState<{ start: number; end: number }>({
+    start: 0,
+    end: 0,
+  });
+  const contentInputRef = useRef<React.ComponentRef<typeof TextInput> | null>(
+    null,
+  );
+  const webEditorRef = useRef<WebRichTextEditorHandle | null>(null);
+
+  // Visibility picker modal
+  const [visibilityModalOpen, setVisibilityModalOpen] = useState(false);
+
+  // Village selection / proposal modal
+  const [villageModalOpen, setVillageModalOpen] = useState(false);
   const [villageMode, setVillageMode] = useState<'existing' | 'propose'>(
     'existing',
   );
-  const [selectedVillageId, setSelectedVillageId] = useState<string>('');
+  const [selectedVillageId, setSelectedVillageId] = useState<string>(
+    !isEditMode && preselectedVillageId ? preselectedVillageId : '',
+  );
   const [villageSearch, setVillageSearch] = useState('');
   const [proposedName, setProposedName] = useState('');
   const [proposedProvince, setProposedProvince] = useState('');
   const [proposedRegion, setProposedRegion] = useState<PostRegionCode | ''>('');
-
   const [villages, setVillages] = useState<CraftVillageOption[]>([]);
   const [villagesStatus, setVillagesStatus] = useState<
     'loading' | 'loaded' | 'empty' | 'error'
   >('loading');
 
-  const [mediaItems, setMediaItems] = useState<MediaDraftItem[]>([]);
-  const [mediaUrlInput, setMediaUrlInput] = useState('');
+  // Evidence modal
+  const [evidenceModalOpen, setEvidenceModalOpen] = useState(false);
   const [evidences, setEvidences] = useState<EvidenceDraftItem[]>([]);
 
+  // Media, URL bar, Emoji bar, Lightbox
+  const [mediaItems, setMediaItems] = useState<MediaDraftItem[]>([]);
+  const [showUrlBar, setShowUrlBar] = useState(false);
+  const [mediaUrlInput, setMediaUrlInput] = useState('');
+  const [showEmojiBar, setShowEmojiBar] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
   const [formError, setFormError] = useState<string | null>(null);
-  const [submittingStatus, setSubmittingStatus] =
-    useState<CreatePostStatus | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const loadVillages = useCallback(async () => {
     setVillagesStatus('loading');
@@ -164,13 +218,10 @@ export default function CreatePostScreen() {
 
       setVillages(mapped);
       setVillagesStatus(mapped.length > 0 ? 'loaded' : 'empty');
-      if (mapped.length > 0 && !selectedVillageId && !isEditMode) {
-        setSelectedVillageId(mapped[0].id);
-      }
     } catch {
       setVillagesStatus('error');
     }
-  }, [selectedVillageId, isEditMode]);
+  }, []);
 
   useEffect(() => {
     void loadVillages();
@@ -197,6 +248,7 @@ export default function CreatePostScreen() {
           return;
         }
 
+        setStatus(post.status);
         setTitle(post.title);
         setContent(post.content ?? '');
         if (post.proposedVillageName) {
@@ -246,128 +298,319 @@ export default function CreatePostScreen() {
     };
   }, [isEditMode, editId, isAuthenticated]);
 
-  const filteredVillages = villages.filter((v) => {
-    const q = villageSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      v.name.toLowerCase().includes(q) || v.province.toLowerCase().includes(q)
-    );
-  });
+  const uploadSingleAsset = useCallback(
+    async (asset: {
+      uri: string;
+      fileName: string;
+      mimeType: string;
+      fileSize?: number;
+      webFile?: Blob | File;
+    }) => {
+      const isImage = ALLOWED_IMAGE_MIMES.has(asset.mimeType);
+      const isVideo = ALLOWED_VIDEO_MIMES.has(asset.mimeType);
+
+      if (!isImage && !isVideo) {
+        setFormError(
+          'Định dạng tệp không hợp lệ. Chỉ hỗ trợ JPG, PNG, WEBP hoặc MP4, MOV, WEBM.',
+        );
+        return;
+      }
+
+      if (isImage && asset.fileSize && asset.fileSize > MAX_IMAGE_BYTES) {
+        setFormError(`Ảnh "${asset.fileName}" vượt quá 10 MB.`);
+        return;
+      }
+
+      if (isVideo && asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) {
+        setFormError(`Video "${asset.fileName}" vượt quá 50 MB.`);
+        return;
+      }
+
+      const localId = `media-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setMediaItems((prev) => [
+        ...prev,
+        {
+          localId,
+          mediaType: isImage ? 'IMAGE' : 'VIDEO',
+          url: '',
+          caption: '',
+          uploading: true,
+          error: null,
+        },
+      ]);
+
+      try {
+        const uploaded = await PostService.uploadMedia({
+          uri: asset.uri,
+          name: asset.fileName,
+          mimeType: asset.mimeType,
+          webFile: asset.webFile,
+        });
+
+        setMediaItems((prev) =>
+          prev.map((m) =>
+            m.localId === localId
+              ? {
+                  ...m,
+                  mediaType: uploaded.mediaType,
+                  url: uploaded.url,
+                  uploading: false,
+                  error: null,
+                }
+              : m,
+          ),
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Tải ảnh/video thất bại. Vui lòng thử lại.';
+        setMediaItems((prev) =>
+          prev.map((m) =>
+            m.localId === localId ? { ...m, uploading: false, error: msg } : m,
+          ),
+        );
+      }
+    },
+    [],
+  );
 
   const imageCount = mediaItems.filter((m) => m.mediaType === 'IMAGE').length;
   const videoCount = mediaItems.filter((m) => m.mediaType === 'VIDEO').length;
 
-  const handlePickMedia = async () => {
+  // Web clipboard image paste handler
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const handlePaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      const imageFiles: File[] = [];
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) imageFiles.push(file);
+        }
+      }
+      if (imageFiles.length === 0) return;
+
+      e.preventDefault();
+      setFormError(null);
+      const remaining = Math.max(0, MAX_IMAGES - imageCount);
+      if (remaining === 0) {
+        setFormError(`Mỗi bài viết tối đa ${MAX_IMAGES} ảnh.`);
+        return;
+      }
+
+      imageFiles.slice(0, remaining).forEach((file, idx) => {
+        const mimeType = inferMimeFromName(file.name, file.type);
+        const ext =
+          mimeType === 'image/png'
+            ? 'png'
+            : mimeType === 'image/webp'
+            ? 'webp'
+            : 'jpg';
+        const fileName =
+          file.name && file.name !== 'image.png'
+            ? file.name
+            : `pasted-${Date.now()}-${idx}.${ext}`;
+        void uploadSingleAsset({
+          uri: URL.createObjectURL(file),
+          fileName,
+          mimeType,
+          fileSize: file.size,
+          webFile: file,
+        });
+      });
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [imageCount, uploadSingleAsset]);
+
+  // Apply inline **bold** or *italic* wrapping around current selection
+  const applyFormat = useCallback(
+    (marker: '**' | '*') => {
+      if (Platform.OS === 'web' && webEditorRef.current) {
+        if (marker === '**') {
+          webEditorRef.current.toggleBold();
+        } else {
+          webEditorRef.current.toggleItalic();
+        }
+        return;
+      }
+      const start = Math.max(0, Math.min(selection.start, content.length));
+      const end = Math.max(start, Math.min(selection.end, content.length));
+      const selected = content.slice(start, end);
+      const placeholder = marker === '**' ? 'in đậm' : 'in nghiêng';
+      const inner = selected || placeholder;
+      const wrapped = `${marker}${inner}${marker}`;
+      const nextContent =
+        content.slice(0, start) + wrapped + content.slice(end);
+      setContent(nextContent);
+      const nextStart = start + marker.length;
+      const nextEnd = nextStart + inner.length;
+      setSelection({ start: nextStart, end: nextEnd });
+      requestAnimationFrame(() => {
+        contentInputRef.current?.focus();
+      });
+    },
+    [content, selection],
+  );
+
+  const insertEmoji = useCallback(
+    (emoji: string) => {
+      if (Platform.OS === 'web' && webEditorRef.current) {
+        webEditorRef.current.insertText(emoji);
+        return;
+      }
+      const start = Math.max(0, Math.min(selection.start, content.length));
+      const end = Math.max(start, Math.min(selection.end, content.length));
+      const nextContent =
+        content.slice(0, start) + emoji + content.slice(end);
+      const nextCursor = start + emoji.length;
+      setContent(nextContent);
+      setSelection({ start: nextCursor, end: nextCursor });
+      requestAnimationFrame(() => {
+        contentInputRef.current?.focus();
+      });
+    },
+    [content, selection],
+  );
+
+  // Web keyboard shortcuts (Ctrl+B / Cmd+B, Ctrl+I / Cmd+I) with reliable capture listener
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const hasMod = e.ctrlKey || e.metaKey;
+      if (!hasMod) return;
+      const key = e.key.toLowerCase();
+      if (key !== 'b' && key !== 'i') return;
+
+      const activeEl = document.activeElement as HTMLTextAreaElement | null;
+      if (!activeEl || activeEl.tagName !== 'TEXTAREA') return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const marker = key === 'b' ? '**' : '*';
+      const placeholder = key === 'b' ? 'in đậm' : 'in nghiêng';
+      const start = activeEl.selectionStart ?? selection.start;
+      const end = activeEl.selectionEnd ?? selection.end;
+      const currentVal = activeEl.value ?? content;
+      const selected = currentVal.slice(start, end);
+      const inner = selected || placeholder;
+      const wrapped = `${marker}${inner}${marker}`;
+      const nextVal =
+        currentVal.slice(0, start) + wrapped + currentVal.slice(end);
+      setContent(nextVal);
+      const nextStart = start + marker.length;
+      const nextEnd = nextStart + inner.length;
+      setSelection({ start: nextStart, end: nextEnd });
+      requestAnimationFrame(() => {
+        activeEl.focus();
+        activeEl.setSelectionRange(nextStart, nextEnd);
+      });
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [content, selection]);
+
+  // Also keep a lightweight no-op fallback for non-web TextInput prop
+  const handleWebKeyPress = () => {};
+
+  const handlePickImages = async () => {
     setFormError(null);
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setFormError(
-        'Vui lòng cấp quyền truy cập thư viện ảnh/video để tải tệp lên.',
-      );
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images', 'videos'],
-      allowsMultipleSelection: false,
-      quality: 0.85,
-    });
-
-    if (result.canceled || !result.assets?.[0]) return;
-
-    const asset = result.assets[0];
-    const fileName =
-      asset.fileName ||
-      asset.uri.split('/').pop()?.split('?')[0] ||
-      `upload-${Date.now()}.${asset.type === 'video' ? 'mp4' : 'jpg'}`;
-    const mimeType = inferMimeFromName(fileName, asset.mimeType);
-    const isImage = ALLOWED_IMAGE_MIMES.has(mimeType);
-    const isVideo = ALLOWED_VIDEO_MIMES.has(mimeType);
-
-    if (!isImage && !isVideo) {
-      setFormError(
-        'Định dạng tệp không hợp lệ. Chỉ hỗ trợ JPG, PNG, WEBP hoặc MP4, MOV, WEBM.',
-      );
-      return;
-    }
-
-    if (isImage && imageCount >= MAX_IMAGES) {
+    const remaining = MAX_IMAGES - imageCount;
+    if (remaining <= 0) {
       setFormError(`Mỗi bài viết tối đa ${MAX_IMAGES} ảnh.`);
       return;
     }
 
-    if (isVideo && videoCount >= MAX_VIDEOS) {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setFormError('Vui lòng cấp quyền truy cập thư viện ảnh để tải ảnh lên.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: remaining,
+      quality: 0.85,
+    });
+
+    if (result.canceled || !result.assets?.length) return;
+
+    const picked = result.assets.slice(0, remaining);
+    await Promise.all(
+      picked.map((asset, idx) => {
+        const fileName =
+          asset.fileName ||
+          asset.uri.split('/').pop()?.split('?')[0] ||
+          `photo-${Date.now()}-${idx}.jpg`;
+        const mimeType = inferMimeFromName(fileName, asset.mimeType);
+        const webFile =
+          Platform.OS === 'web'
+            ? (asset as unknown as { file?: File }).file
+            : undefined;
+        return uploadSingleAsset({
+          uri: asset.uri,
+          fileName,
+          mimeType,
+          fileSize: asset.fileSize,
+          webFile,
+        });
+      }),
+    );
+  };
+
+  const handlePickVideo = async () => {
+    setFormError(null);
+    if (videoCount >= MAX_VIDEOS) {
       setFormError(`Mỗi bài viết tối đa ${MAX_VIDEOS} video.`);
       return;
     }
 
-    if (isImage && asset.fileSize && asset.fileSize > MAX_IMAGE_BYTES) {
-      setFormError('Ảnh tải lên tối đa 10 MB.');
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setFormError('Vui lòng cấp quyền truy cập thư viện để tải video lên.');
       return;
     }
 
-    if (isVideo && asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) {
-      setFormError('Video tải lên tối đa 50 MB.');
-      return;
-    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['videos'],
+      allowsMultipleSelection: false,
+    });
 
-    const localId = `media-${Date.now()}`;
-    setMediaItems((prev) => [
-      ...prev,
-      {
-        localId,
-        mediaType: isImage ? 'IMAGE' : 'VIDEO',
-        url: '',
-        caption: '',
-        uploading: true,
-        error: null,
-      },
-    ]);
-
-    try {
-      const webFile =
-        Platform.OS === 'web'
-          ? (asset as unknown as { file?: File }).file
-          : undefined;
-
-      const uploaded = await PostService.uploadMedia({
-        uri: asset.uri,
-        name: fileName,
-        mimeType,
-        webFile,
-      });
-
-      setMediaItems((prev) =>
-        prev.map((m) =>
-          m.localId === localId
-            ? {
-                ...m,
-                mediaType: uploaded.mediaType,
-                url: uploaded.url,
-                uploading: false,
-                error: null,
-              }
-            : m,
-        ),
-      );
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Tải ảnh/video thất bại. Vui lòng thử lại.';
-      setMediaItems((prev) =>
-        prev.map((m) =>
-          m.localId === localId ? { ...m, uploading: false, error: msg } : m,
-        ),
-      );
-    }
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    const fileName =
+      asset.fileName ||
+      asset.uri.split('/').pop()?.split('?')[0] ||
+      `video-${Date.now()}.mp4`;
+    const mimeType = inferMimeFromName(fileName, asset.mimeType);
+    const webFile =
+      Platform.OS === 'web'
+        ? (asset as unknown as { file?: File }).file
+        : undefined;
+    await uploadSingleAsset({
+      uri: asset.uri,
+      fileName,
+      mimeType,
+      fileSize: asset.fileSize,
+      webFile,
+    });
   };
 
   const handleAddMediaUrl = () => {
     const trimmed = mediaUrlInput.trim();
     if (!trimmed) return;
     if (!isSafeHttpUrl(trimmed)) {
-      setFormError('Đường dẫn ảnh/video phải bắt đầu bằng http:// hoặc https://.');
+      setFormError(
+        'Đường dẫn ảnh/video phải bắt đầu bằng http:// hoặc https://.',
+      );
       return;
     }
     const isVideo = /\.(mp4|mov|webm)(\?|$)/i.test(trimmed);
@@ -390,6 +633,7 @@ export default function CreatePostScreen() {
       },
     ]);
     setMediaUrlInput('');
+    setShowUrlBar(false);
     setFormError(null);
   };
 
@@ -470,13 +714,13 @@ export default function CreatePostScreen() {
     }
   };
 
-  const handleSubmit = async (targetStatus: CreatePostStatus) => {
-    const isPublish = targetStatus === 'PUBLISHED';
+  const handleSubmit = async () => {
+    const isPublish = status === 'PUBLISHED';
     const trimmedTitle = title.trim();
     const trimmedContent = content.trim();
 
     if (mediaItems.some((m) => m.uploading)) {
-      setFormError('Vui lòng chờ tải ảnh/video hoàn tất trước khi gửi.');
+      setFormError('Vui lòng chờ tải ảnh/video hoàn tất trước khi đăng.');
       return;
     }
 
@@ -496,16 +740,19 @@ export default function CreatePostScreen() {
 
     if (villageMode === 'existing') {
       if (isPublish && !selectedVillageId) {
-        setFormError('Vui lòng chọn làng nghề liên quan.');
+        setFormError('Vui lòng chọn làng nghề ở nút "Vị trí".');
+        setVillageModalOpen(true);
         return;
       }
     } else {
       if (isPublish && !proposedName.trim()) {
-        setFormError('Vui lòng nhập tên làng nghề đề xuất.');
+        setFormError('Vui lòng nhập tên làng nghề đề xuất ở nút "Vị trí".');
+        setVillageModalOpen(true);
         return;
       }
       if (proposedName.trim() && !proposedRegion) {
         setFormError('Vui lòng chọn vùng miền cho làng nghề đề xuất.');
+        setVillageModalOpen(true);
         return;
       }
     }
@@ -515,12 +762,14 @@ export default function CreatePostScreen() {
         setFormError(
           'Mỗi nguồn minh chứng cần có tiêu đề / tên nguồn (tối thiểu 2 ký tự).',
         );
+        setEvidenceModalOpen(true);
         return;
       }
       if (ev.sourceUrl.trim() && !isSafeHttpUrl(ev.sourceUrl.trim())) {
         setFormError(
           'Link tài liệu tham khảo phải bắt đầu bằng http:// hoặc https://.',
         );
+        setEvidenceModalOpen(true);
         return;
       }
     }
@@ -545,17 +794,14 @@ export default function CreatePostScreen() {
     }));
 
     setFormError(null);
-    setSubmittingStatus(targetStatus);
+    setSubmitting(true);
     try {
       const payload = {
-        status: targetStatus,
+        status,
         title: trimmedTitle,
         content: trimmedContent || undefined,
         ...(villageMode === 'existing' && selectedVillageId
-          ? {
-              villageId: selectedVillageId,
-              proposedVillageName: undefined,
-            }
+          ? { villageId: selectedVillageId, proposedVillageName: undefined }
           : {}),
         ...(villageMode === 'propose' && proposedName.trim()
           ? {
@@ -573,17 +819,21 @@ export default function CreatePostScreen() {
 
       if (isEditMode && editId) {
         await PostService.updatePost(editId, payload);
-        const msg = isPublish
-          ? 'Đã cập nhật bài viết thành công! Thay đổi đã hiển thị ngay trên bảng tin.'
-          : 'Đã lưu thay đổi bài viết ở chế độ riêng tư.';
-        notify('Thành công', msg);
+        notify(
+          'Thành công',
+          isPublish
+            ? 'Đã cập nhật bài viết thành công!'
+            : 'Đã lưu thay đổi ở chế độ riêng tư.',
+        );
         router.back();
       } else {
         await PostService.createPost(payload);
-        const msg = isPublish
-          ? 'Đã đăng bài viết thành công! Bài viết đang chờ Admin xác minh.'
-          : 'Đã lưu bài viết ở chế độ riêng tư (Bản nháp).';
-        notify('Thành công', msg);
+        notify(
+          'Thành công',
+          isPublish
+            ? 'Đã đăng bài viết thành công! Bài viết đang chờ Admin xác minh.'
+            : 'Đã lưu bài viết ở chế độ riêng tư (Bản nháp).',
+        );
         router.replace('/(tabs)/feed');
       }
     } catch (err) {
@@ -594,194 +844,653 @@ export default function CreatePostScreen() {
       setFormError(msg);
       notify('Không thể lưu bài viết', msg);
     } finally {
-      setSubmittingStatus(null);
+      setSubmitting(false);
     }
   };
 
   if (!isAuthenticated) {
     return (
-      <HeritageMobileCanvas showTopClouds showBottomWaves>
-        <SafeAreaView style={styles.safe}>
-          <View style={styles.authGateCard}>
-            <Ionicons
-              name="lock-closed-outline"
-              size={40}
-              color={colors.brand.jadeGreen}
-            />
-            <Text style={styles.authGateTitle}>Yêu cầu đăng nhập</Text>
-            <Text style={styles.authGateSub}>
-              Chỉ thành viên hoặc nghệ nhân đã đăng nhập mới có thể tạo bài viết
-              chia sẻ về làng nghề.
-            </Text>
-            <PrimaryButton
-              label="Đăng nhập ngay"
-              onPress={() => router.replace('/(auth)/login')}
-            />
-            <SecondaryButton
-              label="Quay lại Bảng tin"
-              onPress={() => router.back()}
-            />
-          </View>
-        </SafeAreaView>
-      </HeritageMobileCanvas>
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.surface.white }]}>
+        <View style={styles.centerCard}>
+          <Ionicons
+            name="lock-closed-outline"
+            size={40}
+            color={colors.brand.jadeGreen}
+          />
+          <Text style={styles.centerTitle}>Yêu cầu đăng nhập</Text>
+          <Text style={styles.centerSub}>
+            Chỉ thành viên hoặc nghệ nhân đã đăng nhập mới có thể đăng bài.
+          </Text>
+          <PrimaryButton
+            label="Đăng nhập ngay"
+            onPress={() => router.replace('/(auth)/login')}
+          />
+          <SecondaryButton label="Quay lại" onPress={() => router.back()} />
+        </View>
+      </SafeAreaView>
     );
   }
 
   if (editLoading) {
     return (
-      <HeritageMobileCanvas showTopClouds showBottomWaves>
-        <SafeAreaView style={styles.safe}>
-          <View style={styles.authGateCard}>
-            <ActivityIndicator color={colors.brand.jadeGreen} />
-            <Text style={styles.authGateSub}>
-              Đang tải nội dung bài viết...
-            </Text>
-          </View>
-        </SafeAreaView>
-      </HeritageMobileCanvas>
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.surface.white }]}>
+        <View style={styles.centerCard}>
+          <ActivityIndicator color={colors.brand.jadeGreen} />
+          <Text style={styles.centerSub}>Đang tải nội dung bài viết...</Text>
+        </View>
+      </SafeAreaView>
     );
   }
 
   if (editLoadError) {
     return (
-      <HeritageMobileCanvas showTopClouds showBottomWaves>
-        <SafeAreaView style={styles.safe}>
-          <View style={styles.authGateCard}>
-            <Ionicons
-              name="alert-circle-outline"
-              size={40}
-              color={colors.semantic.error}
-            />
-            <Text style={styles.authGateTitle}>Không thể chỉnh sửa</Text>
-            <Text style={styles.authGateSub}>{editLoadError}</Text>
-            <SecondaryButton
-              label="Quay lại"
-              onPress={() => router.back()}
-            />
-          </View>
-        </SafeAreaView>
-      </HeritageMobileCanvas>
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.surface.white }]}>
+        <View style={styles.centerCard}>
+          <Ionicons
+            name="alert-circle-outline"
+            size={40}
+            color={colors.semantic.error}
+          />
+          <Text style={styles.centerTitle}>Không thể chỉnh sửa</Text>
+          <Text style={styles.centerSub}>{editLoadError}</Text>
+          <SecondaryButton label="Quay lại" onPress={() => router.back()} />
+        </View>
+      </SafeAreaView>
     );
   }
 
-  const inputStyle = [
-    styles.input,
-    {
-      backgroundColor: theme.isDark ? theme.surfaceMuted : colors.surface.white,
-      borderColor: theme.border,
-      color: theme.textPrimary,
-    },
-  ];
+  const selectedVillage = villages.find((v) => v.id === selectedVillageId);
+  const locationPillLabel =
+    villageMode === 'propose' && proposedName.trim()
+      ? proposedName.trim()
+      : selectedVillage
+      ? selectedVillage.name
+      : 'Vị trí';
 
-  const isBusy = submittingStatus !== null;
+  const filteredVillages = villages.filter((v) => {
+    const q = villageSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      v.name.toLowerCase().includes(q) || v.province.toLowerCase().includes(q)
+    );
+  });
+
+  const uploadedImages = mediaItems
+    .filter((m) => m.mediaType === 'IMAGE' && m.url && !m.error)
+    .map((m) => ({ url: m.url, caption: m.caption || undefined }));
+
+  const canSubmit = !submitting && title.trim().length > 0;
 
   return (
-    <HeritageMobileCanvas showTopClouds showBottomWaves>
-      <SafeAreaView style={styles.safe}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <SafeAreaView
+      style={[
+        styles.safe,
+        { backgroundColor: theme.isDark ? theme.surfaceCard : colors.surface.white },
+      ]}
+    >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flex}
+      >
+        {/* Minimal Social-Media Top Header */}
+        <View style={[styles.topHeader, { borderBottomColor: theme.border }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Đóng"
+            onPress={() => router.back()}
+            hitSlop={10}
+            style={styles.closeBtn}
+          >
+            <Ionicons name="close" size={26} color={theme.textPrimary} />
+          </Pressable>
+          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+            {isEditMode ? 'Chỉnh sửa bài viết' : 'Bài viết mới'}
+          </Text>
+          <Pressable
+            disabled={!canSubmit}
+            onPress={handleSubmit}
+            style={[
+              styles.headerPostBtn,
+              !canSubmit && styles.headerPostBtnDisabled,
+            ]}
+          >
+            {submitting ? (
+              <ActivityIndicator size="small" color={colors.surface.white} />
+            ) : (
+              <Text
+                style={[
+                  styles.headerPostBtnText,
+                  !canSubmit && styles.headerPostBtnTextDisabled,
+                ]}
+              >
+                {isEditMode ? 'Lưu' : status === 'PRIVATE' ? 'Lưu nháp' : 'Đăng'}
+              </Text>
+            )}
+          </Pressable>
+        </View>
+
+        <ScrollView
           style={styles.flex}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {/* Header */}
-          <View style={styles.headerRow}>
+          {/* Author Row */}
+          <View style={styles.authorRow}>
+            {user.avatar_url ? (
+              <Image
+                source={{ uri: user.avatar_url }}
+                style={styles.authorAvatar}
+              />
+            ) : (
+              <View style={styles.authorAvatarFallback}>
+                <Text style={styles.authorAvatarText}>
+                  {user.avatar_initials || user.name.slice(0, 1).toUpperCase()}
+                </Text>
+              </View>
+            )}
+            <View style={styles.flex}>
+              <View style={styles.authorNameRow}>
+                <Text style={[styles.authorName, { color: theme.textPrimary }]}>
+                  {user.name}
+                </Text>
+                {user.is_verified_artisan ? (
+                  <Ionicons
+                    name="shield-checkmark"
+                    size={16}
+                    color={colors.brand.jadeGreen}
+                  />
+                ) : null}
+              </View>
+            </View>
+          </View>
+
+          {/* Compact Social Pills (Visibility / Location / Evidence) */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.pillRow}
+          >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Quay lại"
-              onPress={() => router.back()}
+              accessibilityLabel="Chọn chế độ hiển thị"
+              onPress={() => setVisibilityModalOpen(true)}
+              style={[styles.actionPill, styles.actionPillActive]}
+            >
+              <Ionicons
+                name={status === 'PUBLISHED' ? 'globe-outline' : 'lock-closed-outline'}
+                size={14}
+                color={colors.brand.jadeGreen}
+              />
+              <Text style={styles.actionPillText}>
+                {status === 'PUBLISHED' ? 'Công khai' : 'Cá nhân'}
+              </Text>
+              <Ionicons
+                name="chevron-down"
+                size={13}
+                color={colors.brand.deepGreen}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setVillageModalOpen(true)}
               style={[
-                styles.iconBtn,
-                SOFT_SHADOW,
-                {
-                  backgroundColor: theme.surfaceCard,
-                  borderColor: theme.border,
-                },
+                styles.actionPill,
+                (selectedVillage || proposedName.trim()) && styles.actionPillActive,
               ]}
             >
               <Ionicons
-                name="chevron-back"
-                size={20}
-                color={theme.textPrimary}
+                name="location"
+                size={14}
+                color={colors.brand.jadeGreen}
               />
+              <Text style={styles.actionPillText} numberOfLines={1}>
+                {locationPillLabel}
+              </Text>
             </Pressable>
-            <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
-              {isEditMode ? 'Chỉnh sửa bài viết' : 'Tạo bài viết mới'}
-            </Text>
-            <View style={styles.headerSpacer} />
+
+            <Pressable
+              onPress={() => setEvidenceModalOpen(true)}
+              style={[
+                styles.actionPill,
+                evidences.length > 0 && styles.actionPillActive,
+              ]}
+            >
+              <Ionicons
+                name="shield-checkmark-outline"
+                size={14}
+                color={colors.brand.deepGreen}
+              />
+              <Text style={styles.actionPillText}>
+                {evidences.length > 0
+                  ? `Minh chứng (${evidences.length})`
+                  : 'Minh chứng'}
+              </Text>
+            </Pressable>
+          </ScrollView>
+
+          {/* Clearly Separated Title & Content Sections */}
+          <View style={styles.fieldBlock}>
+            <View style={styles.fieldLabelRow}>
+              <Text style={styles.fieldLabel}>Tiêu đề bài viết</Text>
+              <Text style={styles.fieldCounter}>{title.length}/200</Text>
+            </View>
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              placeholder="Nhập tiêu đề ngắn gọn, rõ ràng..."
+              placeholderTextColor={colors.text.secondary}
+              maxLength={200}
+              style={[styles.titleInput, { color: theme.textPrimary }]}
+            />
           </View>
 
-          <ScrollView
-            contentContainerStyle={styles.scroll}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {user.is_verified_artisan ? (
-              <View style={styles.artisanBanner}>
-                <Ionicons
-                  name="shield-checkmark"
-                  size={16}
-                  color={colors.brand.jadeGreen}
-                />
-                <Text style={styles.artisanBannerText}>
-                  Tài khoản Nghệ nhân xác thực — bài viết được ưu tiên kiểm
-                  duyệt xác minh.
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Title */}
-            <View style={[styles.card, SOFT_SHADOW]}>
-              <View style={styles.labelRow}>
-                <Text style={styles.label}>Tiêu đề bài viết *</Text>
-                <Text style={styles.counter}>{title.length}/200</Text>
-              </View>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder="VD: Một buổi sáng chuốt gốm tại làng Thanh Hà"
-                placeholderTextColor={colors.text.secondary}
-                maxLength={200}
-                style={inputStyle}
+          <View style={styles.fieldBlock}>
+            <View style={styles.fieldLabelRow}>
+              <Text style={styles.fieldLabel}>Nội dung chia sẻ</Text>
+              <Text style={styles.fieldCounter}>{content.length}/10000</Text>
+            </View>
+            {Platform.OS === 'web' ? (
+              <WebRichTextEditor
+                ref={webEditorRef}
+                value={content}
+                onChangeText={setContent}
+                placeholder="Bạn đang nghĩ gì? (Ctrl+B đậm, Ctrl+I nghiêng, Ctrl+V dán ảnh)"
+                textColor={theme.textPrimary}
+                minHeight={170}
+                maxLength={10000}
               />
+            ) : (
+              <>
+                <TextInput
+                  ref={contentInputRef}
+                  value={content}
+                  onChangeText={setContent}
+                  selection={selection}
+                  onSelectionChange={(
+                    e: NativeSyntheticEvent<{
+                      selection: { start: number; end: number };
+                    }>,
+                  ) => setSelection(e.nativeEvent.selection)}
+                  onKeyPress={handleWebKeyPress}
+                  placeholder="Bạn đang nghĩ gì? Chia sẻ trải nghiệm làng nghề của bạn..."
+                  placeholderTextColor={colors.text.secondary}
+                  multiline
+                  maxLength={10000}
+                  textAlignVertical="top"
+                  style={[styles.contentInput, { color: theme.textPrimary }]}
+                />
+
+                {/\*[^*\n]+\*/.test(content) ? (
+                  <View style={styles.livePreviewBox}>
+                    <View style={styles.livePreviewHeader}>
+                      <Ionicons
+                        name="eye-outline"
+                        size={14}
+                        color={colors.brand.jadeGreen}
+                      />
+                      <Text style={styles.livePreviewLabel}>
+                        Xem trước định dạng
+                      </Text>
+                    </View>
+                    <RichPostText
+                      text={content}
+                      style={[
+                        styles.livePreviewText,
+                        { color: theme.textPrimary },
+                      ]}
+                    />
+                  </View>
+                ) : null}
+              </>
+            )}
+          </View>
+
+          {/* Error Banner */}
+          {formError ? (
+            <View style={styles.errorBanner}>
+              <Ionicons
+                name="alert-circle"
+                size={16}
+                color={colors.semantic.error}
+              />
+              <Text style={styles.errorBannerText}>{formError}</Text>
+              <Pressable onPress={() => setFormError(null)} hitSlop={8}>
+                <Ionicons name="close" size={16} color={colors.semantic.error} />
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Media Grid Preview */}
+          {mediaItems.length > 0 ? (
+            <View style={styles.mediaGrid}>
+              {mediaItems.map((item) => {
+                const imgIdx = uploadedImages.findIndex(
+                  (img) => img.url === item.url,
+                );
+                return (
+                  <View key={item.localId} style={styles.mediaTile}>
+                    {item.uploading ? (
+                      <View style={styles.mediaPlaceholder}>
+                        <ActivityIndicator color={colors.brand.jadeGreen} />
+                        <Text style={styles.mediaHint}>Đang tải...</Text>
+                      </View>
+                    ) : item.error ? (
+                      <View style={styles.mediaPlaceholder}>
+                        <Ionicons
+                          name="alert-circle-outline"
+                          size={22}
+                          color={colors.semantic.error}
+                        />
+                        <Text style={styles.mediaErrorText} numberOfLines={2}>
+                          {item.error}
+                        </Text>
+                      </View>
+                    ) : item.mediaType === 'IMAGE' ? (
+                      <Pressable
+                        onPress={() => {
+                          if (imgIdx >= 0) setLightboxIndex(imgIdx);
+                        }}
+                        style={styles.flex}
+                      >
+                        <Image
+                          source={{ uri: item.url }}
+                          style={styles.mediaTileImg}
+                          resizeMode="cover"
+                        />
+                      </Pressable>
+                    ) : (
+                      <View style={styles.mediaPlaceholder}>
+                        <Ionicons
+                          name="videocam"
+                          size={28}
+                          color={colors.brand.jadeGreen}
+                        />
+                        <Text style={styles.mediaHint}>Video đã tải</Text>
+                      </View>
+                    )}
+
+                    <Pressable
+                      onPress={() =>
+                        setMediaItems((prev) =>
+                          prev.filter((m) => m.localId !== item.localId),
+                        )
+                      }
+                      style={styles.mediaRemoveBtn}
+                    >
+                      <Ionicons
+                        name="close"
+                        size={14}
+                        color={colors.surface.white}
+                      />
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {/* Inline Add URL Bar */}
+          {showUrlBar ? (
+            <View style={styles.inlineUrlBox}>
+              <TextInput
+                value={mediaUrlInput}
+                onChangeText={setMediaUrlInput}
+                placeholder="Dán link ảnh hoặc video https://..."
+                placeholderTextColor={colors.text.secondary}
+                autoCapitalize="none"
+                style={styles.inlineUrlInput}
+              />
+              <Pressable onPress={handleAddMediaUrl} style={styles.inlineAddBtn}>
+                <Text style={styles.inlineAddBtnText}>Thêm</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Emoji Picker Row */}
+          {showEmojiBar ? (
+            <View style={styles.emojiBar}>
+              {QUICK_EMOJIS.map((emoji) => (
+                <Pressable
+                  key={emoji}
+                  onPress={() => insertEmoji(emoji)}
+                  style={styles.emojiBtn}
+                >
+                  <Text style={styles.emojiText}>{emoji}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
+
+        {/* Floating Bottom Pill Toolbar (matching reference screenshot) */}
+        <View style={styles.bottomDock}>
+          <View style={[styles.floatingToolbar, SOFT_SHADOW]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chọn nhiều ảnh"
+              onPress={handlePickImages}
+              style={styles.toolIconBtn}
+            >
+              <Ionicons
+                name="image-outline"
+                size={22}
+                color={colors.brand.jadeGreen}
+              />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chọn video"
+              onPress={handlePickVideo}
+              style={styles.toolIconBtn}
+            >
+              <Ionicons
+                name="videocam-outline"
+                size={22}
+                color={colors.brand.deepGreen}
+              />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="In đậm (Ctrl+B)"
+              onPress={() => applyFormat('**')}
+              style={styles.toolIconBtn}
+            >
+              <Text style={styles.formatToolBold}>B</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="In nghiêng (Ctrl+I)"
+              onPress={() => applyFormat('*')}
+              style={styles.toolIconBtn}
+            >
+              <Text style={styles.formatToolItalic}>I</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chèn emoji"
+              onPress={() => setShowEmojiBar((v) => !v)}
+              style={[
+                styles.toolIconBtn,
+                showEmojiBar && styles.toolIconBtnActive,
+              ]}
+            >
+              <Ionicons
+                name="happy-outline"
+                size={22}
+                color={colors.brand.deepGreen}
+              />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dán link ảnh hoặc video"
+              onPress={() => setShowUrlBar((v) => !v)}
+              style={[
+                styles.toolIconBtn,
+                showUrlBar && styles.toolIconBtnActive,
+              ]}
+            >
+              <Ionicons
+                name="link-outline"
+                size={22}
+                color={colors.brand.deepGreen}
+              />
+            </Pressable>
+          </View>
+
+          <Pressable
+            disabled={!canSubmit}
+            onPress={handleSubmit}
+            style={[
+              styles.bottomSubmitPill,
+              !canSubmit && styles.bottomSubmitPillDisabled,
+            ]}
+          >
+            <Text
+              style={[
+                styles.bottomSubmitText,
+                !canSubmit && styles.bottomSubmitTextDisabled,
+              ]}
+            >
+              {isEditMode ? 'Lưu' : 'Tiếp'}
+            </Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+
+      {/* Visibility Picker Modal (Công khai / Cá nhân) */}
+      <Modal
+        visible={visibilityModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setVisibilityModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Chế độ hiển thị</Text>
+              <Pressable onPress={() => setVisibilityModalOpen(false)}>
+                <Ionicons name="close" size={24} color={colors.brand.deepGreen} />
+              </Pressable>
             </View>
 
-            {/* Craft Village Selection / Proposal */}
-            <View style={[styles.card, SOFT_SHADOW]}>
-              <Text style={styles.label}>Làng nghề liên quan *</Text>
-              <View style={styles.segmentRow}>
-                <Pressable
-                  onPress={() => setVillageMode('existing')}
-                  style={[
-                    styles.segmentBtn,
-                    villageMode === 'existing' && styles.segmentBtnActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      villageMode === 'existing' && styles.segmentTextActive,
-                    ]}
-                  >
-                    Chọn làng có sẵn
+            <View style={styles.gap8}>
+              <Pressable
+                onPress={() => {
+                  setStatus('PUBLISHED');
+                  setVisibilityModalOpen(false);
+                }}
+                style={[
+                  styles.villageListRow,
+                  status === 'PUBLISHED' && styles.villageListRowActive,
+                ]}
+              >
+                <Ionicons
+                  name="globe-outline"
+                  size={22}
+                  color={colors.brand.jadeGreen}
+                />
+                <View style={styles.flex}>
+                  <Text style={styles.villageRowName}>Công khai</Text>
+                  <Text style={styles.villageRowSub}>
+                    Hiển thị trên bảng tin để mọi người cùng xem và tương tác
                   </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setVillageMode('propose')}
-                  style={[
-                    styles.segmentBtn,
-                    villageMode === 'propose' && styles.segmentBtnActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      villageMode === 'propose' && styles.segmentTextActive,
-                    ]}
-                  >
-                    + Đề xuất làng mới
-                  </Text>
-                </Pressable>
-              </View>
+                </View>
+                {status === 'PUBLISHED' ? (
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={22}
+                    color={colors.brand.jadeGreen}
+                  />
+                ) : null}
+              </Pressable>
 
+              <Pressable
+                onPress={() => {
+                  setStatus('PRIVATE');
+                  setVisibilityModalOpen(false);
+                }}
+                style={[
+                  styles.villageListRow,
+                  status === 'PRIVATE' && styles.villageListRowActive,
+                ]}
+              >
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={22}
+                  color={colors.brand.deepGreen}
+                />
+                <View style={styles.flex}>
+                  <Text style={styles.villageRowName}>Cá nhân</Text>
+                  <Text style={styles.villageRowSub}>
+                    Chỉ mình bạn thấy trong trang cá nhân (lưu bản nháp)
+                  </Text>
+                </View>
+                {status === 'PRIVATE' ? (
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={22}
+                    color={colors.brand.jadeGreen}
+                  />
+                ) : null}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Village Picker Modal */}
+      <Modal
+        visible={villageModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setVillageModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Chọn làng nghề</Text>
+              <Pressable onPress={() => setVillageModalOpen(false)}>
+                <Ionicons name="close" size={24} color={colors.brand.deepGreen} />
+              </Pressable>
+            </View>
+
+            <View style={styles.segmentRow}>
+              <Pressable
+                onPress={() => setVillageMode('existing')}
+                style={[
+                  styles.segmentBtn,
+                  villageMode === 'existing' && styles.segmentBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    villageMode === 'existing' && styles.segmentTextActive,
+                  ]}
+                >
+                  Làng có sẵn
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setVillageMode('propose')}
+                style={[
+                  styles.segmentBtn,
+                  villageMode === 'propose' && styles.segmentBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    villageMode === 'propose' && styles.segmentTextActive,
+                  ]}
+                >
+                  + Đề xuất mới
+                </Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
               {villageMode === 'existing' ? (
                 <View style={styles.gap8}>
                   <TextInput
@@ -789,54 +1498,52 @@ export default function CreatePostScreen() {
                     onChangeText={setVillageSearch}
                     placeholder="Tìm tên làng nghề hoặc tỉnh/thành..."
                     placeholderTextColor={colors.text.secondary}
-                    style={inputStyle}
+                    style={styles.modalInput}
                   />
                   {villagesStatus === 'loading' ? (
-                    <View style={styles.inlineState}>
-                      <ActivityIndicator color={colors.brand.jadeGreen} />
-                      <Text style={styles.stateText}>
-                        Đang tải danh sách làng nghề...
-                      </Text>
-                    </View>
+                    <ActivityIndicator color={colors.brand.jadeGreen} />
                   ) : villagesStatus === 'error' ? (
-                    <View style={styles.inlineState}>
-                      <Text style={styles.errorInline}>
-                        Không thể tải danh sách làng nghề.
+                    <Pressable onPress={loadVillages}>
+                      <Text style={styles.retryText}>
+                        Không thể tải danh sách. Chạm để thử lại.
                       </Text>
-                      <Pressable onPress={loadVillages}>
-                        <Text style={styles.retryLink}>Thử lại</Text>
-                      </Pressable>
-                    </View>
-                  ) : filteredVillages.length === 0 ? (
-                    <Text style={styles.stateText}>
-                      Không tìm thấy làng nghề phù hợp. Bạn có thể chuyển sang
-                      &quot;+ Đề xuất làng mới&quot;.
-                    </Text>
+                    </Pressable>
                   ) : (
-                    <View style={styles.chipWrap}>
-                      {filteredVillages.map((v) => {
-                        const active = selectedVillageId === v.id;
-                        return (
-                          <Pressable
-                            key={v.id}
-                            onPress={() => setSelectedVillageId(v.id)}
-                            style={[
-                              styles.villageChip,
-                              active && styles.villageChipActive,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.villageChipText,
-                                active && styles.villageChipTextActive,
-                              ]}
-                            >
-                              {v.name} ({v.province})
+                    filteredVillages.map((v) => {
+                      const active = selectedVillageId === v.id;
+                      return (
+                        <Pressable
+                          key={v.id}
+                          onPress={() => {
+                            setSelectedVillageId(v.id);
+                            setVillageModalOpen(false);
+                          }}
+                          style={[
+                            styles.villageListRow,
+                            active && styles.villageListRowActive,
+                          ]}
+                        >
+                          <Ionicons
+                            name="location-outline"
+                            size={18}
+                            color={colors.brand.jadeGreen}
+                          />
+                          <View style={styles.flex}>
+                            <Text style={styles.villageRowName}>{v.name}</Text>
+                            <Text style={styles.villageRowSub}>
+                              {v.province} · {REGION_LABELS[v.region]}
                             </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
+                          </View>
+                          {active ? (
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={20}
+                              color={colors.brand.jadeGreen}
+                            />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })
                   )}
                 </View>
               ) : (
@@ -846,18 +1553,16 @@ export default function CreatePostScreen() {
                     onChangeText={setProposedName}
                     placeholder="Tên làng nghề đề xuất *"
                     placeholderTextColor={colors.text.secondary}
-                    maxLength={150}
-                    style={inputStyle}
+                    style={styles.modalInput}
                   />
                   <TextInput
                     value={proposedProvince}
                     onChangeText={setProposedProvince}
                     placeholder="Tỉnh / Thành phố (tùy chọn)"
                     placeholderTextColor={colors.text.secondary}
-                    maxLength={100}
-                    style={inputStyle}
+                    style={styles.modalInput}
                   />
-                  <Text style={styles.helperLabel}>Vùng miền *</Text>
+                  <Text style={styles.modalSubLabel}>Vùng miền *</Text>
                   <View style={styles.chipWrap}>
                     {REGIONS.map((region) => {
                       const active = proposedRegion === region;
@@ -866,14 +1571,14 @@ export default function CreatePostScreen() {
                           key={region}
                           onPress={() => setProposedRegion(region)}
                           style={[
-                            styles.villageChip,
-                            active && styles.villageChipActive,
+                            styles.regionChip,
+                            active && styles.regionChipActive,
                           ]}
                         >
                           <Text
                             style={[
-                              styles.villageChipText,
-                              active && styles.villageChipTextActive,
+                              styles.regionChipText,
+                              active && styles.regionChipTextActive,
                             ]}
                           >
                             {REGION_LABELS[region]}
@@ -882,200 +1587,86 @@ export default function CreatePostScreen() {
                       );
                     })}
                   </View>
+                  <PrimaryButton
+                    label="Xong"
+                    onPress={() => setVillageModalOpen(false)}
+                  />
                 </View>
               )}
-            </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
-            {/* Content */}
-            <View style={[styles.card, SOFT_SHADOW]}>
-              <View style={styles.labelRow}>
-                <Text style={styles.label}>Nội dung chia sẻ *</Text>
-                <Text style={styles.counter}>{content.length}/10000</Text>
-              </View>
-              <TextInput
-                value={content}
-                onChangeText={setContent}
-                placeholder="Chia sẻ trải nghiệm thực tế, giờ mở cửa, hoạt động làm nghề và lời khuyên cho người muốn ghé thăm..."
-                placeholderTextColor={colors.text.secondary}
-                multiline
-                maxLength={10000}
-                style={[inputStyle, styles.textArea]}
-              />
-            </View>
-
-            {/* Media Upload */}
-            <View style={[styles.card, SOFT_SHADOW]}>
-              <View style={styles.labelRow}>
-                <Text style={styles.label}>Ảnh / Video</Text>
-                <Text style={styles.counter}>
-                  {imageCount}/{MAX_IMAGES} ảnh · {videoCount}/{MAX_VIDEOS} video
-                </Text>
-              </View>
-
-              <Pressable
-                onPress={handlePickMedia}
-                style={styles.uploadDropzone}
-              >
-                <Ionicons
-                  name="cloud-upload-outline"
-                  size={24}
-                  color={colors.brand.jadeGreen}
-                />
-                <Text style={styles.uploadText}>
-                  Chọn ảnh (≤10MB) hoặc video (≤50MB) từ thiết bị
-                </Text>
+      {/* Evidence Modal */}
+      <Modal
+        visible={evidenceModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setEvidenceModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                Nguồn minh chứng ({evidences.length}/{MAX_EVIDENCES})
+              </Text>
+              <Pressable onPress={() => setEvidenceModalOpen(false)}>
+                <Ionicons name="close" size={24} color={colors.brand.deepGreen} />
               </Pressable>
-
-              <View style={styles.urlRow}>
-                <TextInput
-                  value={mediaUrlInput}
-                  onChangeText={setMediaUrlInput}
-                  placeholder="Hoặc dán link ảnh/video https://..."
-                  placeholderTextColor={colors.text.secondary}
-                  autoCapitalize="none"
-                  style={[inputStyle, styles.flex]}
-                />
-                <Pressable
-                  onPress={handleAddMediaUrl}
-                  style={styles.addSmallBtn}
-                >
-                  <Text style={styles.addSmallBtnText}>Thêm</Text>
-                </Pressable>
-              </View>
-
-              {mediaItems.length > 0 ? (
-                <View style={styles.gap8}>
-                  {mediaItems.map((item) => (
-                    <View key={item.localId} style={styles.mediaRow}>
-                      {item.mediaType === 'IMAGE' && item.url ? (
-                        <Image
-                          source={{ uri: item.url }}
-                          style={styles.mediaThumb}
-                        />
-                      ) : (
-                        <View style={styles.mediaThumbPlaceholder}>
-                          <Ionicons
-                            name={
-                              item.mediaType === 'VIDEO'
-                                ? 'videocam-outline'
-                                : 'image-outline'
-                            }
-                            size={20}
-                            color={colors.brand.jadeGreen}
-                          />
-                        </View>
-                      )}
-                      <View style={styles.flex}>
-                        {item.uploading ? (
-                          <View style={styles.inlineState}>
-                            <ActivityIndicator
-                              size="small"
-                              color={colors.brand.jadeGreen}
-                            />
-                            <Text style={styles.stateText}>Đang tải lên...</Text>
-                          </View>
-                        ) : item.error ? (
-                          <Text style={styles.errorInline}>{item.error}</Text>
-                        ) : (
-                          <TextInput
-                            value={item.caption}
-                            onChangeText={(txt) =>
-                              setMediaItems((prev) =>
-                                prev.map((m) =>
-                                  m.localId === item.localId
-                                    ? { ...m, caption: txt }
-                                    : m,
-                                ),
-                              )
-                            }
-                            placeholder="Chú thích ảnh/video (tùy chọn)"
-                            placeholderTextColor={colors.text.secondary}
-                            style={styles.captionInput}
-                          />
-                        )}
-                      </View>
-                      <Pressable
-                        onPress={() =>
-                          setMediaItems((prev) =>
-                            prev.filter((m) => m.localId !== item.localId),
-                          )
-                        }
-                        hitSlop={8}
-                      >
-                        <Ionicons
-                          name="close-circle"
-                          size={22}
-                          color={colors.semantic.error}
-                        />
-                      </Pressable>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
             </View>
-
-            {/* Reference Source / Real-life Proof */}
-            <View style={[styles.card, styles.evidenceCard, SOFT_SHADOW]}>
-              <View style={styles.labelRow}>
-                <Text style={styles.label}>
-                  Nguồn tham khảo / Minh chứng thực tế
-                </Text>
-                <Text style={styles.counter}>
-                  {evidences.length}/{MAX_EVIDENCES}
-                </Text>
-              </View>
-              <Text style={styles.helperText}>
+            <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalHint}>
                 Đính kèm tên nghệ nhân phỏng vấn, ảnh chụp thực tế hoặc link tài
                 liệu giúp Admin kiểm chứng độ chính xác nhanh hơn.
               </Text>
-
-              {evidences.map((ev, idx) => (
-                <View key={ev.localId} style={styles.evidenceBox}>
-                  <View style={styles.labelRow}>
-                    <Text style={styles.evidenceIndex}>
-                      Minh chứng #{idx + 1}
-                    </Text>
-                    <Pressable
-                      onPress={() =>
-                        setEvidences((prev) =>
-                          prev.filter((x) => x.localId !== ev.localId),
-                        )
+              <View style={styles.gap8}>
+                {evidences.map((ev, idx) => (
+                  <View key={ev.localId} style={styles.evidenceBox}>
+                    <View style={styles.modalHeader}>
+                      <Text style={styles.evidenceIndex}>
+                        Minh chứng #{idx + 1}
+                      </Text>
+                      <Pressable
+                        onPress={() =>
+                          setEvidences((prev) =>
+                            prev.filter((x) => x.localId !== ev.localId),
+                          )
+                        }
+                      >
+                        <Text style={styles.removeText}>Xóa</Text>
+                      </Pressable>
+                    </View>
+                    <TextInput
+                      value={ev.title}
+                      onChangeText={(v) =>
+                        handleUpdateEvidence(ev.localId, { title: v })
                       }
-                    >
-                      <Text style={styles.removeText}>Xóa</Text>
-                    </Pressable>
-                  </View>
-                  <TextInput
-                    value={ev.title}
-                    onChangeText={(v) =>
-                      handleUpdateEvidence(ev.localId, { title: v })
-                    }
-                    placeholder="Tên nguồn / tiêu đề minh chứng *"
-                    placeholderTextColor={colors.text.secondary}
-                    style={inputStyle}
-                  />
-                  <TextInput
-                    value={ev.artisanInterviewed}
-                    onChangeText={(v) =>
-                      handleUpdateEvidence(ev.localId, {
-                        artisanInterviewed: v,
-                      })
-                    }
-                    placeholder="Tên nghệ nhân phỏng vấn (tùy chọn)"
-                    placeholderTextColor={colors.text.secondary}
-                    style={inputStyle}
-                  />
-                  <TextInput
-                    value={ev.sourceUrl}
-                    onChangeText={(v) =>
-                      handleUpdateEvidence(ev.localId, { sourceUrl: v })
-                    }
-                    placeholder="Link tài liệu tham khảo https://... (tùy chọn)"
-                    placeholderTextColor={colors.text.secondary}
-                    autoCapitalize="none"
-                    style={inputStyle}
-                  />
-                  <View style={styles.urlRow}>
+                      placeholder="Tên nguồn / tiêu đề minh chứng *"
+                      placeholderTextColor={colors.text.secondary}
+                      style={styles.modalInput}
+                    />
+                    <TextInput
+                      value={ev.artisanInterviewed}
+                      onChangeText={(v) =>
+                        handleUpdateEvidence(ev.localId, {
+                          artisanInterviewed: v,
+                        })
+                      }
+                      placeholder="Tên nghệ nhân phỏng vấn (tùy chọn)"
+                      placeholderTextColor={colors.text.secondary}
+                      style={styles.modalInput}
+                    />
+                    <TextInput
+                      value={ev.sourceUrl}
+                      onChangeText={(v) =>
+                        handleUpdateEvidence(ev.localId, { sourceUrl: v })
+                      }
+                      placeholder="Link tài liệu tham khảo https://..."
+                      placeholderTextColor={colors.text.secondary}
+                      autoCapitalize="none"
+                      style={styles.modalInput}
+                    />
                     <Pressable
                       onPress={() => handlePickEvidenceImage(ev.localId)}
                       style={styles.evidenceUploadBtn}
@@ -1098,182 +1689,444 @@ export default function CreatePostScreen() {
                           : 'Tải ảnh chụp thực tế'}
                       </Text>
                     </Pressable>
-                    {ev.imageUrl ? (
-                      <Image
-                        source={{ uri: ev.imageUrl }}
-                        style={styles.evidenceThumb}
-                      />
-                    ) : null}
+                    <TextInput
+                      value={ev.description}
+                      onChangeText={(v) =>
+                        handleUpdateEvidence(ev.localId, { description: v })
+                      }
+                      placeholder="Ghi chú ngắn (tùy chọn)"
+                      placeholderTextColor={colors.text.secondary}
+                      style={styles.modalInput}
+                    />
                   </View>
-                  <TextInput
-                    value={ev.description}
-                    onChangeText={(v) =>
-                      handleUpdateEvidence(ev.localId, { description: v })
-                    }
-                    placeholder="Ghi chú ngắn (tùy chọn)"
-                    placeholderTextColor={colors.text.secondary}
-                    style={inputStyle}
+                ))}
+                <Pressable
+                  disabled={evidences.length >= MAX_EVIDENCES}
+                  onPress={handleAddEvidence}
+                  style={[
+                    styles.addEvidenceBtn,
+                    evidences.length >= MAX_EVIDENCES && { opacity: 0.45 },
+                  ]}
+                >
+                  <Ionicons
+                    name="add-circle-outline"
+                    size={18}
+                    color={colors.brand.jadeGreen}
                   />
-                </View>
-              ))}
-
-              <Pressable
-                disabled={evidences.length >= MAX_EVIDENCES}
-                onPress={handleAddEvidence}
-                style={[
-                  styles.addEvidenceBtn,
-                  evidences.length >= MAX_EVIDENCES && styles.disabledBtn,
-                ]}
-              >
-                <Ionicons
-                  name="add-circle-outline"
-                  size={18}
-                  color={colors.brand.jadeGreen}
+                  <Text style={styles.addEvidenceText}>
+                    Thêm nguồn minh chứng
+                  </Text>
+                </Pressable>
+                <PrimaryButton
+                  label="Xong"
+                  onPress={() => setEvidenceModalOpen(false)}
                 />
-                <Text style={styles.addEvidenceText}>
-                  Thêm nguồn minh chứng
-                </Text>
-              </Pressable>
-            </View>
-
-            {formError ? (
-              <View style={styles.errorBanner}>
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={18}
-                  color={colors.semantic.error}
-                />
-                <Text style={styles.errorBannerText}>{formError}</Text>
               </View>
-            ) : null}
-          </ScrollView>
-
-          {/* Sticky Bottom Actions */}
-          <View style={styles.footerBar}>
-            <SecondaryButton
-              label={
-                submittingStatus === 'PRIVATE' ? 'Đang lưu...' : 'Lưu riêng tư'
-              }
-              onPress={() => {
-                if (!isBusy) void handleSubmit('PRIVATE');
-              }}
-              style={
-                isBusy ? { flex: 1, opacity: 0.5 } : styles.flex
-              }
-            />
-            <PrimaryButton
-              label={
-                submittingStatus === 'PUBLISHED'
-                  ? 'Đang lưu...'
-                  : isEditMode
-                  ? 'Lưu thay đổi'
-                  : 'Đăng bài'
-              }
-              onPress={() => handleSubmit('PUBLISHED')}
-              disabled={isBusy}
-              style={styles.flex}
-            />
+            </ScrollView>
           </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </HeritageMobileCanvas>
+        </View>
+      </Modal>
+
+      {/* Reusable Image Lightbox */}
+      <ImageLightbox
+        visible={lightboxIndex !== null}
+        images={uploadedImages}
+        initialIndex={lightboxIndex ?? 0}
+        onClose={() => setLightboxIndex(null)}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, zIndex: 2 },
+  safe: { flex: 1 },
   flex: { flex: 1 },
   gap8: { gap: 8 },
-  headerRow: {
+  topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
   },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
+  closeBtn: {
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerSpacer: { width: 38, height: 38 },
   headerTitle: {
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: '700',
-    fontFamily: SERIF_FONT,
   },
-  scroll: {
+  headerPostBtn: {
+    backgroundColor: colors.brand.jadeGreen,
     paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    minWidth: 64,
+    alignItems: 'center',
+  },
+  headerPostBtnDisabled: {
+    backgroundColor: '#E5E7EB',
+  },
+  headerPostBtnText: {
+    color: colors.surface.white,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  headerPostBtnTextDisabled: {
+    color: '#9CA3AF',
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 110,
     gap: 12,
   },
-  artisanBanner: {
+  authorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  authorAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.surface.parchment,
+  },
+  authorAvatarFallback: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.surface.jadeTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authorAvatarText: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.brand.jadeGreen,
+  },
+  authorNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  authorName: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  pillRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  actionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    backgroundColor: colors.surface.white,
+    maxWidth: 200,
+  },
+  actionPillActive: {
+    backgroundColor: '#E6F4EF',
+    borderColor: colors.brand.jadeGreen,
+  },
+  actionPillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+  },
+  fieldBlock: {
+    gap: 6,
+  },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  fieldLabel: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  fieldCounter: {
+    fontSize: 11.5,
+    color: colors.text.secondary,
+  },
+  titleInput: {
+    fontSize: 17,
+    fontWeight: '700',
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    borderRadius: radii.md,
+    backgroundColor: '#FFFDF5',
+  },
+  contentInput: {
+    fontSize: 15.5,
+    lineHeight: 23,
+    minHeight: 170,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    borderRadius: radii.md,
+    backgroundColor: '#FFFDF5',
+  },
+  livePreviewBox: {
+    backgroundColor: '#F3FAF7',
+    borderWidth: 1,
+    borderColor: '#C5E1D6',
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+    marginTop: 2,
+  },
+  livePreviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  livePreviewLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: colors.brand.jadeGreen,
+  },
+  livePreviewText: {
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#F6EBC9',
-    borderColor: colors.brand.gold,
+    backgroundColor: '#FDECEC',
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderColor: colors.semantic.error,
+    borderRadius: radii.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
   },
-  artisanBannerText: {
+  errorBannerText: {
     flex: 1,
     fontSize: 12.5,
-    color: colors.brand.deepGreen,
+    color: colors.semantic.error,
     fontWeight: '600',
   },
-  card: {
-    backgroundColor: colors.surface.white,
-    borderRadius: radii.lg,
+  mediaGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  mediaTile: {
+    width: '31.5%',
+    aspectRatio: 1,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+    backgroundColor: colors.surface.cream,
     borderWidth: 1,
     borderColor: colors.border.subtle,
-    padding: 14,
+    position: 'relative',
+  },
+  mediaTileImg: {
+    width: '100%',
+    height: '100%',
+  },
+  mediaPlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    padding: 6,
+  },
+  mediaHint: {
+    fontSize: 11,
+    color: colors.text.secondary,
+  },
+  mediaErrorText: {
+    fontSize: 10,
+    color: colors.semantic.error,
+    textAlign: 'center',
+  },
+  mediaRemoveBtn: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inlineUrlBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.surface.cream,
+    borderRadius: radii.md,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+  },
+  inlineUrlInput: {
+    flex: 1,
+    fontSize: 13.5,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    color: colors.text.primary,
+  },
+  inlineAddBtn: {
+    backgroundColor: colors.brand.jadeGreen,
+    borderRadius: radii.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  inlineAddBtnText: {
+    color: colors.surface.white,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  emojiBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    padding: 10,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface.cream,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+  },
+  emojiBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface.white,
+  },
+  emojiText: {
+    fontSize: 20,
+  },
+  bottomDock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 20 : 12,
   },
-  evidenceCard: {
-    borderColor: colors.brand.gold,
-    backgroundColor: '#FCF8EC',
+  floatingToolbar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    backgroundColor: colors.surface.white,
+    borderRadius: radii.pill,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
-  labelRow: {
+  toolIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolIconBtnActive: {
+    backgroundColor: '#E6F4EF',
+  },
+  formatToolBold: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.brand.deepGreen,
+  },
+  formatToolItalic: {
+    fontSize: 17,
+    fontWeight: '600',
+    fontStyle: 'italic',
+    color: colors.brand.deepGreen,
+    fontFamily: SERIF_FONT,
+  },
+  bottomSubmitPill: {
+    backgroundColor: colors.brand.jadeGreen,
+    borderRadius: radii.pill,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomSubmitPillDisabled: {
+    backgroundColor: '#E5E7EB',
+  },
+  bottomSubmitText: {
+    color: colors.surface.white,
+    fontSize: 14.5,
+    fontWeight: '700',
+  },
+  bottomSubmitTextDisabled: {
+    color: '#9CA3AF',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: colors.surface.white,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    maxHeight: '80%',
+    padding: 18,
+    gap: 12,
+  },
+  modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  label: {
-    fontSize: 14,
+  modalTitle: {
+    fontSize: 18,
     fontWeight: '700',
     color: colors.brand.deepGreen,
+    fontFamily: SERIF_FONT,
   },
-  helperLabel: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: colors.text.secondary,
+  modalScroll: {
+    maxHeight: 420,
   },
-  helperText: {
-    fontSize: 12.5,
+  modalHint: {
+    fontSize: 13,
     color: colors.text.secondary,
+    marginBottom: 10,
     lineHeight: 18,
   },
-  counter: {
-    fontSize: 11.5,
-    color: colors.text.secondary,
-  },
-  input: {
+  modalInput: {
     borderWidth: 1,
+    borderColor: colors.border.subtle,
     borderRadius: radii.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
+    color: colors.text.primary,
+    backgroundColor: colors.surface.cream,
   },
-  textArea: {
-    minHeight: 120,
-    textAlignVertical: 'top',
+  modalSubLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text.secondary,
   },
   segmentRow: {
     flexDirection: 'row',
@@ -1300,122 +2153,69 @@ const styles = StyleSheet.create({
   segmentTextActive: {
     color: colors.surface.white,
   },
+  villageListRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+  },
+  villageListRowActive: {
+    backgroundColor: '#E6F4EF',
+    borderColor: colors.brand.jadeGreen,
+  },
+  villageRowName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+  },
+  villageRowSub: {
+    fontSize: 12,
+    color: colors.text.secondary,
+  },
+  retryText: {
+    fontSize: 13,
+    color: colors.brand.jadeGreen,
+    fontWeight: '600',
+  },
   chipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+    marginBottom: 8,
   },
-  villageChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+  regionChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     backgroundColor: colors.surface.cream,
   },
-  villageChipActive: {
+  regionChipActive: {
     backgroundColor: '#E6F4EF',
     borderColor: colors.brand.jadeGreen,
   },
-  villageChipText: {
-    fontSize: 12.5,
-    color: colors.text.primary,
-  },
-  villageChipTextActive: {
-    fontWeight: '700',
-    color: colors.brand.jadeGreen,
-  },
-  inlineState: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stateText: {
-    fontSize: 12.5,
-    color: colors.text.secondary,
-  },
-  errorInline: {
-    fontSize: 12.5,
-    color: colors.semantic.error,
-  },
-  retryLink: {
-    fontSize: 12.5,
-    color: colors.brand.jadeGreen,
-    fontWeight: '700',
-  },
-  uploadDropzone: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.brand.jadeGreen,
-    backgroundColor: '#F3FAF7',
-    borderRadius: radii.md,
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  uploadText: {
-    fontSize: 13,
-    color: colors.brand.deepGreen,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  urlRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  addSmallBtn: {
-    backgroundColor: colors.brand.jadeGreen,
-    borderRadius: radii.md,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  addSmallBtnText: {
-    color: colors.surface.white,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  mediaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.surface.cream,
-    padding: 8,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-  },
-  mediaThumb: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.sm,
-    backgroundColor: colors.surface.parchment,
-  },
-  mediaThumbPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.sm,
-    backgroundColor: '#E6F4EF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  captionInput: {
+  regionChipText: {
     fontSize: 13,
     color: colors.text.primary,
-    paddingVertical: 4,
+  },
+  regionChipTextActive: {
+    color: colors.brand.jadeGreen,
+    fontWeight: '700',
   },
   evidenceBox: {
     gap: 8,
-    padding: 10,
+    padding: 12,
     borderRadius: radii.md,
-    backgroundColor: colors.surface.white,
     borderWidth: 1,
     borderColor: colors.border.subtle,
+    backgroundColor: colors.surface.cream,
   },
   evidenceIndex: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -1433,17 +2233,12 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#F3FAF7',
+    backgroundColor: colors.surface.white,
   },
   evidenceUploadText: {
     fontSize: 12.5,
     color: colors.brand.jadeGreen,
     fontWeight: '600',
-  },
-  evidenceThumb: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.sm,
   },
   addEvidenceBtn: {
     flexDirection: 'row',
@@ -1454,41 +2249,13 @@ const styles = StyleSheet.create({
     borderColor: colors.brand.jadeGreen,
     borderRadius: radii.pill,
     paddingVertical: 10,
-    backgroundColor: colors.surface.white,
   },
   addEvidenceText: {
     fontSize: 13,
     fontWeight: '700',
     color: colors.brand.jadeGreen,
   },
-  disabledBtn: { opacity: 0.45 },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: radii.md,
-    backgroundColor: '#FDECEC',
-    borderWidth: 1,
-    borderColor: colors.semantic.error,
-  },
-  errorBannerText: {
-    flex: 1,
-    fontSize: 12.5,
-    color: colors.semantic.error,
-    fontWeight: '600',
-  },
-  footerBar: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 14,
-    backgroundColor: colors.surface.cream,
-    borderTopWidth: 1,
-    borderTopColor: colors.border.subtle,
-  },
-  authGateCard: {
+  centerCard: {
     margin: 24,
     padding: 24,
     borderRadius: radii.lg,
@@ -1498,16 +2265,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  authGateTitle: {
+  centerTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  authGateSub: {
+  centerSub: {
     fontSize: 14,
     color: colors.text.secondary,
     textAlign: 'center',
-    lineHeight: 20,
   },
 });
