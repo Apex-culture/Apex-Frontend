@@ -149,7 +149,49 @@ export interface MySavedSummary {
   }>;
 }
 
+export interface UploadedFileResult {
+  url: string;
+  relativeUrl: string;
+  publicId: string | null;
+  provider: 'cloudinary' | 'local';
+  mediaType: 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+  mimeType: string;
+  size: number;
+  originalName?: string;
+}
+
 export const UserService = {
+  uploadFile(
+    asset: {
+      uri: string;
+      name: string;
+      mimeType: string;
+      webFile?: Blob | File;
+    },
+    folder: 'posts' | 'avatars' | 'artisan-proofs' | 'villages' | 'general' = 'artisan-proofs'
+  ): Promise<UploadedFileResult> {
+    const formData = new FormData();
+    if (asset.webFile) {
+      formData.append('file', asset.webFile, asset.name);
+    } else {
+      formData.append('file', {
+        uri: asset.uri,
+        name: asset.name,
+        type: asset.mimeType,
+      } as unknown as Blob);
+    }
+    return requestData<UploadedFileResult>({
+      url: '/uploads',
+      method: 'POST',
+      params: { folder },
+      data: formData,
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      requiresAuth: true,
+    });
+  },
+
   getMyProfile(): Promise<PersonalProfileData> {
     return requestData<PersonalProfileData>({
       url: '/users/me',

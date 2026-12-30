@@ -80,6 +80,20 @@ export interface CraftVillageExperienceDto {
   imageUrl?: string | null;
 }
 
+export interface CraftVillageMediaDto {
+  id: string;
+  mediaType: 'IMAGE' | 'VIDEO';
+  category: string;
+  title?: string | null;
+  caption?: string | null;
+  url: string;
+  thumbnailUrl?: string | null;
+  platform?: string | null;
+  duration?: string | null;
+  sourceName?: string | null;
+  licenseCredit?: string | null;
+}
+
 export interface CraftVillageDetailDto {
   id: string;
   slug: string;
@@ -99,6 +113,7 @@ export interface CraftVillageDetailDto {
   viewCount: number;
   status: 'ACTIVE' | 'INACTIVE' | 'PENDING';
   experiences?: CraftVillageExperienceDto[];
+  media?: CraftVillageMediaDto[];
 }
 
 export interface TaggedCommunityPostDto {
@@ -124,7 +139,21 @@ export interface TaggedCommunityPostDto {
   }>;
 }
 
+export interface PublicLibraryMediaDto extends CraftVillageMediaDto {
+  villageId: string;
+  villageName: string;
+  villageSlug: string;
+}
+
 export const VillageService = {
+  getLibraryMedia(type?: 'IMAGE' | 'VIDEO'): Promise<PublicLibraryMediaDto[]> {
+    return requestData<PublicLibraryMediaDto[] | null>({
+      url: '/craft-villages/media/library',
+      method: 'GET',
+      ...(type ? { params: { type } } : {}),
+    }).then((data) => (Array.isArray(data) ? data : []));
+  },
+
   /**
    * Public endpoint (accessible by Guest and Authenticated users).
    */

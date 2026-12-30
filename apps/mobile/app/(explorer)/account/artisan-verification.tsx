@@ -41,6 +41,9 @@ interface ProofDocument {
   name: string;
   sizeLabel: string;
   uri?: string;
+  uploadedUrl?: string;
+  mimeType?: string;
+  webFile?: File;
 }
 
 const PROOF_TYPE_OPTIONS: Array<{
@@ -125,9 +128,16 @@ export default function ArtisanVerificationScreen() {
       setProofType(ap.proofType ?? 'WORKSHOP_PHOTO');
       setBusinessLicenseNumber(ap.businessLicenseNumber ?? '');
       if (ap.businessLicenseUrl) {
+        const isRemoteUrl =
+          ap.businessLicenseUrl.startsWith('http://') ||
+          ap.businessLicenseUrl.startsWith('https://');
         setProofDoc({
-          name: ap.businessLicenseUrl,
-          sizeLabel: 'Đã đính kèm',
+          name: isRemoteUrl
+            ? ap.businessLicenseUrl.split('/').pop() || 'minh-chung'
+            : ap.businessLicenseUrl,
+          sizeLabel: isRemoteUrl ? 'Đã lưu trên máy chủ' : 'Đã đính kèm',
+          uri: isRemoteUrl ? ap.businessLicenseUrl : undefined,
+          uploadedUrl: ap.businessLicenseUrl,
         });
       }
     }
@@ -190,6 +200,8 @@ export default function ArtisanVerificationScreen() {
           name: file.name,
           sizeLabel: formatBytes(file.size),
           uri: objectUrl,
+          mimeType: file.type || 'image/jpeg',
+          webFile: file,
         });
       };
       input.click();
@@ -237,6 +249,20 @@ export default function ArtisanVerificationScreen() {
     setSuccessMsg(null);
     setSubmitting(true);
     try {
+      let proofUrl = proofDoc.uploadedUrl ?? proofDoc.name;
+      if (!proofDoc.uploadedUrl && (proofDoc.webFile || proofDoc.uri)) {
+        const uploaded = await UserService.uploadFile(
+          {
+            uri: proofDoc.uri ?? '',
+            name: proofDoc.name,
+            mimeType: proofDoc.mimeType ?? 'image/jpeg',
+            webFile: proofDoc.webFile,
+          },
+          'artisan-proofs'
+        );
+        proofUrl = uploaded.url;
+      }
+
       const updated = await UserService.requestArtisanVerification({
         phoneNumber: phoneNumber.trim(),
         craftVillageType: craftVillageType.trim(),
@@ -249,7 +275,7 @@ export default function ArtisanVerificationScreen() {
           proofType === 'BUSINESS_LICENSE'
             ? businessLicenseNumber.trim() || undefined
             : undefined,
-        businessLicenseUrl: proofDoc.name,
+        businessLicenseUrl: proofUrl,
       });
       hydrateFromProfile(updated);
       setSuccessMsg(

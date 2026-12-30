@@ -1,181 +1,409 @@
 'use client';
 
-import React, { useState } from 'react';
-import { BookMarked, MapPin, Plus, Search } from 'lucide-react';
-import { matchesVietnameseQuery, type CraftCategory, type Region } from '@apex/shared';
-import { useAdminStore } from '@/services/AdminStoreContext';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ExternalLink, Film, Image as ImageIcon, Landmark, MapPin } from 'lucide-react';
 import {
-  HeritageCard,
-  PrimaryButton,
-  StateContainer,
-  StatusPill,
-} from '@/components/ui/Primitives';
+  listAdminVillageMediaApi,
+  listAdminVillagesApi,
+  updateAdminVillageMediaStatusApi,
+  type AdminVillageDto,
+  type AdminVillageMediaDto,
+} from '@/services/adminApi';
+import { useAdminStore } from '@/services/AdminStoreContext';
 
-export default function VillagesCmsPage() {
-  const { uiState, setUiState, villages, addVillage } = useAdminStore();
-  const [query, setQuery] = useState('');
-  const [showAdd, setShowAdd] = useState(false);
-  const [name, setName] = useState('');
-  const [province, setProvince] = useState('Đà Nẵng');
-  const [region, setRegion] = useState<Region>('Miền Trung');
-  const [category, setCategory] = useState<CraftCategory>('Gốm');
-  const [sourceTitle, setSourceTitle] = useState('');
+function regionLabel(region: AdminVillageDto['region']): string {
+  if (region === 'NORTH') return 'Miền Bắc';
+  if (region === 'CENTRAL') return 'Miền Trung';
+  return 'Miền Nam';
+}
 
-  const filtered = villages.filter((v) =>
-    matchesVietnameseQuery(query, v.name, v.province, v.district, v.category)
+export default function VillagesAndVideosPage() {
+  const { session } = useAdminStore();
+  const [subtab, setSubtab] = useState<'villages' | 'videos' | 'images'>(
+    'villages'
+  );
+  const [villages, setVillages] = useState<AdminVillageDto[]>([]);
+  const [media, setMedia] = useState<AdminVillageMediaDto[]>([]);
+  const [villageFilter, setVillageFilter] = useState<string>('ALL');
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [villageRows, mediaRows] = await Promise.all([
+        listAdminVillagesApi(session?.accessToken),
+        listAdminVillageMediaApi(undefined, session?.accessToken),
+      ]);
+      setVillages(Array.isArray(villageRows) ? villageRows : []);
+      setMedia(Array.isArray(mediaRows) ? mediaRows : []);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể tải dữ liệu làng nghề & media từ máy chủ.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [session?.accessToken]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const videos = useMemo(
+    () =>
+      media.filter(
+        (m) =>
+          m.mediaType === 'VIDEO' &&
+          (villageFilter === 'ALL' || m.villageId === villageFilter)
+      ),
+    [media, villageFilter]
   );
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    addVillage({
-      id: `v-${Date.now()}`,
-      slug: name.toLowerCase().replace(/\s+/g, '-'),
-      name: name.trim(),
-      province,
-      district: province,
-      region,
-      category,
-      heritage_age: '300+ năm',
-      short_description: `Làng nghề ${category.toLowerCase()} truyền thống tiêu biểu tại ${province}.`,
-      overview: `Hồ sơ làng nghề ${name.trim()} được tạo mới từ Web Admin CMS.`,
-      cultural_meaning: 'Gìn giữ giá trị thủ công truyền thống Việt Nam.',
-      hero_image:
-        'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=1000&q=80',
-      gallery: [],
-      lat: 16.047,
-      lng: 108.206,
-      map_pos: { x: 60, y: 54 },
-      pin_variant: 'jade',
-      history_timeline: [],
-      craft_steps: [],
-      sources: [
-        {
-          id: `src-${Date.now()}`,
-          title: sourceTitle.trim() || 'Tư liệu điền dã Apex',
-          publisher: 'Ban Biên tập Di sản Apex',
-          year: 2026,
-        },
-      ],
-      status: 'PUBLISHED',
-      featured: false,
-    });
-    setName('');
-    setSourceTitle('');
-    setShowAdd(false);
+  const images = useMemo(
+    () =>
+      media.filter(
+        (m) =>
+          m.mediaType === 'IMAGE' &&
+          (villageFilter === 'ALL' || m.villageId === villageFilter)
+      ),
+    [media, villageFilter]
+  );
+
+  const totalVideos = useMemo(
+    () => media.filter((m) => m.mediaType === 'VIDEO').length,
+    [media]
+  );
+  const totalImages = useMemo(
+    () => media.filter((m) => m.mediaType === 'IMAGE').length,
+    [media]
+  );
+
+  const mediaCountByVillage = useMemo(() => {
+    const map = new Map<string, { videos: number; images: number }>();
+    for (const item of media) {
+      const cur = map.get(item.villageId) ?? { videos: 0, images: 0 };
+      if (item.mediaType === 'VIDEO') cur.videos += 1;
+      else cur.images += 1;
+      map.set(item.villageId, cur);
+    }
+    return map;
+  }, [media]);
+
+  const handleToggleMedia = async (item: AdminVillageMediaDto) => {
+    setBusyId(item.id);
+    setError(null);
+    try {
+      const updated = await updateAdminVillageMediaStatusApi(
+        item.id,
+        !item.isActive,
+        session?.accessToken
+      );
+      setMedia((prev) =>
+        prev.map((m) =>
+          m.id === item.id ? { ...m, isActive: updated.isActive } : m
+        )
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Cập nhật trạng thái thất bại.'
+      );
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
-    <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex w-full max-w-md items-center gap-2 rounded-full border border-[#E6DEC5] bg-[#FFFDF5] px-4 py-2.5">
-            <Search className="h-4 w-4 text-[#17634B]" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm làng nghề (hỗ trợ không dấu, vd: gom thanh ha)..."
-              className="w-full bg-transparent text-sm outline-none"
-            />
-          </div>
-          <PrimaryButton onClick={() => setShowAdd((s) => !s)}>
-            <Plus className="h-4 w-4" />
-            Thêm làng nghề mới
-          </PrimaryButton>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-[#143025]">
+            Làng nghề, Ảnh &amp; Video tư liệu
+          </h1>
+          <p className="mt-1 text-sm text-[#64736B]">
+            Dữ liệu thật từ PostgreSQL &amp; Cloudinary — hiển thị đồng bộ trên
+            cả Web Admin và ứng dụng Mobile.
+          </p>
         </div>
 
-        {showAdd && (
-          <HeritageCard className="border-[#D6B85A] p-5">
-            <h3 className="font-heritage text-lg font-bold text-[#183F32]">
-              Thêm hồ sơ Làng nghề mới (Phi thương mại)
-            </h3>
-            <form
-              onSubmit={handleCreate}
-              className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2"
-            >
-              <input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Tên làng nghề (vd: Làng nón lá Tây Hồ)"
-                className="rounded-xl border border-[#E6DEC5] bg-[#FAF6E9] px-3 py-2 text-sm outline-none"
-              />
-              <input
-                required
-                value={province}
-                onChange={(e) => setProvince(e.target.value)}
-                placeholder="Tỉnh / Thành phố"
-                className="rounded-xl border border-[#E6DEC5] bg-[#FAF6E9] px-3 py-2 text-sm outline-none"
-              />
-              <select
-                value={region}
-                onChange={(e) => setRegion(e.target.value as Region)}
-                className="rounded-xl border border-[#E6DEC5] bg-[#FAF6E9] px-3 py-2 text-sm outline-none"
-              >
-                <option value="Miền Bắc">Miền Bắc</option>
-                <option value="Miền Trung">Miền Trung</option>
-                <option value="Miền Nam">Miền Nam</option>
-              </select>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as CraftCategory)}
-                className="rounded-xl border border-[#E6DEC5] bg-[#FAF6E9] px-3 py-2 text-sm outline-none"
-              >
-                <option value="Gốm">Gốm</option>
-                <option value="Mộc">Mộc</option>
-                <option value="Dệt">Dệt</option>
-                <option value="Tranh">Tranh</option>
-                <option value="Đá">Đá</option>
-              </select>
-              <input
-                value={sourceTitle}
-                onChange={(e) => setSourceTitle(e.target.value)}
-                placeholder="Nguồn trích dẫn học thuật (vd: Sở VH-TT&DL...)"
-                className="rounded-xl border border-[#E6DEC5] bg-[#FAF6E9] px-3 py-2 text-sm outline-none md:col-span-2"
-              />
-              <div className="md:col-span-2">
-                <PrimaryButton type="submit">Lưu vào thư viện</PrimaryButton>
-              </div>
-            </form>
-          </HeritageCard>
-        )}
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {filtered.map((village) => (
-            <HeritageCard key={village.id} className="overflow-hidden p-5">
-              <div className="flex gap-4">
-                <img
-                  src={village.hero_image}
-                  alt={village.name}
-                  className="h-24 w-24 shrink-0 rounded-xl object-cover"
-                />
-                <div className="flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-heritage text-lg font-bold text-[#183F32]">
-                      {village.name}
-                    </h3>
-                    <StatusPill status={village.status} />
-                  </div>
-                  <p className="mt-1 flex items-center gap-1 text-xs text-[#5C6660]">
-                    <MapPin className="h-3.5 w-3.5 text-[#17634B]" />
-                    {village.district}, {village.province} · {village.region} ·{' '}
-                    {village.heritage_age}
-                  </p>
-                  <p className="mt-2 line-clamp-2 text-xs text-[#1F2937]">
-                    {village.short_description}
-                  </p>
-                  <div className="mt-2 flex items-center gap-2 text-[11px] font-medium text-[#A96F4C]">
-                    <BookMarked className="h-3.5 w-3.5" />
-                    {village.sources.length} nguồn trích dẫn ·{' '}
-                    {village.craft_steps.length} bước quy trình
-                  </div>
-                </div>
-              </div>
-            </HeritageCard>
-          ))}
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#E3E7E4] bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setSubtab('villages')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
+              subtab === 'villages'
+                ? 'bg-[#143025] text-white'
+                : 'text-[#5A6761] hover:bg-[#F5F6F4]'
+            }`}
+          >
+            <Landmark className="h-3.5 w-3.5" />
+            Làng nghề ({villages.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubtab('videos')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
+              subtab === 'videos'
+                ? 'bg-[#143025] text-white'
+                : 'text-[#5A6761] hover:bg-[#F5F6F4]'
+            }`}
+          >
+            <Film className="h-3.5 w-3.5" />
+            Video ({totalVideos})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubtab('images')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
+              subtab === 'images'
+                ? 'bg-[#143025] text-white'
+                : 'text-[#5A6761] hover:bg-[#F5F6F4]'
+            }`}
+          >
+            <ImageIcon className="h-3.5 w-3.5" />
+            Ảnh Cloudinary ({totalImages})
+          </button>
         </div>
       </div>
-    </StateContainer>
+
+      {subtab !== 'villages' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3E7E4] bg-white px-4 py-3">
+          <span className="text-xs font-semibold text-[#5A6761]">
+            Lọc theo làng nghề:
+          </span>
+          <select
+            value={villageFilter}
+            onChange={(e) => setVillageFilter(e.target.value)}
+            className="h-9 rounded-lg border border-[#E3E7E4] bg-[#F5F6F4] px-3 text-xs font-semibold text-[#143025] outline-none"
+          >
+            <option value="ALL">Tất cả làng nghề ({villages.length})</option>
+            {villages.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-xl border border-[#C0392B]/25 bg-[#FDECEC] px-4 py-3 text-sm text-[#C0392B]">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="rounded-xl border border-[#E3E7E4] bg-white p-12 text-center text-sm text-[#64736B]">
+          Đang tải dữ liệu làng nghề &amp; media...
+        </div>
+      ) : subtab === 'villages' ? (
+        <div className="overflow-x-auto rounded-xl border border-[#E3E7E4] bg-white">
+          <table className="w-full min-w-[680px] text-left text-xs">
+            <thead className="border-b border-[#E3E7E4] bg-[#FAFBF9] uppercase text-[#64736B]">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Làng nghề</th>
+                <th className="px-4 py-3 font-semibold">Khu vực</th>
+                <th className="px-4 py-3 font-semibold">Tư liệu thực tế</th>
+                <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                <th className="px-4 py-3 text-right font-semibold">Xem nhanh</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF1EF]">
+              {villages.map((v) => {
+                const counts = mediaCountByVillage.get(v.id) ?? {
+                  videos: 0,
+                  images: 0,
+                };
+                return (
+                  <tr key={v.id} className="hover:bg-[#FAFBF9]">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        {v.thumbnailUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={v.thumbnailUrl}
+                            alt={v.name}
+                            className="h-10 w-14 shrink-0 rounded-md object-cover border border-[#E3E7E4]"
+                          />
+                        ) : null}
+                        <div>
+                          <div className="font-semibold text-[#143025]">
+                            {v.name}
+                          </div>
+                          <div className="mt-0.5 line-clamp-1 text-[11px] text-[#64736B]">
+                            {v.shortDescription || v.slug}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-[#5A6761]">
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-[#8B9891]" />
+                        {regionLabel(v.region)} · {v.province}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-medium text-[#143025]">
+                      {counts.images} ảnh · {counts.videos} video
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-bold ${
+                          v.isVerified
+                            ? 'bg-[#E8F4EF] text-[#17634B]'
+                            : 'bg-[#FEF3C7] text-[#92400E]'
+                        }`}
+                      >
+                        {v.isVerified ? 'Đang hiển thị' : 'Chờ xác minh'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right space-x-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVillageFilter(v.id);
+                          setSubtab('videos');
+                        }}
+                        className="rounded-lg border border-[#E3E7E4] px-2.5 py-1 font-semibold text-[#143025] hover:bg-[#F5F6F4]"
+                      >
+                        Video
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVillageFilter(v.id);
+                          setSubtab('images');
+                        }}
+                        className="rounded-lg border border-[#E3E7E4] px-2.5 py-1 font-semibold text-[#143025] hover:bg-[#F5F6F4]"
+                      >
+                        Ảnh
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : subtab === 'videos' ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {videos.map((mv) => (
+            <div
+              key={mv.id}
+              className="flex flex-col overflow-hidden rounded-xl border border-[#E3E7E4] bg-white"
+            >
+              <div className="relative bg-[#F5F6F4]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={mv.thumbnailUrl ?? ''}
+                  alt={mv.title ?? 'Video'}
+                  className="h-36 w-full object-cover"
+                />
+                {mv.duration && (
+                  <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                    {mv.duration}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-1 flex-col gap-2 p-3.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="truncate font-semibold text-[#9A7A3A]">
+                    {mv.villageName}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 font-bold ${
+                      mv.isActive
+                        ? 'bg-[#E8F4EF] text-[#17634B]'
+                        : 'bg-[#FEF3C7] text-[#92400E]'
+                    }`}
+                  >
+                    {mv.isActive ? 'Hiển thị' : 'Đang ẩn'}
+                  </span>
+                </div>
+                <p className="line-clamp-2 text-xs font-bold leading-snug text-[#143025]">
+                  {mv.title || mv.caption}
+                </p>
+                <p className="text-[11px] text-[#64736B]">
+                  {mv.licenseCredit || mv.platform || 'YouTube'}
+                </p>
+                <div className="mt-auto flex items-center gap-2 border-t border-[#EEF1EF] pt-2.5">
+                  <button
+                    type="button"
+                    disabled={busyId === mv.id}
+                    onClick={() => void handleToggleMedia(mv)}
+                    className="flex-1 rounded-lg border border-[#E3E7E4] py-1.5 text-xs font-semibold text-[#143025] transition hover:bg-[#F5F6F4] disabled:opacity-60"
+                  >
+                    {mv.isActive ? 'Ẩn video' : 'Hiển thị'}
+                  </button>
+                  <a
+                    href={mv.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E3E7E4] text-[#17634B] hover:bg-[#E8F4EF]"
+                    title="Mở video"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {images.map((img) => (
+            <div
+              key={img.id}
+              className="flex flex-col overflow-hidden rounded-xl border border-[#E3E7E4] bg-white"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={img.url}
+                alt={img.caption ?? img.villageName}
+                className="h-40 w-full object-cover bg-[#F5F6F4]"
+              />
+              <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="truncate font-semibold text-[#9A7A3A]">
+                    {img.villageName}
+                  </span>
+                  <span className="rounded bg-[#F5F6F4] px-1.5 py-0.5 uppercase text-[#5A6761]">
+                    {img.category}
+                  </span>
+                </div>
+                <p className="line-clamp-2 text-xs font-semibold text-[#143025]">
+                  {img.caption || img.title}
+                </p>
+                <p className="text-[11px] text-[#64736B]">
+                  {img.licenseCredit || img.sourceName}
+                </p>
+                <div className="mt-auto flex items-center gap-2 border-t border-[#EEF1EF] pt-2.5">
+                  <button
+                    type="button"
+                    disabled={busyId === img.id}
+                    onClick={() => void handleToggleMedia(img)}
+                    className="flex-1 rounded-lg border border-[#E3E7E4] py-1.5 text-xs font-semibold text-[#143025] transition hover:bg-[#F5F6F4] disabled:opacity-60"
+                  >
+                    {img.isActive ? 'Ẩn ảnh' : 'Hiển thị'}
+                  </button>
+                  <a
+                    href={img.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E3E7E4] text-[#17634B] hover:bg-[#E8F4EF]"
+                    title="Mở ảnh Cloudinary"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
