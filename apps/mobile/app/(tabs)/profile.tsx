@@ -38,6 +38,16 @@ import {
   type MySavedSummary,
 } from '@/services/api/user.service';
 import { PostService, type PostShareItem } from '@/services/api/post.service';
+import {
+  ItineraryService,
+  type SavedItineraryDto,
+  extractScheduleDays,
+  formatItineraryBudget,
+  formatItineraryDate,
+  formatItineraryRegion,
+  isItineraryExpired,
+  resolveItineraryCompletionDate,
+} from '@/services/api/itinerary.service';
 import { getAccessToken } from '@/services/tokenStorage';
 import { useAppTheme } from '@/theme/useAppTheme';
 
@@ -90,7 +100,7 @@ export default function ProfileScreen() {
         setApiLoading(true);
         setApiError(null);
         try {
-          const [me, posts, shares, saved] = await Promise.all([
+          const [me, posts, shares, saved, itineraries] = await Promise.all([
             UserService.getMyProfile(),
             UserService.getMyPosts(),
             UserService.getMyShares().catch(() => [] as PostShareItem[]),

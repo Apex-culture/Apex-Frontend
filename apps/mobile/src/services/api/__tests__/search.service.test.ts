@@ -7,6 +7,10 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
 }));
 
+vi.mock('expo-constants', () => ({
+  default: { expoConfig: { hostUri: 'localhost:8081' } },
+}));
+
 vi.mock('expo-secure-store', () => ({
   getItemAsync: vi.fn(async () => null),
   setItemAsync: vi.fn(async () => undefined),

@@ -68,4 +68,24 @@ export const PROVINCE_MAP_ASSETS: Record<string, ImageSourcePropType> = {
   },
 };
 
+export function normalizeProvinceName(name?: string | null): string {
+  if (!name) return '';
+  return name
+    .trim()
+    .replace(/^(Thành phố|TP\.?|Tỉnh)\s+/i, '')
+    .replace(/\s+/g, ' ');
+}
+
+export function resolveProvinceMapAsset(
+  province?: string | null
+): ImageSourcePropType | null {
+  if (!province) return null;
+  if (PROVINCE_MAP_ASSETS[province]) return PROVINCE_MAP_ASSETS[province];
+  const normalized = normalizeProvinceName(province).toLowerCase();
+  const matchedKey = Object.keys(PROVINCE_MAP_ASSETS).find(
+    (key) => normalizeProvinceName(key).toLowerCase() === normalized
+  );
+  return matchedKey ? PROVINCE_MAP_ASSETS[matchedKey] : null;
+}
+
 export type HeritageAssetKey = keyof typeof HERITAGE_ASSETS;

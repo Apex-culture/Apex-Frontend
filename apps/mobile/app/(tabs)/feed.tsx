@@ -26,6 +26,8 @@ export default function FeedTabScreen() {
   const { bottomOffset, contentPaddingBottom } = useFloatingTabBarSpacing();
   const { requireAuth } = useMobileStore();
   const fabBottom = bottomOffset + 74;
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const [showBackTop, setShowBackTop] = useState(false);
 
   const handleCreatePost = () => {
     requireAuth(
@@ -38,11 +40,14 @@ export default function FeedTabScreen() {
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
+          ref={scrollRef}
           style={styles.scrollView}
           contentContainerStyle={[
             styles.scroll,
             { paddingBottom: Math.max(152, contentPaddingBottom) },
           ]}
+          scrollEventThrottle={16}
+          onScroll={(e) => setShowBackTop(e.nativeEvent.contentOffset.y > 320)}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
