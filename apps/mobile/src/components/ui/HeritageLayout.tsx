@@ -1,12 +1,15 @@
 import React from 'react';
 import {
   Image,
+  Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
   colors,
@@ -164,6 +167,12 @@ export function HeritageScreen({
 }) {
   const { screenPadding, maxContentWidth } = useResponsive();
   const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const topSafePadding =
+    Math.max(
+      insets.top,
+      Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0
+    ) + 8;
 
   const inner = (
     <StateContainer
@@ -181,10 +190,15 @@ export function HeritageScreen({
       {showTopClouds && !theme.isDark && <TopCloudsOverlay />}
       {scrollable ? (
         <ScrollView
-          style={{ zIndex: layout.zIndex.content }}
+          style={{
+            flex: 1,
+            zIndex: layout.zIndex.content,
+            ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+          }}
           contentContainerStyle={[
             styles.scrollContent,
             {
+              paddingTop: topSafePadding,
               paddingHorizontal: screenPadding,
               maxWidth: maxContentWidth,
               width: '100%',
@@ -193,6 +207,7 @@ export function HeritageScreen({
             showBottomWave && { paddingBottom: layout.bottomWaveSafePadding },
             contentStyle,
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {inner}
@@ -202,6 +217,7 @@ export function HeritageScreen({
           style={[
             styles.staticContent,
             {
+              paddingTop: topSafePadding,
               paddingHorizontal: screenPadding,
               maxWidth: maxContentWidth,
               width: '100%',
@@ -223,8 +239,10 @@ const styles = StyleSheet.create({
   screenCanvas: {
     flex: 1,
     backgroundColor: colors.surface.cream,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
   },
   scrollContent: {
+    flexGrow: 1,
     paddingTop: 12,
     paddingBottom: 32,
   },

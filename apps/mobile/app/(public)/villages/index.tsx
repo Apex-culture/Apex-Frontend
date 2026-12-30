@@ -1,5 +1,5 @@
 ﻿import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   colors,
@@ -10,8 +10,8 @@ import {
 import {
   ApexHeader,
   CraftVillageCard,
-  FilterChip,
   HeritageScreen,
+  HybridFilterBar,
   SearchBar,
 } from '@/components/ui';
 import { useMobileStore } from '@/services/MobileStoreContext';
@@ -90,35 +90,19 @@ export default function VillagesDirectoryScreen() {
         style={{ marginBottom: 14 }}
       />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipRow}
-      >
-        {CATEGORIES.map((cat) => (
-          <FilterChip
-            key={cat}
-            label={cat}
-            active={selectedCategory === cat}
-            onPress={() => setSelectedCategory(cat)}
-          />
-        ))}
-      </ScrollView>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.chipRow, { marginBottom: 16 }]}
-      >
-        {REGIONS.map((reg) => (
-          <FilterChip
-            key={reg}
-            label={reg}
-            active={selectedRegion === reg}
-            onPress={() => setSelectedRegion(reg)}
-          />
-        ))}
-      </ScrollView>
+      <HybridFilterBar
+        dropdownTitle="Danh mục nghề thủ công"
+        options={CATEGORIES.map((cat) => ({ key: cat, label: cat }))}
+        selectedKey={selectedCategory}
+        onSelect={(key) => setSelectedCategory(key as 'Tất cả' | CraftCategory)}
+        secondaryFilter={{
+          title: 'Vùng miền',
+          options: REGIONS.map((reg) => ({ key: reg, label: reg })),
+          selectedKey: selectedRegion,
+          onSelect: (key) => setSelectedRegion(key as 'Tất cả' | Region),
+        }}
+        style={{ marginBottom: 14 }}
+      />
 
       <Text style={styles.resultCount}>
         Hiển thị {filtered.length} làng nghề di sản

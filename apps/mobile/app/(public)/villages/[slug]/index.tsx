@@ -67,8 +67,15 @@ function formatViewCount(count: number): string {
 export default function VillageDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
-  const { villages, publicArtisans, glossary, user, isAuthenticated, toggleSaveVillage } =
-    useMobileStore();
+  const {
+    villages,
+    publicArtisans,
+    glossary,
+    user,
+    isAuthenticated,
+    requireAuth,
+    toggleSaveVillage,
+  } = useMobileStore();
 
   const mockVillage = villages.find((v) => v.slug === slug) ?? villages[0];
 
@@ -290,6 +297,19 @@ export default function VillageDetailScreen() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={isSaved ? 'Bỏ lưu làng nghề' : 'Lưu làng nghề'}
+                disabled={isSaving}
+                onPress={() => void handleSaveToggle()}
+                style={styles.roundBtn}
+              >
+                <Ionicons
+                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                  size={20}
+                  color={isSaved ? colors.brand.jadeGreen : colors.brand.deepGreen}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 accessibilityLabel="Chia sẻ liên kết làng nghề"
                 onPress={handleShare}
                 style={styles.roundBtn}
@@ -337,7 +357,17 @@ export default function VillageDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Lên lịch trình với AI"
-                onPress={() => setAiModalVisible(true)}
+                onPress={() =>
+                  router.push({
+                    pathname: '/ai-planner',
+                    params: {
+                      villageId: apiVillage?.id ?? '',
+                      villageName,
+                      villageSlug,
+                      villageImage: coverImage,
+                    },
+                  } as never)
+                }
                 style={styles.quickActionSlot}
               >
                 <View style={styles.aiActionBtn}>
@@ -561,9 +591,56 @@ export default function VillageDetailScreen() {
 
             {/* Section 3: Chia sẻ từ cộng đồng (US-AV3-001-003) */}
             <View style={styles.communitySection}>
-              <Text style={styles.secHeading}>
-                Chia sẻ từ cộng đồng ({taggedPosts.length})
-              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <Text style={styles.secHeading}>
+                  Chia sẻ từ cộng đồng ({taggedPosts.length})
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Đăng bài viết về làng nghề này"
+                  onPress={() => {
+                    requireAuth(
+                      'Đăng nhập để chia sẻ bài viết và trải nghiệm về làng nghề này.',
+                      () =>
+                        router.push({
+                          pathname: '/posts/create',
+                          params: { villageId },
+                        }),
+                    );
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    backgroundColor: colors.brand.jadeGreen,
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: radii.pill,
+                  }}
+                >
+                  <Ionicons
+                    name="add"
+                    size={16}
+                    color={colors.surface.white}
+                  />
+                  <Text
+                    style={{
+                      color: colors.surface.white,
+                      fontSize: 12.5,
+                      fontWeight: '700',
+                    }}
+                  >
+                    Đăng bài
+                  </Text>
+                </Pressable>
+              </View>
 
               {postsState === 'loading' && (
                 <View style={styles.skeletonCard}>

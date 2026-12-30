@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Image,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -15,8 +16,8 @@ import * as ExpoLinking from 'expo-linking';
 import { colors, radii, type UiDemoState } from '@apex/shared';
 import {
   ApexIcon,
-  FilterChip,
   HeritageMobileCanvas,
+  HybridFilterBar,
   SERIF_FONT,
   SOFT_SHADOW,
   StateContainer,
@@ -93,6 +94,7 @@ export default function LibraryScreen() {
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
+          style={styles.scrollView}
           contentContainerStyle={[
             styles.scroll,
             {
@@ -104,6 +106,7 @@ export default function LibraryScreen() {
               alignSelf: 'center',
             },
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           <Text style={[styles.title, { color: theme.textPrimary }]}>
@@ -115,20 +118,14 @@ export default function LibraryScreen() {
               : 'Tư liệu văn hóa số & video làng nghề Việt Nam'}
           </Text>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8 }}
-          >
-            {TABS.map((t) => (
-              <FilterChip
-                key={t}
-                label={t}
-                active={activeTab === t}
-                onPress={() => setActiveTab(t)}
-              />
-            ))}
-          </ScrollView>
+        <HybridFilterBar
+          dropdownTitle="Loại tư liệu"
+          options={TABS.map((t) => ({ key: t, label: t }))}
+          selectedKey={activeTab}
+          onSelect={(key) =>
+            setActiveTab(key as 'Tất cả' | LibraryMediaType | 'Thuật ngữ')
+          }
+        />
 
           <StateContainer
             uiState={uiState}
@@ -262,8 +259,21 @@ export default function LibraryScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  scroll: { paddingTop: 14, gap: 14 },
+  safe: {
+    flex: 1,
+    zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scrollView: {
+    flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scroll: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 112,
+    gap: 14,
+  },
   title: {
     fontSize: 24,
     fontWeight: '700',

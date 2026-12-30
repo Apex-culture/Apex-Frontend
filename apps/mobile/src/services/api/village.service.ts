@@ -186,8 +186,13 @@ export const VillageService = {
     });
     if (!Array.isArray(rows)) return [];
     return rows
-      .filter((r) => r.latitude !== null && r.longitude !== null)
-      .map((r) => {
+      .map((r) => ({
+        row: r,
+        lat: r.latitude !== null && r.latitude !== undefined ? Number(r.latitude) : NaN,
+        lng: r.longitude !== null && r.longitude !== undefined ? Number(r.longitude) : NaN,
+      }))
+      .filter(({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng))
+      .map(({ row: r, lat, lng }) => {
         const matchedMock = VILLAGES_MOCK.find(
           (mv) =>
             mv.slug === r.slug ||
@@ -213,11 +218,11 @@ export const VillageService = {
             matchedMock?.hero_image ||
             CATEGORY_FALLBACK_IMAGE[category],
         gallery: [],
-        lat: r.latitude as number,
-        lng: r.longitude as number,
+        lat,
+        lng,
         estimated_cost:
-          typeof r.estimatedCost === 'number'
-            ? `~${r.estimatedCost.toLocaleString('vi-VN')}đ`
+          r.estimatedCost !== null && r.estimatedCost !== undefined && Number.isFinite(Number(r.estimatedCost))
+            ? `~${Number(r.estimatedCost).toLocaleString('vi-VN')}đ`
             : null,
         suggested_duration:
           typeof r.visitDurationMinutes === 'number'
@@ -225,7 +230,7 @@ export const VillageService = {
             : null,
         map_pos:
           matchedMock?.map_pos ??
-          mapLatLngToPercent(r.latitude as number, r.longitude as number),
+          mapLatLngToPercent(lat, lng),
         pin_variant: r.isVerified ? 'jade' : 'gold',
         history_timeline: [],
         craft_steps: [],

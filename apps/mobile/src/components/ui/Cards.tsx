@@ -221,12 +221,12 @@ const styles = StyleSheet.create({
   },
   listTextWrap: { flex: 1 },
   listTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
   listSubtitle: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.text.secondary,
     marginTop: 2,
   },
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   },
   quizLabel: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '500',
     color: colors.text.primary,
   },

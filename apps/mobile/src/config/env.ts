@@ -41,6 +41,32 @@ function resolveAppEnv(): AppEnv {
 }
 
 /**
+ * On physical iOS/Android devices running Expo Go, `localhost` points to the
+ * phone itself rather than the developer machine. Automatically rewrite
+ * `localhost` / `127.0.0.1` to the Expo Metro LAN host IP when available.
+ */
+function resolveNativeDevApiUrl(url: string): string {
+  if (Platform?.OS === 'web') return url;
+  if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(url)) return url;
+
+  const hostUri =
+    Constants?.expoConfig?.hostUri ??
+    (Constants as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } })
+      ?.manifest2?.extra?.expoGo?.debuggerHost;
+
+  const lanHost = hostUri?.split(':')[0]?.trim();
+  if (lanHost && lanHost !== 'localhost' && lanHost !== '127.0.0.1') {
+    return url.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${lanHost}`);
+  }
+
+  if (Platform?.OS === 'android') {
+    return url.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, '$110.0.2.2');
+  }
+
+  return url;
+}
+
+/**
  * Validates and builds the runtime environment configuration for the mobile app.
  * Never reads or exposes secret keys via EXPO_PUBLIC_* variables.
  */
@@ -90,16 +116,16 @@ export function loadEnvConfig(): MobileEnvConfig {
     throw new Error(`Invalid mobile environment configuration: ${details}`);
   }
 
-  const apiBaseUrl =
+  const resolvedApiBaseUrl =
     appEnv === 'development'
-      ? resolveNativeLanApiUrl(parsed.data.apiBaseUrl)
+      ? resolveNativeDevApiUrl(parsed.data.apiBaseUrl)
       : parsed.data.apiBaseUrl;
   const { apiTimeoutMs } = parsed.data;
-  const backendRootUrl = apiBaseUrl.replace(/\/api\/v1$/i, '');
+  const backendRootUrl = resolvedApiBaseUrl.replace(/\/api\/v1$/i, '');
 
   return {
     appEnv,
-    apiBaseUrl,
+    apiBaseUrl: resolvedApiBaseUrl,
     apiTimeoutMs,
     backendRootUrl,
     isDevelopment: appEnv === 'development',

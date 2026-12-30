@@ -32,6 +32,7 @@ export {
   REPORT_DESCRIPTION_MAX_LENGTH,
   type CommentAuthor,
   type CommentReportReason,
+  type CommentSortOrder,
   type CommentsPageResult,
   type CreateCommentResult,
   type DeleteCommentResult,
@@ -48,3 +49,4 @@ export {
   type ExplorerSavedData,
 } from './user.service';
 export { HealthService, type HealthData } from './health.service';
+export { SearchService } from './search.service';

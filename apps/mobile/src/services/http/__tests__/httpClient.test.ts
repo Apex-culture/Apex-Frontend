@@ -1,10 +1,14 @@
-import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const secureStoreMemory = new Map<string, string>();
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
+}));
+
+vi.mock('expo-constants', () => ({
+  default: { expoConfig: { hostUri: '' } },
 }));
 
 vi.mock('expo-secure-store', () => ({
