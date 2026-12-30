@@ -55,7 +55,7 @@ export default function TabsLayout() {
           left: 16,
           right: 16,
           bottom: bottomOffset,
-          height: 64,
+          height: 66,
           borderRadius: radii.pill,
           backgroundColor: theme.isDark
             ? 'rgba(20, 38, 32, 0.94)'
@@ -164,15 +164,15 @@ const floatingShadow = Platform.select({
 const styles = StyleSheet.create({
   tabItem: {
     flex: 1,
-    height: 64,
-    paddingTop: 4,
-    paddingBottom: 4,
+    height: 66,
+    paddingTop: 6,
+    paddingBottom: 6,
     justifyContent: 'center',
     alignItems: 'center',
   },
   tabIconWrap: {
     width: '100%',
-    height: 34,
+    height: 28,
     marginTop: 0,
     marginBottom: 0,
     alignItems: 'center',
@@ -180,13 +180,14 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 10.5,
+    lineHeight: 14,
     fontWeight: '600',
     marginTop: 2,
-    marginBottom: 2,
+    marginBottom: 0,
   },
   iconPill: {
-    width: 48,
-    height: 32,
+    width: 46,
+    height: 28,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
