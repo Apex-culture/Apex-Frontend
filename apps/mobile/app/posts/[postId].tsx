@@ -16,8 +16,10 @@ import { colors } from '@apex/shared';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ApexHeader,
+  ImageLightbox,
   PostActionBar,
   PostCommentsSection,
+  RichPostText,
   SERIF_FONT,
   SOFT_SHADOW,
   useResponsive,
@@ -77,6 +79,7 @@ export default function CommunityPostDetailScreen() {
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrolledToCommentsRef = useRef(false);
   const [commentsOffsetY, setCommentsOffsetY] = useState<number | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const fallbackPost = FALLBACK_FEED_POSTS.find((item) => item.id === postId);
   const postQuery = usePostQuery(postId, !fallbackPost);
@@ -285,16 +288,23 @@ export default function CommunityPostDetailScreen() {
                 {post.title}
               </Text>
 
-              {post.media.map((media) => (
-                <Image
+              {post.media.map((media, idx) => (
+                <Pressable
                   key={media.id}
-                  source={{ uri: media.url }}
-                  accessibilityLabel={media.caption ?? post.title}
-                  style={[styles.image, { height: imageHeight }]}
-                />
+                  accessibilityRole="button"
+                  accessibilityLabel="Phóng to ảnh"
+                  onPress={() => setLightboxIndex(idx)}
+                >
+                  <Image
+                    source={{ uri: media.url }}
+                    accessibilityLabel={media.caption ?? post.title}
+                    style={[styles.image, { height: imageHeight }]}
+                  />
+                </Pressable>
               ))}
 
-              <Text
+              <RichPostText
+                text={post.content}
                 style={[
                   styles.body,
                   {
@@ -303,9 +313,7 @@ export default function CommunityPostDetailScreen() {
                       : colors.text.primary,
                   },
                 ]}
-              >
-                {post.content}
-              </Text>
+              />
 
               <PostActionBar
                 postId={post.id}
@@ -331,6 +339,17 @@ export default function CommunityPostDetailScreen() {
           </ScrollView>
         )}
       </KeyboardAvoidingView>
+      <ImageLightbox
+        visible={lightboxIndex !== null}
+        images={
+          post?.media.map((m) => ({
+            url: m.url,
+            caption: m.caption ?? post.title,
+          })) ?? []
+        }
+        initialIndex={lightboxIndex ?? 0}
+        onClose={() => setLightboxIndex(null)}
+      />
     </SafeAreaView>
   );
 }

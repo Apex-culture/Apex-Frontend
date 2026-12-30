@@ -12,8 +12,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '@apex/shared';
 import {
   HeritageShimmerBlock,
+  ImageLightbox,
+  RichPostText,
   SERIF_FONT,
   SOFT_SHADOW,
+  type LightboxImageItem,
 } from '@/components/ui';
 import { PostActionBar } from '@/components/ui/PostActionBar';
 import {
@@ -65,6 +68,11 @@ export function SocialFeedSection() {
   );
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [lightbox, setLightbox] = useState<{
+    images: LightboxImageItem[];
+    index: number;
+  } | null>(null);
 
 
   const fetchFeed = useCallback(
@@ -268,7 +276,15 @@ export function SocialFeedSection() {
       {status === 'loaded' && (
         <View style={styles.list}>
           {posts.map((post) => {
-            const mediaUrl = post.media?.[0]?.url;
+            const postImages: LightboxImageItem[] = (post.media ?? [])
+              .filter((m) => m.mediaType === 'IMAGE' && Boolean(m.url))
+              .map((m) => ({ url: m.url, caption: m.caption ?? null }));
+            const mediaUrl = postImages[0]?.url ?? post.media?.[0]?.url;
+            const extraImageCount = Math.max(0, postImages.length - 1);
+            const isExpanded = Boolean(expandedIds[post.id]);
+            const isLongContent =
+              (post.content?.length ?? 0) > 140 ||
+              (post.content?.split('\n').length ?? 0) > 2;
             const regionLabel = post.village?.region
               ? REGION_LABELS[post.village.region]
               : undefined;
@@ -350,22 +366,96 @@ export function SocialFeedSection() {
                     )}
                   </View>
 
-                  {/* Title & Excerpt */}
+                  {/* Title & Excerpt with inline Xem thêm / Thu gọn */}
                   <Text style={styles.postTitle}>{post.title}</Text>
-                  <Text style={styles.postExcerpt} numberOfLines={2}>
-                    {post.content}
-                  </Text>
+                  <RichPostText
+                    text={post.content}
+                    style={styles.postExcerpt}
+                    numberOfLines={isExpanded ? undefined : 3}
+                  />
+                  {isLongContent ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        isExpanded ? 'Thu gọn nội dung' : 'Xem thêm nội dung'
+                      }
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setExpandedIds((prev) => ({
+                          ...prev,
+                          [post.id]: !prev[post.id],
+                        }));
+                      }}
+                      hitSlop={6}
+                      style={{ alignSelf: 'flex-start', marginTop: 2 }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '700',
+                          color: colors.brand.jadeGreen,
+                        }}
+                      >
+                        {isExpanded ? 'Thu gọn' : 'Xem thêm'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
 
-                  {/* Media Preview */}
+                  {/* Media Preview (tap to zoom via shared ImageLightbox) */}
                   {mediaUrl && (
-                    <Image source={{ uri: mediaUrl }} style={styles.postImage} />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Phóng to ảnh bài viết"
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        if (postImages.length > 0) {
+                          setLightbox({ images: postImages, index: 0 });
+                        }
+                      }}
+                      style={{ position: 'relative' }}
+                    >
+                      <Image
+                        source={{ uri: mediaUrl }}
+                        style={styles.postImage}
+                      />
+                      {extraImageCount > 0 ? (
+                        <View
+                          style={{
+                            position: 'absolute',
+                            right: 10,
+                            bottom: 10,
+                            backgroundColor: 'rgba(0,0,0,0.65)',
+                            borderRadius: 12,
+                            paddingHorizontal: 10,
+                            paddingVertical: 4,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: colors.surface.white,
+                              fontSize: 12.5,
+                              fontWeight: '700',
+                            }}
+                          >
+                            +{extraImageCount} ảnh
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
                   )}
                 </Pressable>
                 <PostActionBar
                   postId={post.id}
                   likesCount={post.likesCount ?? post.likes_count ?? 0}
+                  commentsCount={post.commentsCount ?? post.comments_count ?? 0}
                   isLiked={post.isLiked ?? post.is_liked ?? false}
                   isBookmarked={post.isBookmarked ?? post.is_bookmarked ?? false}
+                  onCommentPress={() =>
+                    router.push({
+                      pathname: '/posts/[postId]',
+                      params: { postId: post.id, focus: 'comments' },
+                    })
+                  }
                   onLikeChanged={({ isLiked: nextLiked, likesCount: nextCount }) => {
                     setPosts((prev) =>
                       prev.map((item) =>
@@ -395,31 +485,6 @@ export function SocialFeedSection() {
                     );
                   }}
                 />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Xem và viết bình luận, ${post.commentsCount ?? post.comments_count ?? 0} bình luận`}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/posts/[postId]',
-                      params: { postId: post.id, focus: 'comments' },
-                    })
-                  }
-                  style={({ pressed }) => [
-                    styles.commentCount,
-                    pressed && styles.commentCountPressed,
-                  ]}
-                >
-                  <View style={styles.statItem}>
-                    <Ionicons
-                      name="chatbubble-outline"
-                      size={15}
-                      color={colors.brand.jadeGreen}
-                    />
-                    <Text style={styles.commentCountText}>
-                      {post.commentsCount ?? post.comments_count ?? 0} bình luận
-                    </Text>
-                  </View>
-                </Pressable>
               </View>
             );
           })}
@@ -450,6 +515,13 @@ export function SocialFeedSection() {
           )}
         </View>
       )}
+
+      <ImageLightbox
+        visible={lightbox !== null}
+        images={lightbox?.images ?? []}
+        initialIndex={lightbox?.index ?? 0}
+        onClose={() => setLightbox(null)}
+      />
     </View>
   );
 }

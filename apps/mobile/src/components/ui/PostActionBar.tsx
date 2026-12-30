@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@apex/shared';
 import * as Clipboard from 'expo-clipboard';
 import * as ExpoLinking from 'expo-linking';
@@ -22,8 +23,10 @@ import { PrimaryButton } from './Buttons';
 interface PostActionBarProps {
   postId: string;
   likesCount: number;
+  commentsCount?: number;
   isLiked: boolean;
   isBookmarked: boolean;
+  onCommentPress?: () => void;
   onLikeChanged?: (next: { isLiked: boolean; likesCount: number }) => void;
   onBookmarkChanged?: (isBookmarked: boolean) => void;
 }
@@ -52,8 +55,10 @@ function formatLikeCount(count: number) {
 export function PostActionBar({
   postId,
   likesCount,
+  commentsCount,
   isLiked,
   isBookmarked,
+  onCommentPress,
   onLikeChanged,
   onBookmarkChanged,
 }: PostActionBarProps) {
@@ -218,6 +223,23 @@ export function PostActionBar({
             {formatLikeCount(currentLikesCount)}
           </Text>
         </Pressable>
+        {onCommentPress ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Xem và viết bình luận, ${commentsCount ?? 0} bình luận`}
+            onPress={onCommentPress}
+            style={styles.action}
+          >
+            <Ionicons
+              name="chatbubble-outline"
+              size={20}
+              color={colors.text.secondary}
+            />
+            <Text style={styles.actionLabel}>
+              {formatLikeCount(commentsCount ?? 0)}
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={currentIsBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}
