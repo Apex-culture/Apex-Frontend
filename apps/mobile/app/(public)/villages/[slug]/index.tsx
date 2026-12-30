@@ -64,34 +64,6 @@ function formatViewCount(count: number): string {
   return `${Math.max(0, count).toLocaleString('vi-VN')} lượt xem`;
 }
 
-const FALLBACK_COMMUNITY_POSTS: TaggedCommunityPostDto[] = [
-  {
-    id: 'mock-post-1',
-    title: 'Một buổi sáng tự tay chuốt gốm cùng nghệ nhân địa phương',
-    content:
-      'Trải nghiệm rất chân thực, không gian làng nghề yên bình và được hướng dẫn tận tình từng bước tạo hình.',
-    likesCount: 128,
-    commentsCount: 24,
-    sharesCount: 16,
-    publishedAt: new Date().toISOString(),
-    author: {
-      id: 'mock-artisan-1',
-      fullName: 'Trần Văn Bảy',
-      avatarUrl:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
-      role: 'ARTISAN',
-      isVerifiedArtisan: true,
-    },
-    media: [
-      {
-        id: 'mock-media-1',
-        mediaType: 'IMAGE',
-        url: 'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=600&q=80',
-      },
-    ],
-  },
-];
-
 export default function VillageDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
@@ -144,13 +116,8 @@ export default function VillageDetailScreen() {
     };
   }, []);
 
-  const loadTaggedPosts = useCallback(async (villageId: string, useMock = false) => {
+  const loadTaggedPosts = useCallback(async (villageId: string, _useMock = false) => {
     setPostsState('loading');
-    if (useMock) {
-      setTaggedPosts(FALLBACK_COMMUNITY_POSTS);
-      setPostsState('loaded');
-      return;
-    }
     try {
       const items = await VillageService.getTaggedPostsByVillage(villageId, 1, 10);
       setTaggedPosts(items);
@@ -511,6 +478,104 @@ export default function VillageDetailScreen() {
                 </View>
               )}
             </View>
+
+            {/* Real Cloudinary Images & YouTube Videos from DB */}
+            {apiVillage?.media && apiVillage.media.length > 0 && (
+              <View style={styles.communitySection}>
+                {apiVillage.media.some((m) => m.mediaType === 'IMAGE') && (
+                  <View style={{ gap: 8 }}>
+                    <Text style={styles.secHeading}>
+                      Hình ảnh tư liệu (
+                      {
+                        apiVillage.media.filter((m) => m.mediaType === 'IMAGE')
+                          .length
+                      }
+                      )
+                    </Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 10 }}
+                    >
+                      {apiVillage.media
+                        .filter((m) => m.mediaType === 'IMAGE')
+                        .map((img) => (
+                          <Pressable
+                            key={img.id}
+                            onPress={() => void ExpoLinking.openURL(img.url)}
+                            style={styles.galleryCard}
+                          >
+                            <Image
+                              source={{ uri: img.thumbnailUrl || img.url }}
+                              style={styles.galleryImg}
+                              resizeMode="cover"
+                            />
+                            {img.caption ? (
+                              <Text
+                                style={styles.galleryCaption}
+                                numberOfLines={1}
+                              >
+                                {img.caption}
+                              </Text>
+                            ) : null}
+                          </Pressable>
+                        ))}
+                    </ScrollView>
+                  </View>
+                )}
+
+                {apiVillage.media.some((m) => m.mediaType === 'VIDEO') && (
+                  <View style={{ gap: 8, marginTop: 6 }}>
+                    <Text style={styles.secHeading}>
+                      Video giới thiệu (
+                      {
+                        apiVillage.media.filter((m) => m.mediaType === 'VIDEO')
+                          .length
+                      }
+                      )
+                    </Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 10 }}
+                    >
+                      {apiVillage.media
+                        .filter((m) => m.mediaType === 'VIDEO')
+                        .map((vid) => (
+                          <Pressable
+                            key={vid.id}
+                            onPress={() => void ExpoLinking.openURL(vid.url)}
+                            style={styles.videoCard}
+                          >
+                            <View style={styles.videoThumbWrap}>
+                              <Image
+                                source={{ uri: vid.thumbnailUrl || vid.url }}
+                                style={styles.videoThumb}
+                                resizeMode="cover"
+                              />
+                              <View style={styles.playOverlay}>
+                                <Ionicons
+                                  name="play-circle"
+                                  size={34}
+                                  color="#FFFFFF"
+                                />
+                              </View>
+                            </View>
+                            <Text style={styles.videoTitle} numberOfLines={2}>
+                              {vid.title || vid.caption || 'Video làng nghề'}
+                            </Text>
+                            {vid.licenseCredit ? (
+                              <Text style={styles.videoMeta} numberOfLines={1}>
+                                {vid.licenseCredit}
+                              </Text>
+                            ) : null}
+                          </Pressable>
+                        ))}
+                    </ScrollView>
+                  </View>
+                )}
+              </View>
+            )}
 
             {/* Section 3: Chia sẻ từ cộng đồng (US-AV3-001-003) */}
             <View style={styles.communitySection}>
@@ -1195,6 +1260,69 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   communitySection: { gap: 10 },
+  galleryCard: {
+    width: 190,
+    backgroundColor: colors.surface.white,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    overflow: 'hidden',
+  },
+  galleryImg: {
+    width: 190,
+    height: 120,
+    backgroundColor: colors.surface.cream,
+  },
+  galleryCaption: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.brand.deepGreen,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  videoCard: {
+    width: 210,
+    backgroundColor: colors.surface.white,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    overflow: 'hidden',
+    paddingBottom: 9,
+  },
+  videoThumbWrap: {
+    width: 210,
+    height: 118,
+    backgroundColor: '#143025',
+    position: 'relative',
+  },
+  videoThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  playOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.22)',
+  },
+  videoTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.brand.deepGreen,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    lineHeight: 17,
+  },
+  videoMeta: {
+    fontSize: 11,
+    color: colors.text.secondary,
+    paddingHorizontal: 10,
+    paddingTop: 3,
+  },
   secHeading: {
     fontSize: 19,
     fontWeight: '700',
