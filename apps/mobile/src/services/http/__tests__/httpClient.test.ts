@@ -7,6 +7,10 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
 }));
 
+vi.mock('expo-constants', () => ({
+  default: { expoConfig: { hostUri: '' } },
+}));
+
 vi.mock('expo-secure-store', () => ({
   getItemAsync: vi.fn(async (key: string) => secureStoreMemory.get(key) ?? null),
   setItemAsync: vi.fn(async (key: string, val: string) => {

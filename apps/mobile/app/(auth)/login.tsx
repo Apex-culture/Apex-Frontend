@@ -400,7 +400,6 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    minWidth: 0,
     fontSize: 14.5,
     color: colors.text.primary,
     paddingVertical: 0,
