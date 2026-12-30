@@ -159,6 +159,375 @@ export default function RegisterScreen() {
           </Text>
         </View>
 
+        <View style={styles.roleCardsWrap}>
+          {/* Card 1: Member */}
+          <TactilePressable
+            onPress={() => setAccountType('member')}
+            scaleTo={0.98}
+            accessibilityRole="button"
+            accessibilityLabel="Người dùng bình thường"
+            style={[
+              styles.roleCard,
+              SOFT_SHADOW,
+              isMember ? styles.roleCardSelected : styles.roleCardDefault,
+            ]}
+          >
+            <View style={styles.roleCardTop}>
+              <View
+                style={[
+                  styles.roleIconCircle,
+                  isMember ? styles.roleIconCircleJade : styles.roleIconCircleMuted,
+                ]}
+              >
+                <Ionicons
+                  name="person-outline"
+                  size={24}
+                  color={isMember ? colors.text.onPrimary : colors.brand.deepGreen}
+                />
+              </View>
+
+              <View style={styles.roleHeaderText}>
+                <Text style={styles.roleTitle}>Người dùng bình thường</Text>
+                <View style={styles.memberBadge}>
+                  <Text style={styles.memberBadgeText}>Thành viên • Đăng ký nhanh</Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.radioCircle,
+                  isMember ? styles.radioCircleActive : styles.radioCircleIdle,
+                ]}
+              >
+                {isMember && (
+                  <Ionicons name="checkmark" size={15} color={colors.text.onPrimary} />
+                )}
+              </View>
+            </View>
+
+            <View style={styles.bulletList}>
+              {MEMBER_BENEFITS.map((item) => (
+                <Text key={item} style={styles.bulletItem}>
+                  • {item}
+                </Text>
+              ))}
+            </View>
+          </TactilePressable>
+
+          {/* Card 2: Artisan */}
+          <TactilePressable
+            onPress={() => setAccountType('artisan')}
+            scaleTo={0.98}
+            accessibilityRole="button"
+            accessibilityLabel="Nghệ nhân / Đại diện làng nghề"
+            style={[
+              styles.roleCard,
+              SOFT_SHADOW,
+              isArtisan ? styles.roleCardSelected : styles.roleCardArtisanIdle,
+            ]}
+          >
+            <View style={styles.roleCardTop}>
+              <View style={styles.roleIconCircleGold}>
+                <CraftCategorySvg category="Gốm" color={colors.brand.deepGreen} />
+              </View>
+
+              <View style={styles.roleHeaderText}>
+                <Text style={styles.roleTitle}>Nghệ nhân / Đại diện làng nghề</Text>
+                <View style={styles.artisanBadge}>
+                  <Ionicons name="star" size={11} color={colors.brand.deepGreen} />
+                  <Text style={styles.artisanBadgeText}>
+                    Nhận huy hiệu Nghệ nhân xác thực
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.radioCircle,
+                  isArtisan ? styles.radioCircleActive : styles.radioCircleGoldIdle,
+                ]}
+              >
+                {isArtisan && (
+                  <Ionicons name="checkmark" size={15} color={colors.text.onPrimary} />
+                )}
+              </View>
+            </View>
+
+            <View style={styles.bulletList}>
+              {ARTISAN_BENEFITS.map((item) => (
+                <Text key={item} style={styles.bulletItem}>
+                  • {item}
+                </Text>
+              ))}
+            </View>
+          </TactilePressable>
+        </View>
+
+        <PrimaryButton
+          label="Tiếp tục đăng ký"
+          iconRight="arrow-forward"
+          onPress={() => {
+            setError(null);
+            setStep('form');
+          }}
+          style={styles.continueBtn}
+        />
+
+        <Pressable
+          onPress={() => router.replace('/(auth)/login')}
+          style={styles.switchLink}
+          hitSlop={6}
+        >
+          <Text style={styles.switchText}>
+            Đã có tài khoản? <Text style={styles.switchBold}>Đăng nhập</Text>
+          </Text>
+        </Pressable>
+      </HeritageScreen>
+    );
+  }
+
+  // Step 2A: Member Registration Form
+  if (accountType === 'member') {
+    return (
+      <HeritageScreen showTopClouds showBottomWave>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ApexHeader
+            title="Đăng ký Thành viên"
+            onBack={() => {
+              setError(null);
+              setStep('role');
+            }}
+          />
+
+          <View style={styles.stepPillWrap}>
+            <View style={styles.stepPill}>
+              <Text style={styles.stepPillText}>
+                Bước 2 / 2 • Tài khoản Người dùng bình thường
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.introBlock}>
+            <Text style={styles.introTitle}>Tham gia cộng đồng làng nghề</Text>
+            <Text style={styles.introSubtitle}>
+              Lưu địa điểm yêu thích, chia sẻ bài viết thực tế và tạo lịch trình cùng AI.
+            </Text>
+          </View>
+
+          <View style={[styles.formCard, SOFT_SHADOW]}>
+            <View style={styles.field}>
+              <Text style={styles.label}>Họ và tên</Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  focusedField === 'fullName' && styles.inputRowFocused,
+                ]}
+              >
+                <Ionicons
+                  name="person-outline"
+                  size={19}
+                  color={
+                    focusedField === 'fullName'
+                      ? colors.brand.jadeGreen
+                      : colors.text.secondary
+                  }
+                />
+                <TextInput
+                  value={fullName}
+                  onChangeText={(value) => {
+                    setFullName(value);
+                    clearError();
+                  }}
+                  onFocus={() => setFocusedField('fullName')}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="Nguyễn Minh Anh"
+                  placeholderTextColor={colors.text.secondary}
+                  style={styles.input}
+                />
+              </View>
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Email</Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  focusedField === 'email' && styles.inputRowFocused,
+                ]}
+              >
+                <Ionicons
+                  name="mail-outline"
+                  size={19}
+                  color={
+                    focusedField === 'email'
+                      ? colors.brand.jadeGreen
+                      : colors.text.secondary
+                  }
+                />
+                <TextInput
+                  value={email}
+                  onChangeText={(value) => {
+                    setEmail(value);
+                    clearError();
+                  }}
+                  onFocus={() => setFocusedField('email')}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="minh.anh@apex-culture.vn"
+                  placeholderTextColor={colors.text.secondary}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+              </View>
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Mật khẩu</Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  focusedField === 'password' && styles.inputRowFocused,
+                ]}
+              >
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={19}
+                  color={
+                    focusedField === 'password'
+                      ? colors.brand.jadeGreen
+                      : colors.text.secondary
+                  }
+                />
+                <TextInput
+                  value={password}
+                  onChangeText={(value) => {
+                    setPassword(value);
+                    clearError();
+                  }}
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="••••••••••"
+                  placeholderTextColor={colors.text.secondary}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+                <Pressable
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  hitSlop={10}
+                  style={styles.eyeBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                >
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={20}
+                    color={colors.text.secondary}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Xác nhận mật khẩu</Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  focusedField === 'confirmPassword' && styles.inputRowFocused,
+                ]}
+              >
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={19}
+                  color={
+                    focusedField === 'confirmPassword'
+                      ? colors.brand.jadeGreen
+                      : colors.text.secondary
+                  }
+                />
+                <TextInput
+                  value={confirmPassword}
+                  onChangeText={(value) => {
+                    setConfirmPassword(value);
+                    clearError();
+                  }}
+                  onFocus={() => setFocusedField('confirmPassword')}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="••••••••••"
+                  placeholderTextColor={colors.text.secondary}
+                  secureTextEntry={!showConfirmPassword}
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+                <Pressable
+                  onPress={() => setShowConfirmPassword((prev) => !prev)}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={20}
+                    color={colors.text.secondary}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            {error && (
+              <View style={styles.errorBanner}>
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={16}
+                  color={colors.semantic.error}
+                />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
+
+            <PrimaryButton
+              label="Hoàn tất đăng ký"
+              onPress={() => void handleSubmit()}
+              loading={registerMutation.isPending}
+              style={styles.cardSubmitBtn}
+            />
+          </View>
+
+          <Pressable
+            onPress={() => router.replace('/(auth)/login')}
+            style={styles.switchLink}
+            hitSlop={6}
+          >
+            <Text style={styles.switchText}>
+              Đã có tài khoản? <Text style={styles.switchBold}>Đăng nhập</Text>
+            </Text>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </HeritageScreen>
+    );
+  }
+
+  // Step 2B: Artisan Registration Form
+  return (
+    <HeritageScreen showTopClouds showBottomWave>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ApexHeader
+          title="Đăng ký Nghệ nhân"
+          onBack={() => {
+            setError(null);
+            setStep('role');
+          }}
+        />
+
+        <View style={styles.stepPillWrap}>
+          <View style={styles.artisanStepPill}>
+            <Text style={styles.artisanStepPillText}>Bước 2 / 2 • </Text>
+            <Ionicons name="star" size={12} color={colors.brand.gold} />
+            <Text style={styles.artisanStepPillText}>
+              {' '}
+              Xác thực Nghệ nhân & Xưởng nghề
+            </Text>
+          </View>
+        </View>
+
         <View style={[styles.formCard, SOFT_SHADOW]}>
           {/* Họ và tên */}
           <View style={styles.field}>
@@ -491,6 +860,21 @@ const styles = StyleSheet.create({
     borderColor: colors.brand.jadeGreen,
   },
   input: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 14,
+    color: colors.text.primary,
+    paddingVertical: 0,
+  },
+  eyeBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    zIndex: 2,
+  },
+  inputCompact: {
     flex: 1,
     fontSize: 14.5,
     color: colors.text.primary,

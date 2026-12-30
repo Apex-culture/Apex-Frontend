@@ -5,6 +5,7 @@ import type {
   Village,
 } from '@apex/shared';
 import { requestData } from '../http/httpClient';
+import type { PostShareItem } from './post.service';
 
 export interface ExplorerAchievementsData {
   points: number;
@@ -208,6 +209,14 @@ export const UserService = {
   getMySaved(): Promise<MySavedSummary> {
     return requestData<MySavedSummary>({
       url: '/users/me/saved',
+      method: 'GET',
+      requiresAuth: true,
+    });
+  },
+
+  getMyShares(): Promise<PostShareItem[]> {
+    return requestData<PostShareItem[]>({
+      url: '/users/me/shares',
       method: 'GET',
       requiresAuth: true,
     });

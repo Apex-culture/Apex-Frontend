@@ -29,8 +29,13 @@ export default function Root({ children }: PropsWithChildren) {
             background-color: #EDE6D3;
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
           }
-          input:focus, textarea:focus, select:focus {
+          input, textarea, select {
             outline: none !important;
+          }
+          input:focus, textarea:focus, select:focus, [role="textbox"]:focus {
+            outline: none !important;
+            outline-width: 0 !important;
+            box-shadow: none !important;
           }
         `}</style>
       </head>
