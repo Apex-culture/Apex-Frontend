@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -63,10 +63,13 @@ export default function LoginScreen() {
   );
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(
-    null
-  );
-  const [error, setError] = useState<string | null>(null);
+  const [touched, setTouched] = useState<Record<LoginField, boolean>>({
+    email: false,
+    password: false,
+  });
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const errors = getLoginFieldErrors(email, password);
 
   const registeredNotice =
     params.registered === '1'
@@ -167,19 +170,21 @@ export default function LoginScreen() {
 
           {/* Email */}
           <View style={styles.field}>
-            <Text style={styles.label}>Email</Text>
+            <Text style={styles.label}>
+              Email <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <View
               style={[
                 styles.inputRow,
-                focusedField === 'email' && styles.inputRowFocused,
+                touched.email && errors.email && styles.inputRowError,
               ]}
             >
               <Ionicons
                 name="mail-outline"
-                size={19}
+                size={18}
                 color={
-                  focusedField === 'email'
-                    ? colors.brand.jadeGreen
+                  touched.email && errors.email
+                    ? colors.semantic.error
                     : colors.text.secondary
                 }
               />
@@ -189,8 +194,7 @@ export default function LoginScreen() {
                   setEmail(value);
                   if (authError) setAuthError(null);
                 }}
-                onFocus={() => setFocusedField('email')}
-                onBlur={() => setFocusedField(null)}
+                onBlur={() => markTouched('email')}
                 placeholder="minh.anh@apex-culture.vn"
                 placeholderTextColor={colors.text.secondary}
                 keyboardType="email-address"
@@ -214,19 +218,21 @@ export default function LoginScreen() {
 
           {/* Mật khẩu */}
           <View style={styles.field}>
-            <Text style={styles.label}>Mật khẩu</Text>
+            <Text style={styles.label}>
+              Mật khẩu <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <View
               style={[
                 styles.inputRow,
-                focusedField === 'password' && styles.inputRowFocused,
+                touched.password && errors.password && styles.inputRowError,
               ]}
             >
               <Ionicons
                 name="lock-closed-outline"
-                size={19}
+                size={18}
                 color={
-                  focusedField === 'password'
-                    ? colors.brand.jadeGreen
+                  touched.password && errors.password
+                    ? colors.semantic.error
                     : colors.text.secondary
                 }
               />
@@ -236,9 +242,8 @@ export default function LoginScreen() {
                   setPassword(value);
                   if (authError) setAuthError(null);
                 }}
-                onFocus={() => setFocusedField('password')}
-                onBlur={() => setFocusedField(null)}
-                placeholder="••••••••••"
+                onBlur={() => markTouched('password')}
+                placeholder="Nhập mật khẩu"
                 placeholderTextColor={colors.text.secondary}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
@@ -369,7 +374,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 14.5,
+    fontSize: 13.5,
     fontWeight: '600',
     color: colors.brand.deepGreen,
   },
@@ -381,32 +386,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 50,
-    backgroundColor: '#F8F4E8',
-    borderWidth: 1.5,
+    height: 48,
+    backgroundColor: colors.surface.cream,
+    borderWidth: 1.25,
     borderColor: colors.border.subtle,
-    borderRadius: 16,
+    borderRadius: radii.md,
     paddingHorizontal: 14,
   },
-  inputRowFocused: {
-    backgroundColor: '#FFFFFF',
-    borderColor: colors.brand.jadeGreen,
-    ...Platform.select({
-      web: {
-        boxShadow: '0 0 0 3.5px rgba(23, 99, 75, 0.13)',
-      },
-      default: {
-        shadowColor: colors.brand.jadeGreen,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.14,
-        shadowRadius: 8,
-        elevation: 2,
-      },
-    }),
+  inputRowError: {
+    borderColor: colors.semantic.error,
+    backgroundColor: '#FFF9F8',
   },
   input: {
     flex: 1,
-    fontSize: 15.5,
+    fontSize: 14.5,
     color: colors.text.primary,
     paddingVertical: 0,
   },
