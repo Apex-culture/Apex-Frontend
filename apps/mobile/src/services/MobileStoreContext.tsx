@@ -92,6 +92,7 @@ interface MobileStoreValue {
     avatar_url?: string | null;
     cover_url?: string | null;
     is_verified_artisan?: boolean;
+    artisan_tick_status?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
     artisan_label?: string | null;
   }) => void;
   toggleSaveVillage: (villageId: string) => void;
@@ -268,6 +269,10 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
         payload.is_verified_artisan !== undefined
           ? payload.is_verified_artisan
           : prev.is_verified_artisan,
+      artisan_tick_status:
+        payload.artisan_tick_status !== undefined
+          ? payload.artisan_tick_status
+          : prev.artisan_tick_status,
       artisan_label:
         payload.artisan_label !== undefined
           ? payload.artisan_label

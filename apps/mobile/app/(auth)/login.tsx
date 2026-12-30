@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -21,11 +21,31 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { useLoginMutation } from '@/hooks/queries';
-import { mapApiRoleToUserRole, useMobileStore } from '@/services/MobileStoreContext';
+import {
+  mapApiRoleToUserRole,
+  useMobileStore,
+} from '@/services/MobileStoreContext';
 import { isAppApiError } from '@/services/http/apiError';
 import { safeBack } from '@/utils/navigation';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type LoginField = 'email' | 'password';
+
+function getLoginFieldErrors(
+  email: string,
+  password: string
+): Record<LoginField, string | null> {
+  const trimmedEmail = email.trim();
+  return {
+    email: !trimmedEmail
+      ? 'Vui lòng nhập email.'
+      : !EMAIL_REGEX.test(trimmedEmail)
+        ? 'Email chưa đúng định dạng.'
+        : null,
+    password: !password ? 'Vui lòng nhập mật khẩu.' : null,
+  };
+}
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -50,23 +70,28 @@ export default function LoginScreen() {
 
   const registeredNotice =
     params.registered === '1'
-      ? params.accountType === 'artisan'
-        ? 'Đăng ký & gửi hồ sơ xác thực Nghệ nhân thành công! Vui lòng đăng nhập để sử dụng quyền Thành viên trong lúc chờ duyệt.'
-        : 'Đăng ký tài khoản thành công! Vui lòng đăng nhập để tiếp tục.'
+      ? 'Đăng ký tài khoản thành công! Vui lòng đăng nhập để tiếp tục.'
       : null;
 
+  const markTouched = (field: LoginField) => {
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+  };
+
   const handleLogin = async () => {
-    const trimmedEmail = email.trim();
-    if (!EMAIL_REGEX.test(trimmedEmail)) {
-      setError('Vui lòng nhập địa chỉ email hợp lệ.');
-      return;
-    }
-    if (password.length < 8) {
-      setError('Mật khẩu cần tối thiểu 8 ký tự.');
+    setTouched({ email: true, password: true });
+    if (errors.email || errors.password) {
       return;
     }
 
-    setError(null);
+    setAuthError(null);
+
+    // Do NOT reveal minimum password length rules on login screen
+    if (password.length < 8) {
+      setAuthError('Email hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.');
+      return;
+    }
+
+    const trimmedEmail = email.trim();
     try {
       const response = await loginMutation.mutateAsync({
         email: trimmedEmail,
@@ -92,10 +117,18 @@ export default function LoginScreen() {
           : '/(tabs)';
       router.replace(mappedRole === 'admin' ? '/admin' : safeReturnUrl);
     } catch (err) {
-      const message = isAppApiError(err)
-        ? err.message
-        : 'Đăng nhập không thành công. Vui lòng thử lại.';
-      setError(message);
+      if (
+        isAppApiError(err) &&
+        (err.statusCode === 400 || err.statusCode === 401)
+      ) {
+        setAuthError('Email hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.');
+      } else {
+        setAuthError(
+          isAppApiError(err)
+            ? err.message
+            : 'Đăng nhập không thành công. Vui lòng thử lại.'
+        );
+      }
     }
   };
 
@@ -113,7 +146,8 @@ export default function LoginScreen() {
           <Text style={styles.brandName}>{BRAND_INFO.name.toUpperCase()}</Text>
           <Text style={styles.welcomeTitle}>Chào mừng trở lại</Text>
           <Text style={styles.welcomeSubtitle}>
-            Đăng nhập để lưu làng nghề, chia sẻ trải nghiệm và lập lịch trình AI.
+            Đăng nhập để lưu làng nghề, chia sẻ trải nghiệm và lập lịch trình
+            AI.
           </Text>
         </View>
 
@@ -131,6 +165,7 @@ export default function LoginScreen() {
             </View>
           )}
 
+          {/* Email */}
           <View style={styles.field}>
             <Text style={styles.label}>Email</Text>
             <View
@@ -152,7 +187,7 @@ export default function LoginScreen() {
                 value={email}
                 onChangeText={(value) => {
                   setEmail(value);
-                  if (error) setError(null);
+                  if (authError) setAuthError(null);
                 }}
                 onFocus={() => setFocusedField('email')}
                 onBlur={() => setFocusedField(null)}
@@ -165,8 +200,19 @@ export default function LoginScreen() {
                 style={styles.input}
               />
             </View>
+            {touched.email && errors.email && (
+              <View style={styles.inlineErrorRow}>
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={14}
+                  color={colors.semantic.error}
+                />
+                <Text style={styles.inlineErrorText}>{errors.email}</Text>
+              </View>
+            )}
           </View>
 
+          {/* Mật khẩu */}
           <View style={styles.field}>
             <Text style={styles.label}>Mật khẩu</Text>
             <View
@@ -188,7 +234,7 @@ export default function LoginScreen() {
                 value={password}
                 onChangeText={(value) => {
                   setPassword(value);
-                  if (error) setError(null);
+                  if (authError) setAuthError(null);
                 }}
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField(null)}
@@ -203,7 +249,9 @@ export default function LoginScreen() {
                 onPress={() => setShowPassword((prev) => !prev)}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                accessibilityLabel={
+                  showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'
+                }
               >
                 <Ionicons
                   name={showPassword ? 'eye-off-outline' : 'eye-outline'}
@@ -212,6 +260,16 @@ export default function LoginScreen() {
                 />
               </Pressable>
             </View>
+            {touched.password && errors.password && (
+              <View style={styles.inlineErrorRow}>
+                <Ionicons
+                  name="alert-circle-outline"
+                  size={14}
+                  color={colors.semantic.error}
+                />
+                <Text style={styles.inlineErrorText}>{errors.password}</Text>
+              </View>
+            )}
           </View>
 
           <Pressable
@@ -222,14 +280,14 @@ export default function LoginScreen() {
             <Text style={styles.forgotText}>Quên mật khẩu?</Text>
           </Pressable>
 
-          {error && (
+          {authError && (
             <View style={styles.errorBanner}>
               <Ionicons
                 name="alert-circle-outline"
                 size={16}
                 color={colors.semantic.error}
               />
-              <Text style={styles.errorText}>{error}</Text>
+              <Text style={styles.errorText}>{authError}</Text>
             </View>
           )}
 
@@ -249,7 +307,8 @@ export default function LoginScreen() {
             hitSlop={6}
           >
             <Text style={styles.registerPrompt}>
-              Chưa có tài khoản? <Text style={styles.registerBold}>Đăng ký ngay</Text>
+              Chưa có tài khoản?{' '}
+              <Text style={styles.registerBold}>Đăng ký ngay</Text>
             </Text>
           </Pressable>
 
@@ -314,6 +373,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.brand.deepGreen,
   },
+  requiredStar: {
+    color: colors.semantic.error,
+    fontWeight: '700',
+  },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -346,6 +409,19 @@ const styles = StyleSheet.create({
     fontSize: 15.5,
     color: colors.text.primary,
     paddingVertical: 0,
+  },
+  inlineErrorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 1,
+  },
+  inlineErrorText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.semantic.error,
+    fontWeight: '500',
   },
   forgotLink: {
     alignSelf: 'flex-end',

@@ -110,6 +110,7 @@ export default function ProfileScreen() {
             avatar_url: me.avatarUrl,
             cover_url: me.coverUrl ?? null,
             is_verified_artisan: me.isVerifiedArtisan,
+            artisan_tick_status: me.artisanTickStatus ?? null,
             artisan_label: me.artisanLabel ?? null,
           });
           setApiPosts(posts);
@@ -350,9 +351,18 @@ export default function ProfileScreen() {
                 ) : null}
               </Pressable>
 
-              <Text style={[styles.name, { color: theme.textPrimary }]}>
-                {isAuthenticated ? user.name : 'Khách khám phá'}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={[styles.name, { color: theme.textPrimary }]}>
+                  {isAuthenticated ? user.name : 'Khách khám phá'}
+                </Text>
+                {isAuthenticated && isVerifiedArtisan ? (
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={20}
+                    color={colors.brand.jadeGreen}
+                  />
+                ) : null}
+              </View>
               {isAuthenticated && user.email ? (
                 <Text
                   style={[styles.emailText, { color: theme.textSecondary }]}
@@ -364,10 +374,98 @@ export default function ProfileScreen() {
               {isAuthenticated && isVerifiedArtisan ? (
                 <View style={{ marginTop: 4, alignSelf: 'flex-start' }}>
                   <GoldTagBadge
-                    label={user.artisan_label || 'Nghệ nhân làm gốm'}
+                    label={user.artisan_label || 'Nghệ nhân xác thực'}
                     icon="shield-checkmark"
                   />
                 </View>
+              ) : isAuthenticated ? (
+                <TactilePressable
+                  onPress={() => router.push('/account/artisan-verification')}
+                  scaleTo={0.98}
+                  accessibilityRole="button"
+                  accessibilityLabel="Đăng ký tick Nghệ nhân"
+                  style={{
+                    marginTop: 10,
+                    width: '100%',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                    backgroundColor: colors.brand.goldSoft,
+                    borderWidth: 1.25,
+                    borderColor: colors.brand.gold,
+                    borderRadius: radii.xl,
+                    paddingHorizontal: 14,
+                    paddingVertical: 12,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 19,
+                      backgroundColor: colors.surface.white,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons
+                      name={
+                        user.artisan_tick_status === 'PENDING'
+                          ? 'time-outline'
+                          : user.artisan_tick_status === 'REJECTED'
+                            ? 'alert-circle-outline'
+                            : 'shield-checkmark-outline'
+                      }
+                      size={20}
+                      color={
+                        user.artisan_tick_status === 'REJECTED'
+                          ? colors.semantic.error
+                          : colors.brand.deepGreen
+                      }
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        color: colors.brand.deepGreen,
+                      }}
+                    >
+                      {user.artisan_tick_status === 'PENDING'
+                        ? 'Hồ sơ tick Nghệ nhân · Chờ duyệt'
+                        : user.artisan_tick_status === 'REJECTED'
+                          ? 'Hồ sơ chưa được duyệt · Gửi lại'
+                          : 'Đăng ký tick Nghệ nhân'}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: colors.text.secondary,
+                        lineHeight: 16,
+                      }}
+                    >
+                      {user.artisan_tick_status === 'PENDING'
+                        ? 'Xem tiến độ xét duyệt 3 bước hoặc rút lại yêu cầu'
+                        : user.artisan_tick_status === 'REJECTED'
+                          ? 'Xem lý do và bổ sung minh chứng xưởng nghề'
+                          : 'Gắn huy hiệu uy tín khi chia sẻ câu chuyện nghề'}
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: '700',
+                      color: colors.brand.jadeGreen,
+                    }}
+                  >
+                    {user.artisan_tick_status === 'PENDING'
+                      ? 'Tiến độ →'
+                      : user.artisan_tick_status === 'REJECTED'
+                        ? 'Sửa →'
+                        : 'Gửi →'}
+                  </Text>
+                </TactilePressable>
               ) : null}
               <Text style={[styles.sub, { color: theme.textSecondary }]}>
                 {isAuthenticated && user.bio ? user.bio : BRAND_INFO.slogan}
