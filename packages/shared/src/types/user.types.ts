@@ -4,6 +4,11 @@ export type UserRole = 'guest' | 'explorer' | 'teacher' | 'contributor' | 'admin
 
 export type ArtisanTickStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
+export type ArtisanProofType =
+  | 'WORKSHOP_PHOTO'
+  | 'CERTIFICATE'
+  | 'BUSINESS_LICENSE';
+
 export interface UserProfile {
   id: string;
   name: string;
