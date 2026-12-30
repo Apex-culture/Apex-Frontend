@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -370,7 +370,17 @@ export default function VillageDetailScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Lên lịch trình với AI"
-                onPress={() => setAiModalVisible(true)}
+                onPress={() =>
+                  router.push({
+                    pathname: '/ai-planner',
+                    params: {
+                      villageId: apiVillage?.id ?? '',
+                      villageName,
+                      villageSlug,
+                      villageImage: coverImage,
+                    },
+                  } as never)
+                }
                 style={styles.quickActionSlot}
               >
                 <View style={styles.aiActionBtn}>
