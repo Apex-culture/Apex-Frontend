@@ -482,7 +482,13 @@ export default function RegisterScreen() {
                   autoCapitalize="none"
                   style={styles.input}
                 />
-                <Pressable onPress={() => setShowPassword((prev) => !prev)} hitSlop={8}>
+                <Pressable
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  hitSlop={10}
+                  style={styles.eyeBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                >
                   <Ionicons
                     name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                     size={20}
@@ -1126,9 +1132,18 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 15.5,
+    minWidth: 0,
+    fontSize: 14,
     color: colors.text.primary,
     paddingVertical: 0,
+  },
+  eyeBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    zIndex: 2,
   },
   inputCompact: {
     flex: 1,

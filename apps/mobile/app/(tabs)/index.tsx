@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Modal,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -17,14 +19,16 @@ import {
   matchesVietnameseQuery,
   radii,
   type CraftCategory,
+  type Region,
 } from '@apex/shared';
 import { ApexBrandHeader } from '@/components/ui/ApexLogo';
 import {
   ApexAiGlowButton,
   BackToTopPill,
   CraftVillageCard,
+  HybridFilterBar,
   NotificationBellButton,
-  SearchBar,
+  SearchAutocompleteBar,
 } from '@/components/ui';
 import { useResponsive } from '@/components/ui/useResponsive';
 import {
@@ -36,6 +40,9 @@ import {
   StateContainer,
   TactilePressable,
 } from '@/components/ui/Primitives';
+import { useFloatingTabBarSpacing } from '@/components/ui/useFloatingTabBarSpacing';
+import { CommunityPostCard } from '@/components/ui/CommunityPostCard';
+import { usePostsQuery } from '@/hooks/queries/useApiQueries';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import { CATEGORY_ASSETS, HERITAGE_ASSETS } from '@/constants/heritageAssets';
 import { useAppTheme } from '@/theme/useAppTheme';
@@ -97,14 +104,23 @@ export default function HomeScreen() {
     toggleSaveVillage,
     requireAuth,
     logoutSession,
+    searchQuery,
+    searchResults,
+    suggestions,
+    isSearching,
+    setSearchQuery,
+    executeSearch,
+    clearSearch,
+    selectedRegion,
+    selectedCraftCategory,
+    setSelectedRegion,
+    setSelectedCraftCategory,
+    clearAllFilters,
   } = useMobileStore();
-  const theme = useAppTheme();
-  const [query, setQuery] = useState('');
-  const [selectedCat, setSelectedCat] = useState<CraftCategory | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [showBackTop, setShowBackTop] = useState(false);
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const { contentPaddingBottom } = useFloatingTabBarSpacing();
+  const theme = useAppTheme();
   const {
     isSmallPhone,
     isTablet,
@@ -114,19 +130,98 @@ export default function HomeScreen() {
   } = useResponsive();
   const heroHeight = isTablet ? 252 : isSmallPhone ? 204 : 224;
   const activeSlide = HERO_SLIDES[heroIndex] ?? HERO_SLIDES[0];
+  const postsQuery = usePostsQuery();
+
+  const selectedCat =
+    selectedCraftCategory === 'Tất cả' ? null : selectedCraftCategory;
+  const hasActiveFilters =
+    selectedRegion !== 'Tất cả' ||
+    selectedCraftCategory !== 'Tất cả' ||
+    searchQuery.trim().length > 0;
 
   const filteredVillages = villages.filter((v) => {
-    const matchCat = !selectedCat || v.category === selectedCat;
-    const matchQ = matchesVietnameseQuery(
-      query,
+    const matchRegion =
+      selectedRegion === 'Tất cả' || v.region === selectedRegion;
+    const matchCat =
+      selectedCraftCategory === 'Tất cả' || v.category === selectedCraftCategory;
+    if (!matchRegion || !matchCat) return false;
+    if (searchResults && searchQuery.trim().length > 0) {
+      const matchedVillageIds = new Set(searchResults.villages.map((sv) => sv.id));
+      const matchedSlugs = new Set(searchResults.villages.map((sv) => sv.slug));
+      const postVillageIds = new Set(
+        searchResults.posts.map((p) => p.villageId).filter(Boolean) as string[]
+      );
+      return (
+        matchedVillageIds.has(v.id) ||
+        matchedSlugs.has(v.slug) ||
+        postVillageIds.has(v.id)
+      );
+    }
+    return matchesVietnameseQuery(
+      searchQuery,
       v.name,
       v.province,
       v.district,
       v.category,
       v.short_description
     );
-    return matchCat && matchQ;
   });
+
+  const filteredPosts = (postsQuery.data ?? []).filter((post) => {
+    const linkedVillage = post.village
+      ? villages.find(
+          (v) =>
+            v.id === post.village?.id ||
+            v.slug === post.village?.slug ||
+            v.province === post.village?.province
+        )
+      : undefined;
+    const matchRegion =
+      selectedRegion === 'Tất cả' ||
+      (linkedVillage
+        ? linkedVillage.region === selectedRegion
+        : matchesVietnameseQuery(
+            selectedRegion,
+            post.title,
+            post.content,
+            post.village?.province ?? ''
+          ));
+    const matchCraft =
+      selectedCraftCategory === 'Tất cả' ||
+      (linkedVillage
+        ? linkedVillage.category === selectedCraftCategory
+        : matchesVietnameseQuery(
+            selectedCraftCategory,
+            post.title,
+            post.content,
+            post.village?.name ?? ''
+          ));
+    const matchSearch =
+      searchQuery.trim().length === 0 ||
+      matchesVietnameseQuery(
+        searchQuery,
+        post.title,
+        post.content,
+        post.author.fullName,
+        post.village?.name ?? '',
+        post.village?.province ?? ''
+      );
+    return matchRegion && matchCraft && matchSearch;
+  });
+
+  const matchedPosts = searchResults?.posts ?? [];
+  const showEmptySearchState =
+    searchQuery.trim().length > 0 &&
+    filteredVillages.length === 0 &&
+    matchedPosts.length === 0;
+  const featuredSuggestions =
+    searchResults?.featuredVillages && searchResults.featuredVillages.length > 0
+      ? villages.filter((v) =>
+          searchResults.featuredVillages.some(
+            (fv) => fv.id === v.id || fv.slug === v.slug
+          )
+        )
+      : villages.slice(0, 4);
 
   const villageRows: Array<typeof filteredVillages> = [];
   for (let i = 0; i < filteredVillages.length; i += gridColumns) {
@@ -137,22 +232,18 @@ export default function HomeScreen() {
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
-          ref={scrollRef}
-          scrollEventThrottle={16}
-          onScroll={(e) => {
-            const y = e.nativeEvent.contentOffset.y;
-            if (y > 260 && !showBackTop) setShowBackTop(true);
-            else if (y <= 260 && showBackTop) setShowBackTop(false);
-          }}
+          style={styles.scrollView}
           contentContainerStyle={[
             styles.scroll,
             {
               paddingHorizontal: screenPadding,
+              paddingBottom: contentPaddingBottom,
               maxWidth: maxContentWidth,
               width: '100%',
               alignSelf: 'center',
             },
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Top Header */}
@@ -207,16 +298,13 @@ export default function HomeScreen() {
             animationType="fade"
             onRequestClose={() => setUserMenuOpen(false)}
           >
-            <Pressable
-              style={styles.menuBackdrop}
-              onPress={() => setUserMenuOpen(false)}
-            >
+            <Pressable style={styles.menuBackdrop} onPress={() => setUserMenuOpen(false)}>
               <View
                 style={[
                   styles.menuContainer,
                   {
-                    maxWidth: maxContentWidth,
-                    paddingHorizontal: screenPadding,
+                    maxWidth: Platform.OS === 'web' ? 410 : maxContentWidth,
+                    paddingHorizontal: 18,
                   },
                 ]}
               >
@@ -247,9 +335,7 @@ export default function HomeScreen() {
                   <Pressable
                     onPress={() => {
                       setUserMenuOpen(false);
-                      router.push(
-                        activeRole === 'admin' ? '/admin' : '/(tabs)/profile'
-                      );
+                      router.push(activeRole === 'admin' ? '/admin' : '/(tabs)/profile');
                     }}
                     style={styles.dropdownItem}
                   >
@@ -263,9 +349,7 @@ export default function HomeScreen() {
                       color={colors.brand.jadeGreen}
                     />
                     <Text style={styles.dropdownItemText}>
-                      {activeRole === 'admin'
-                        ? 'Admin Dashboard'
-                        : 'Hồ sơ cá nhân'}
+                      {activeRole === 'admin' ? 'Admin Dashboard' : 'Hồ sơ cá nhân'}
                     </Text>
                   </Pressable>
 
@@ -308,14 +392,72 @@ export default function HomeScreen() {
             </Pressable>
           </Modal>
 
-          {/* Search Input */}
-          <SearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Tìm làng nghề, nghệ nhân..."
-            showMic
-            style={styles.searchBarBright}
+          {/* Greeting */}
+          <View style={styles.greeting}>
+            <Text style={[styles.greetTitle, { color: theme.textPrimary }]}>
+              Xin chào{isAuthenticated ? `, ${user.name}` : '!'}
+            </Text>
+            <Text style={[styles.greetSub, { color: theme.textSecondary }]}>
+              Cùng khám phá vẻ đẹp làng nghề Việt Nam nhé!
+            </Text>
+          </View>
+          {/* Search Input with Autocomplete (Synced with Map View) */}
+          <SearchAutocompleteBar
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmit={(q) => void executeSearch(q)}
+            onClear={clearSearch}
+            suggestions={suggestions}
+            isLoading={isSearching}
+            onSelectSuggestion={(item) => {
+              if (item.type === 'village') {
+                router.push(`/villages/${item.slug}`);
+              } else {
+                void executeSearch(item.title);
+              }
+            }}
+            placeholder="Tìm làng nghề, sản phẩm, tỉnh thành..."
           />
+
+          <HybridFilterBar
+            dropdownTitle="Lọc theo vùng miền"
+            options={(
+              ['Tất cả', 'Miền Bắc', 'Miền Trung', 'Miền Nam'] as Array<
+                'Tất cả' | Region
+              >
+            ).map((r) => ({ key: r, label: r }))}
+            selectedKey={selectedRegion}
+            onSelect={(key) => setSelectedRegion(key as 'Tất cả' | Region)}
+            secondaryFilter={{
+              title: 'Nghề thủ công',
+              options: (
+                [
+                  'Tất cả',
+                  'Gốm',
+                  'Mộc',
+                  'Dệt',
+                  'Tranh',
+                  'Đá',
+                ] as Array<'Tất cả' | CraftCategory>
+              ).map((c) => ({ key: c, label: c })),
+              selectedKey: selectedCraftCategory,
+              onSelect: (key) =>
+                setSelectedCraftCategory(key as 'Tất cả' | CraftCategory),
+            }}
+          />
+
+          {hasActiveFilters && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 12.5, color: theme.textSecondary }}>
+                Đang lọc: {selectedRegion} · {selectedCraftCategory}
+              </Text>
+              <Pressable onPress={clearAllFilters}>
+                <Text style={[styles.seeAll, { color: theme.accent }]}>
+                  Xóa bộ lọc
+                </Text>
+              </Pressable>
+            </View>
+          )}
 
           <StateContainer uiState={uiState} onRetry={() => setUiState('loaded')}>
             {/* Hero Banner matching reference layout & bright left-fade scrim */}
@@ -384,6 +526,51 @@ export default function HomeScreen() {
               </View>
             </TactilePressable>
 
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                Bảng tin làng nghề
+              </Text>
+              <Text style={[styles.seeAll, { color: theme.accent }]}>
+                Mới nhất
+              </Text>
+            </View>
+            {postsQuery.isLoading ? (
+              <View style={styles.feedState}>
+                <ActivityIndicator color={colors.brand.jadeGreen} />
+                <Text style={styles.feedStateText}>Đang tải bài viết...</Text>
+              </View>
+            ) : postsQuery.isError ? (
+              <View style={styles.feedState}>
+                <Text style={styles.feedStateText}>
+                  Không thể tải bảng tin. Vui lòng thử lại.
+                </Text>
+                <Pressable onPress={() => void postsQuery.refetch()}>
+                  <Text style={styles.seeAll}>Thử lại</Text>
+                </Pressable>
+              </View>
+            ) : filteredPosts.length ? (
+              <View style={{ gap: 12 }}>
+                {filteredPosts.map((post) => (
+                  <CommunityPostCard key={post.id} post={post} />
+                ))}
+              </View>
+            ) : (
+              <View style={styles.feedState}>
+                <Text style={styles.feedStateText}>
+                  {hasActiveFilters
+                    ? 'Không có bài viết nào khớp với bộ lọc hiện tại.'
+                    : 'Chưa có bài viết cộng đồng nào.'}
+                </Text>
+                {hasActiveFilters && (
+                  <Pressable onPress={clearAllFilters}>
+                    <Text style={[styles.seeAll, { color: theme.accent }]}>
+                      Xóa bộ lọc
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
             {/* Danh mục nổi bật (Illustrated rounded-square cards) */}
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}>
@@ -392,7 +579,7 @@ export default function HomeScreen() {
                   Danh mục nổi bật
                 </Text>
               </View>
-              <Pressable onPress={() => setSelectedCat(null)}>
+              <Pressable onPress={() => setSelectedCraftCategory('Tất cả')}>
                 <Text style={[styles.seeAll, { color: theme.accent }]}>
                   {selectedCat ? 'Bỏ lọc' : 'Xem tất cả ›'}
                 </Text>
@@ -408,7 +595,9 @@ export default function HomeScreen() {
                 return (
                   <TactilePressable
                     key={cat.key}
-                    onPress={() => setSelectedCat(active ? null : cat.key)}
+                    onPress={() =>
+                      setSelectedCraftCategory(active ? 'Tất cả' : cat.key)
+                    }
                     scaleTo={0.94}
                     style={[
                       styles.catCard,
@@ -426,6 +615,7 @@ export default function HomeScreen() {
                     <Text
                       style={[
                         styles.catLabel,
+                        { color: theme.textPrimary },
                         active && styles.catLabelActive,
                       ]}
                     >
@@ -451,25 +641,49 @@ export default function HomeScreen() {
               </Pressable>
             </View>
 
-            {filteredVillages.length === 0 ? (
-              <View
-                style={[
-                  styles.emptyInline,
-                  SOFT_SHADOW,
-                  {
-                    backgroundColor: theme.surfaceCard,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.emptyInlineText,
-                    { color: theme.textSecondary },
-                  ]}
-                >
-                  Không tìm thấy làng nghề khớp với “{query}”.
+            {showEmptySearchState || filteredVillages.length === 0 ? (
+              <View style={[styles.emptyInline, SOFT_SHADOW]}>
+                <Text style={styles.emptyInlineText}>
+                  {searchQuery.trim().length > 0
+                    ? `Không tìm thấy làng nghề hoặc bài viết khớp với “${searchQuery}”.`
+                    : 'Không tìm thấy làng nghề nào khớp với bộ lọc hiện tại.'}
                 </Text>
+                <Pressable
+                  onPress={clearAllFilters}
+                  style={{
+                    marginTop: 10,
+                    alignSelf: 'center',
+                    backgroundColor: colors.brand.jadeGreen,
+                    paddingHorizontal: 16,
+                    paddingVertical: 8,
+                    borderRadius: radii.pill,
+                  }}
+                >
+                  <Text style={{ color: colors.text.onPrimary, fontWeight: '600', fontSize: 13 }}>
+                    Xóa bộ lọc
+                  </Text>
+                </Pressable>
+                {featuredSuggestions.length > 0 && (
+                  <View style={{ marginTop: 16, width: '100%' }}>
+                    <Text style={[styles.sectionTitle, { marginBottom: 10, fontSize: 16 }]}>
+                      Gợi ý làng nghề nổi bật
+                    </Text>
+                    <View style={styles.grid}>
+                      <View style={styles.gridRow}>
+                        {featuredSuggestions.slice(0, 2).map((village) => (
+                          <CraftVillageCard
+                            key={village.id}
+                            village={village}
+                            stripPrefix
+                            imageHeight={isTablet ? 120 : 96}
+                            onPress={() => router.push(`/villages/${village.slug}`)}
+                            style={{ flex: 1 }}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  </View>
+                )}
               </View>
             ) : (
               <View style={styles.grid}>
@@ -493,6 +707,35 @@ export default function HomeScreen() {
                           <View key={`empty-${emptyIdx}`} style={{ flex: 1 }} />
                         )
                       )}
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {matchedPosts.length > 0 && (
+              <View style={{ marginTop: 14 }}>
+                <Text style={[styles.sectionTitle, { marginBottom: 8 }]}>
+                  Bài viết cộng đồng ({matchedPosts.length})
+                </Text>
+                {matchedPosts.map((post) => (
+                  <View
+                    key={post.id}
+                    style={{
+                      backgroundColor: colors.surface.white,
+                      borderRadius: radii.md,
+                      borderWidth: 1,
+                      borderColor: colors.border.subtle,
+                      padding: 12,
+                      marginBottom: 8,
+                    }}
+                  >
+                    <Text style={{ fontWeight: '600', color: colors.brand.deepGreen, fontSize: 14 }}>
+                      {post.title}
+                    </Text>
+                    <Text style={{ color: colors.text.secondary, fontSize: 12, marginTop: 3 }}>
+                      {post.authorName}
+                      {post.villageName ? ` • ${post.villageName}` : ''}
+                    </Text>
                   </View>
                 ))}
               </View>
@@ -528,10 +771,7 @@ export default function HomeScreen() {
                     },
                   ]}
                 >
-                  <Image
-                    source={CRAFT_ASSETS_IMG}
-                    style={styles.packThumb}
-                  />
+                  <Image source={CRAFT_ASSETS_IMG} style={styles.packThumb} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={styles.packTag}>
                       GÓI BÀI HỌC · {pack.estimated_minutes} PHÚT
@@ -578,19 +818,13 @@ export default function HomeScreen() {
               <Image source={LANDSCAPE_IMG} style={styles.contribBg} />
               <View style={styles.contribOverlay}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.contribTitle}>
-                    Đóng góp câu chuyện làng nghề
-                  </Text>
+                  <Text style={styles.contribTitle}>Đóng góp câu chuyện làng nghề</Text>
                   <Text style={styles.contribSub}>
                     Dành cho Nghệ nhân & Cộng tác viên lưu giữ di sản
                   </Text>
                 </View>
                 <View style={styles.contribIconCircle}>
-                  <Ionicons
-                    name="add"
-                    size={22}
-                    color={colors.surface.white}
-                  />
+                  <Ionicons name="add" size={22} color={colors.surface.white} />
                 </View>
               </View>
             </TactilePressable>
@@ -607,7 +841,15 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, zIndex: 2 },
+  safe: {
+    flex: 1,
+    zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scrollView: {
+    flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
   scroll: {
     paddingHorizontal: 16,
     paddingBottom: 112,
@@ -619,6 +861,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  greeting: { gap: 2 },
+  greetTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    fontFamily: SERIF_FONT,
+  },
+  greetSub: { fontSize: 13 },
   searchBarBright: {
     height: 48,
     backgroundColor: '#FFFFFF',
@@ -666,9 +915,9 @@ const styles = StyleSheet.create({
     lineHeight: 35,
   },
   heroSubtitle: {
-    fontSize: 14.5,
+    fontSize: 13.5,
     color: 'rgba(255, 255, 255, 0.94)',
-    lineHeight: 20,
+    lineHeight: 19,
     marginTop: 6,
   },
   heroCtaBtn: {
@@ -682,7 +931,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   heroCtaText: {
-    fontSize: 14.5,
+    fontSize: 13.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },
@@ -722,12 +971,25 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.jadeGreen,
   },
   sectionTitle: {
-    fontSize: 21,
+    fontSize: 19.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
     fontFamily: SERIF_FONT,
   },
-  seeAll: { fontSize: 14.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  seeAll: { fontSize: 13.5, fontWeight: '600', color: colors.brand.jadeGreen },
+  feedState: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.surface.white,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+  },
+  feedStateText: { color: colors.text.secondary, fontSize: 13 },
   catScrollRow: {
     gap: 12,
     paddingVertical: 4,
@@ -758,7 +1020,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   catLabel: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: colors.brand.deepGreen,
   },

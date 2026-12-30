@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
+  Platform,
+  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -7,8 +9,9 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '@apex/shared';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, radii } from '@apex/shared';
+import { useFloatingTabBarSpacing } from '@/components/ui/useFloatingTabBarSpacing';
 import {
   BackToTopPill,
   HeritageMobileCanvas,
@@ -20,16 +23,14 @@ import { useMobileStore } from '@/services/MobileStoreContext';
 
 export default function FeedTabScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const { bottomOffset, contentPaddingBottom } = useFloatingTabBarSpacing();
   const { requireAuth } = useMobileStore();
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [showBackTop, setShowBackTop] = useState(false);
-  const fabBottom = Math.max(insets.bottom, 12) + 74;
+  const fabBottom = bottomOffset + 74;
 
   const handleCreatePost = () => {
     requireAuth(
       'Đăng nhập để chia sẻ câu chuyện, hình ảnh và kinh nghiệm tham quan làng nghề cùng cộng đồng Apex.',
-      () => router.push('/posts/create')
+      () => router.push('/contribute/new')
     );
   };
 
@@ -37,14 +38,13 @@ export default function FeedTabScreen() {
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={styles.scroll}
-          scrollEventThrottle={16}
-          onScroll={(e) => {
-            const y = e.nativeEvent.contentOffset.y;
-            if (y > 220 && !showBackTop) setShowBackTop(true);
-            else if (y <= 220 && showBackTop) setShowBackTop(false);
-          }}
+          style={styles.scrollView}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: Math.max(152, contentPaddingBottom) },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <View style={styles.titleBlock}>
             <Text style={styles.pageTitle}>Bảng tin cộng đồng</Text>
@@ -92,7 +92,15 @@ export default function FeedTabScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, zIndex: 2 },
+  safe: {
+    flex: 1,
+    zIndex: 2,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
+  scrollView: {
+    flex: 1,
+    ...(Platform.OS === 'web' ? { minHeight: 0 } : {}),
+  },
   scroll: {
     paddingHorizontal: 16,
     paddingTop: 14,

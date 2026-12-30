@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MobileStoreProvider } from '@/services/MobileStoreContext';
 import { QueryProvider } from '@/services/query/QueryProvider';
 import { AuthRequiredModal } from '@/components/ui/AuthRequiredModal';
+import { GlobalToast } from '@/components/ui/GlobalToast';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 function RootNavigator() {
@@ -31,6 +32,7 @@ function RootNavigator() {
         }}
       />
       <AuthRequiredModal />
+      <GlobalToast />
     </>
   );
 }
@@ -60,38 +62,13 @@ export default function RootLayout() {
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
           -webkit-font-smoothing: antialiased;
         }
-        #root textarea {
-          overflow-y: auto;
+        input, textarea, select {
+          outline: none !important;
         }
-        #root textarea::-webkit-scrollbar {
-          width: 4px;
-          height: 4px;
-        }
-        #root textarea::-webkit-scrollbar-button {
-          display: none !important;
-          width: 0 !important;
-          height: 0 !important;
-        }
-        #root textarea::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        #root textarea::-webkit-scrollbar-thumb {
-          background: transparent;
-          border-radius: 999px;
-        }
-        #root textarea:hover::-webkit-scrollbar-thumb,
-        #root textarea:active::-webkit-scrollbar-thumb {
-          background: rgba(24, 63, 50, 0.24);
-        }
-        @supports not selector(::-webkit-scrollbar) {
-          #root textarea {
-            scrollbar-width: thin;
-            scrollbar-color: transparent transparent;
-          }
-          #root textarea:hover,
-          #root textarea:active {
-            scrollbar-color: rgba(24, 63, 50, 0.24) transparent;
-          }
+        input:focus, textarea:focus, select:focus, [role="textbox"]:focus {
+          outline: none !important;
+          outline-width: 0 !important;
+          box-shadow: none !important;
         }
       `;
   }, []);

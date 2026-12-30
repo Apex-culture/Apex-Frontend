@@ -24,8 +24,6 @@ interface PostActionBarProps {
   likesCount: number;
   isLiked: boolean;
   isBookmarked: boolean;
-  onLikeChanged?: (next: { isLiked: boolean; likesCount: number }) => void;
-  onBookmarkChanged?: (isBookmarked: boolean) => void;
 }
 
 interface LikeOverride {
@@ -40,9 +38,6 @@ interface BookmarkOverride {
   bookmarked: boolean;
 }
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function formatLikeCount(count: number) {
   if (count < 1000) return String(count);
   const formatted = (count / 1000).toFixed(count >= 100_000 ? 0 : 1);
@@ -54,14 +49,11 @@ export function PostActionBar({
   likesCount,
   isLiked,
   isBookmarked,
-  onLikeChanged,
-  onBookmarkChanged,
 }: PostActionBarProps) {
   const { isAuthenticated, requireAuth } = useMobileStore();
   const likeMutation = useTogglePostLikeMutation();
   const bookmarkMutation = useToggleBookmarkMutation();
   const busy = useRef(false);
-  const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
   const [likeOverride, setLikeOverride] = useState<LikeOverride | null>(null);
@@ -83,75 +75,40 @@ export function PostActionBar({
 
   const performLike = async () => {
     if (busy.current) return;
-    if (!UUID_REGEX.test(postId)) {
-      setNotice('Bài viết mẫu ngoại tuyến — vui lòng tải lại bảng tin từ máy chủ.');
-      return;
-    }
     busy.current = true;
-    setIsBusy(true);
-    const prevOverride = likeOverride;
-    const optimisticLiked = !currentIsLiked;
-    const optimisticCount = Math.max(
-      0,
-      currentLikesCount + (optimisticLiked ? 1 : -1)
-    );
-    setLikeOverride({
-      baseCount: likesCount,
-      baseLiked: isLiked,
-      count: optimisticCount,
-      liked: optimisticLiked,
-    });
     try {
       const result = await likeMutation.mutateAsync(postId);
       setLikeOverride({
-        baseCount: likesCount,
-        baseLiked: isLiked,
+        baseCount: currentLikesCount,
+        baseLiked: currentIsLiked,
         count: result.likes_count,
         liked: result.is_liked,
       });
-      onLikeChanged?.({
-        isLiked: result.is_liked,
-        likesCount: result.likes_count,
-      });
     } catch (error) {
-      setLikeOverride(prevOverride);
       setNotice(
         error instanceof Error ? error.message : 'Không thể cập nhật lượt thích.'
       );
     } finally {
       busy.current = false;
-      setIsBusy(false);
     }
   };
 
   const performBookmark = async () => {
     if (busy.current) return;
-    if (!UUID_REGEX.test(postId)) {
-      setNotice('Bài viết mẫu ngoại tuyến — vui lòng tải lại bảng tin từ máy chủ.');
-      return;
-    }
     busy.current = true;
-    setIsBusy(true);
-    const prevOverride = bookmarkOverride;
-    const wasBookmarked = currentIsBookmarked;
-    setBookmarkOverride({
-      baseBookmarked: isBookmarked,
-      bookmarked: !wasBookmarked,
-    });
     try {
+      const wasBookmarked = currentIsBookmarked;
       const result = await bookmarkMutation.mutateAsync({
         targetType: 'POST',
         targetId: postId,
         isBookmarked: wasBookmarked,
       });
       setBookmarkOverride({
-        baseBookmarked: isBookmarked,
+        baseBookmarked: wasBookmarked,
         bookmarked: result.is_bookmarked,
       });
-      onBookmarkChanged?.(result.is_bookmarked);
       setNotice(result.is_bookmarked ? 'Đã lưu vào mục Đã lưu' : 'Đã bỏ lưu');
     } catch (error) {
-      setBookmarkOverride(prevOverride);
       setNotice(
         error instanceof Error
           ? error.message
@@ -159,7 +116,6 @@ export function PostActionBar({
       );
     } finally {
       busy.current = false;
-      setIsBusy(false);
     }
   };
 
@@ -204,7 +160,7 @@ export function PostActionBar({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${currentIsLiked ? 'Bỏ thích' : 'Thích'} bài viết, ${currentLikesCount} lượt thích`}
-          disabled={isBusy || likeMutation.isPending}
+          disabled={busy.current || likeMutation.isPending}
           onPress={handleLike}
           style={styles.action}
         >
@@ -221,7 +177,7 @@ export function PostActionBar({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={currentIsBookmarked ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}
-          disabled={isBusy || bookmarkMutation.isPending}
+          disabled={busy.current || bookmarkMutation.isPending}
           onPress={handleBookmark}
           style={styles.action}
         >

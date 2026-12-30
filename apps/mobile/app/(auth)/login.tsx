@@ -92,9 +92,17 @@ export default function LoginScreen() {
           : '/(tabs)';
       router.replace(mappedRole === 'admin' ? '/admin' : safeReturnUrl);
     } catch (err) {
-      const message = isAppApiError(err)
-        ? err.message
-        : 'Đăng nhập không thành công. Vui lòng thử lại.';
+      let message = 'Đăng nhập không thành công. Vui lòng thử lại.';
+      if (isAppApiError(err)) {
+        if (
+          err.statusCode === 401 ||
+          err.category === 'AUTHENTICATION_ERROR'
+        ) {
+          message = 'Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.';
+        } else {
+          message = err.message;
+        }
+      }
       setError(message);
     }
   };
@@ -201,7 +209,8 @@ export default function LoginScreen() {
               />
               <Pressable
                 onPress={() => setShowPassword((prev) => !prev)}
-                hitSlop={8}
+                hitSlop={10}
+                style={styles.eyeBtn}
                 accessibilityRole="button"
                 accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
@@ -343,9 +352,18 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 15.5,
+    minWidth: 0,
+    fontSize: 14.5,
     color: colors.text.primary,
     paddingVertical: 0,
+  },
+  eyeBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    zIndex: 2,
   },
   forgotLink: {
     alignSelf: 'flex-end',

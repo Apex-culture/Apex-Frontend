@@ -30,7 +30,9 @@ export function AuthRequiredModal() {
               name={
                 authPrompt.title?.toLowerCase().includes('bình luận')
                   ? 'chatbubble-ellipses-outline'
-                  : 'bookmark-outline'
+                  : authPrompt.title?.toLowerCase().includes('chia sẻ')
+                    ? 'share-social-outline'
+                    : 'bookmark-outline'
               }
               size={28}
               color={colors.brand.jadeGreen}
