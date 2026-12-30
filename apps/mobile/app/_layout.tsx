@@ -50,10 +50,13 @@ export default function RootLayout() {
       document.head.appendChild(link);
     }
     const styleId = 'apex-web-base-style';
-    if (!document.getElementById(styleId)) {
-      const style = document.createElement('style');
+    let style = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!style) {
+      style = document.createElement('style');
       style.id = styleId;
-      style.textContent = `
+      document.head.appendChild(style);
+    }
+    style.textContent = `
         html, body, #root {
           background-color: #EDE6D3;
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
@@ -68,8 +71,6 @@ export default function RootLayout() {
           box-shadow: none !important;
         }
       `;
-      document.head.appendChild(style);
-    }
   }, []);
 
   return (

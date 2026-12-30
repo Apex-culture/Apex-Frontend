@@ -1,14 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, radii } from '@apex/shared';
 import type { CommunityPost } from '@/services/api';
 import { SERIF_FONT, SOFT_SHADOW } from './HeritageDecorations';
 import { PostActionBar } from './PostActionBar';
+import { PostCommentsSheet } from './PostCommentsSheet';
 
 export function CommunityPostCard({ post }: { post: CommunityPost }) {
   const router = useRouter();
   const imageUrl = post.media[0]?.url;
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsCountOverride, setCommentsCountOverride] = useState<
+    number | null
+  >(null);
+  const displayCommentsCount = commentsCountOverride ?? post.comments_count ?? 0;
 
   return (
     <View style={[styles.card, SOFT_SHADOW]}>

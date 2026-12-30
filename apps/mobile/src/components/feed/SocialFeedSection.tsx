@@ -20,6 +20,10 @@ import { HybridFilterBar, SERIF_FONT, SOFT_SHADOW } from '@/components/ui';
 import { PostActionBar } from '@/components/ui/PostActionBar';
 import { useMobileStore } from '@/services/MobileStoreContext';
 import {
+  PostCommentsSheet,
+  type CommentsSheetPostInfo,
+} from '@/components/ui/PostCommentsSheet';
+import {
   FALLBACK_FEED_POSTS,
   PostService,
   REGION_LABELS,
@@ -76,6 +80,8 @@ export function SocialFeedSection() {
   );
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [activeCommentsPost, setActiveCommentsPost] =
+    useState<CommentsSheetPostInfo | null>(null);
 
   const fetchFeed = useCallback(
     async (targetSort: PostFeedSort, targetPage: number, append: boolean) => {
@@ -499,6 +505,32 @@ export function SocialFeedSection() {
           )}
         </View>
       )}
+
+      <PostCommentsSheet
+        post={activeCommentsPost}
+        onClose={() => setActiveCommentsPost(null)}
+        onCommentsCountChanged={(targetPostId, nextCount) => {
+          setPosts((prev) => {
+            const target = prev.find((item) => item.id === targetPostId);
+            if (
+              !target ||
+              (target.commentsCount === nextCount &&
+                target.comments_count === nextCount)
+            ) {
+              return prev;
+            }
+            return prev.map((item) =>
+              item.id === targetPostId
+                ? {
+                    ...item,
+                    commentsCount: nextCount,
+                    comments_count: nextCount,
+                  }
+                : item
+            );
+          });
+        }}
+      />
     </View>
   );
 }

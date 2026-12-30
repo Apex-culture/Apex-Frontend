@@ -32,6 +32,7 @@ export {
   REPORT_DESCRIPTION_MAX_LENGTH,
   type CommentAuthor,
   type CommentReportReason,
+  type CommentSortOrder,
   type CommentsPageResult,
   type CreateCommentResult,
   type DeleteCommentResult,
