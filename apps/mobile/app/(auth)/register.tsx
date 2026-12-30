@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -490,15 +490,7 @@ const styles = StyleSheet.create({
   inputRowValid: {
     borderColor: colors.brand.jadeGreen,
   },
-  eyeBtn: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    zIndex: 2,
-  },
-  inputCompact: {
+  input: {
     flex: 1,
     fontSize: 14.5,
     color: colors.text.primary,

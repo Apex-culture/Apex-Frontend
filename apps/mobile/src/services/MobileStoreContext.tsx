@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -585,6 +586,8 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       setSelectedRegion,
       setSelectedCraftCategory,
       clearAllFilters,
+      toast,
+      showToast,
     }),
     [
       publicArtisans,

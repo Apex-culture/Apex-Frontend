@@ -119,6 +119,8 @@ export default function HomeScreen() {
   } = useMobileStore();
   const [heroIndex, setHeroIndex] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const [showBackTop, setShowBackTop] = useState(false);
   const { contentPaddingBottom } = useFloatingTabBarSpacing();
   const theme = useAppTheme();
   const {
@@ -232,6 +234,7 @@ export default function HomeScreen() {
     <HeritageMobileCanvas showTopClouds showBottomWaves>
       <SafeAreaView style={styles.safe}>
         <ScrollView
+          ref={scrollRef}
           style={styles.scrollView}
           contentContainerStyle={[
             styles.scroll,
@@ -243,6 +246,8 @@ export default function HomeScreen() {
               alignSelf: 'center',
             },
           ]}
+          scrollEventThrottle={16}
+          onScroll={(e) => setShowBackTop(e.nativeEvent.contentOffset.y > 320)}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
