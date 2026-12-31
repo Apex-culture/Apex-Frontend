@@ -63,8 +63,27 @@ export function CommunityPostCard({ post }: { post: CommunityPost }) {
       <PostActionBar
         postId={post.id}
         likesCount={post.likes_count}
+        commentsCount={displayCommentsCount}
         isLiked={post.is_liked}
         isBookmarked={post.is_bookmarked}
+        onCommentPress={() => setCommentsOpen(true)}
+      />
+      <PostCommentsSheet
+        post={
+          commentsOpen
+            ? {
+                id: post.id,
+                title: post.title,
+                authorId: post.author.id,
+                likesCount: post.likes_count,
+                commentsCount: displayCommentsCount,
+              }
+            : null
+        }
+        onClose={() => setCommentsOpen(false)}
+        onCommentsCountChanged={(_, nextCount) =>
+          setCommentsCountOverride(nextCount)
+        }
       />
     </View>
   );
