@@ -10,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import {
   buildLeafletHtml,
   REGION_BOUNDS,
+  REGION_GEO_BOUNDS,
   type RealCraftMapHandle,
   type RealCraftMapProps,
 } from './leafletMapHtml';
@@ -48,6 +49,10 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         const fallback = REGION_BOUNDS[region] ?? REGION_BOUNDS['Tất cả'];
         postCommand({
           type: 'RESET_VIEW',
+          regionBounds:
+            region !== 'Tất cả' && !selectedProvince
+              ? REGION_GEO_BOUNDS[region]
+              : null,
           fallbackCenter: fallback.center,
           fallbackZoom: fallback.zoom,
         });
@@ -73,6 +78,11 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
       prevScopeKeyRef.current = scopeKey;
       const fallback = REGION_BOUNDS[region] ?? REGION_BOUNDS['Tất cả'];
 
+      const regionBounds =
+        region !== 'Tất cả' && !selectedProvince
+          ? REGION_GEO_BOUNDS[region]
+          : null;
+
       postCommand({
         type: 'SET_STATE',
         villages,
@@ -81,6 +91,7 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         fitBounds: shouldFit,
         focusCenter,
         focusPoints,
+        regionBounds,
         lockBounds,
         fallbackCenter: fallback.center,
         fallbackZoom: fallback.zoom,

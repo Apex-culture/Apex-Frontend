@@ -369,13 +369,12 @@ export default function HeritageMapScreen() {
     );
   }, [selectedProvince, visibleVillages.length]);
 
-  const focusPoints = useMemo<Array<[number, number]>>(
-    () =>
-      visibleVillages
-        .map((v) => [Number(v.lat), Number(v.lng)] as [number, number])
-        .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng)),
-    [visibleVillages]
-  );
+  const focusPoints = useMemo<Array<[number, number]>>(() => {
+    if (!selectedProvince) return [];
+    return visibleVillages
+      .map((v) => [Number(v.lat), Number(v.lng)] as [number, number])
+      .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
+  }, [selectedProvince, visibleVillages]);
 
   const realMapPins = useMemo<RealMapVillagePin[]>(
     () =>
