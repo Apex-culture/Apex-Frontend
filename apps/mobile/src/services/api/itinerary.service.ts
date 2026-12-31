@@ -4,6 +4,7 @@ import type { SavedItineraryDto } from './itineraryValidation';
 export * from './itineraryValidation';
 
 export interface SaveItineraryPayload {
+  existingId?: string;
   title: string;
   description?: string;
   region?: 'NORTH' | 'CENTRAL' | 'SOUTH' | string;

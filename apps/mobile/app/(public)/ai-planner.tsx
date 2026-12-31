@@ -7,7 +7,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   Share,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ExpoLinking from 'expo-linking';
 import * as Location from 'expo-location';
@@ -270,6 +270,7 @@ export default function AiPlannerScreen() {
   // Result / refinement state (Right screen — AV-22)
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const savingLockRef = useRef(false);
   const [savedItineraryId, setSavedItineraryId] = useState<string | null>(null);
   const [savedCostDisplay, setSavedCostDisplay] = useState<string | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -1280,7 +1281,7 @@ export default function AiPlannerScreen() {
   ]);
 
   const handleSaveItinerary = () => {
-    if (!resultData || isSaving) return;
+    if (!resultData || isSaving || savingLockRef.current) return;
     requireAuth(
       'Đăng nhập để lưu lịch trình yêu thích vào Trang cá nhân.',
       async () => {
@@ -1288,6 +1289,8 @@ export default function AiPlannerScreen() {
           router.push('/(tabs)/profile');
           return;
         }
+        if (savingLockRef.current) return;
+        savingLockRef.current = true;
         setIsSaving(true);
         try {
           const days = parseClientDurationDays(
@@ -1314,6 +1317,7 @@ export default function AiPlannerScreen() {
             }));
 
           const created = await ItineraryService.save({
+            existingId: resultData.savedTripId ?? undefined,
             title: `Lịch trình ${resultData.villages.map((v) => v.name).slice(0, 2).join(' & ') || selectedVillage.name} (${days} ngày)`,
             description: resultData.reply,
             region: resultData.villages[0]?.region ?? undefined,
@@ -1333,6 +1337,7 @@ export default function AiPlannerScreen() {
         } catch {
           showToast('Không thể lưu lịch trình. Vui lòng thử lại.');
         } finally {
+          savingLockRef.current = false;
           setIsSaving(false);
         }
       },
@@ -2215,7 +2220,20 @@ export default function AiPlannerScreen() {
                 {isReadOnly ? 'Chi tiết lịch trình' : 'Trợ lý AI Làng nghề'}
               </Text>
             </View>
-            <View style={{ width: 40 }} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đóng và thoát ra màn hình chính"
+              onPress={() =>
+                router.replace(isReadOnly ? '/(tabs)/profile' : '/(tabs)')
+              }
+              style={styles.backBtn}
+            >
+              <Ionicons
+                name="close"
+                size={22}
+                color={colors.brand.deepGreen}
+              />
+            </Pressable>
           </View>
 
           <ScrollView

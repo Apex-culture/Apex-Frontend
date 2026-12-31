@@ -68,11 +68,6 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
 
     useEffect(() => {
       if (!mapReady) return;
-      postCommand({ type: 'SET_LOCK', lockBounds });
-    }, [mapReady, lockBounds]);
-
-    useEffect(() => {
-      if (!mapReady) return;
       const scopeKey = `${region}__${selectedProvince ?? ''}__${villages.length}`;
       const shouldFit = prevScopeKeyRef.current !== scopeKey;
       prevScopeKeyRef.current = scopeKey;

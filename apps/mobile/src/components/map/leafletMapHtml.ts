@@ -432,7 +432,8 @@ export function buildLeafletHtml(): string {
         map.setMinZoom(minZ);
       }
 
-      function fitToVillages(villages, fallbackCenter, fallbackZoom) {
+      function fitToVillages(villages, fallbackCenter, fallbackZoom, animateFlag) {
+        var useAnim = animateFlag !== false;
         var valid = (villages || [])
           .map(function (v) {
             return { lat: Number(v.lat), lng: Number(v.lng) };
@@ -442,26 +443,19 @@ export function buildLeafletHtml(): string {
           });
         if (valid.length === 0) {
           activeAreaBounds = null;
-          map.setView(fallbackCenter, fallbackZoom, { animate: true });
-          if (currentLockBounds) applyBoundsLock(true);
+          map.setView(fallbackCenter, fallbackZoom, { animate: useAnim });
           return;
         }
         if (valid.length === 1) {
           var singleLatLng = L.latLng(valid[0].lat, valid[0].lng);
           activeAreaBounds = singleLatLng.toBounds(22000);
-          map.setView([valid[0].lat, valid[0].lng], 12, { animate: true });
-          if (currentLockBounds) applyBoundsLock(true);
+          map.setView([valid[0].lat, valid[0].lng], 12, { animate: useAnim });
           return;
         }
         var points = valid.map(function (v) { return [v.lat, v.lng]; });
-        if (fallbackZoom <= 5) {
-          points.push([16.53, 111.95]);
-          points.push([9.95, 114.35]);
-        }
         var bounds = L.latLngBounds(points);
         activeAreaBounds = bounds.pad(0.25);
-        map.fitBounds(bounds, { padding: [44, 44], maxZoom: 12, animate: true });
-        if (currentLockBounds) applyBoundsLock(true);
+        map.fitBounds(bounds, { padding: [44, 44], maxZoom: 12, animate: useAnim });
       }
 
       function handleCommand(raw) {
@@ -482,25 +476,30 @@ export function buildLeafletHtml(): string {
           renderMarkers(data.villages, data.selectedId);
           renderRouteLine(data.villages, Boolean(data.showRouteLine));
           if (data.fitBounds) {
+            // Always unlock bounds before panning/zooming to a new region/province
+            map.setMaxBounds(VIETNAM_BOUNDS);
+            map.setMinZoom(5);
+            var shouldAnimate = !data.lockBounds;
             if (Array.isArray(data.focusCenter) && data.focusCenter.length === 2) {
               var fc = L.latLng(data.focusCenter[0], data.focusCenter[1]);
               activeAreaBounds = fc.toBounds(45000);
-              map.setView(data.focusCenter, 10, { animate: true });
-              if (currentLockBounds) applyBoundsLock(true);
+              map.setView(data.focusCenter, 10, { animate: shouldAnimate });
             } else if (Array.isArray(data.focusPoints) && data.focusPoints.length > 0) {
               var fitTarget = data.focusPoints.map(function (pt) { return { lat: pt[0], lng: pt[1] }; });
-              fitToVillages(fitTarget, data.fallbackCenter || [15.8, 108.8], data.fallbackZoom || 5);
+              fitToVillages(fitTarget, data.fallbackCenter || [15.8, 108.8], data.fallbackZoom || 5, shouldAnimate);
             } else if (Array.isArray(data.regionBounds) && data.regionBounds.length === 2) {
               var rb = L.latLngBounds(data.regionBounds);
               activeAreaBounds = rb.pad(0.08);
-              map.fitBounds(rb, { padding: [24, 24], animate: true });
-              if (currentLockBounds) applyBoundsLock(true);
+              map.fitBounds(rb, { padding: [24, 24], animate: shouldAnimate });
             } else {
-              fitToVillages(data.villages, data.fallbackCenter || [15.8, 108.8], data.fallbackZoom || 5);
+              fitToVillages(data.villages, data.fallbackCenter || [15.8, 108.8], data.fallbackZoom || 5, shouldAnimate);
             }
           }
           if (typeof data.lockBounds === 'boolean') {
-            applyBoundsLock(data.lockBounds);
+            var lockVal = data.lockBounds;
+            setTimeout(function () {
+              applyBoundsLock(lockVal);
+            }, 60);
           }
         } else if (data.type === 'SET_LOCK') {
           applyBoundsLock(Boolean(data.lockBounds));
@@ -514,6 +513,8 @@ export function buildLeafletHtml(): string {
         } else if (data.type === 'ZOOM_OUT') {
           map.zoomOut();
         } else if (data.type === 'RESET_VIEW') {
+          map.setMaxBounds(VIETNAM_BOUNDS);
+          map.setMinZoom(5);
           if (Array.isArray(data.regionBounds) && data.regionBounds.length === 2) {
             var resetRb = L.latLngBounds(data.regionBounds);
             activeAreaBounds = resetRb.pad(0.08);
