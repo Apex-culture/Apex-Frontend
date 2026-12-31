@@ -10,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import {
   buildLeafletHtml,
   REGION_BOUNDS,
+  REGION_GEO_BOUNDS,
   type RealCraftMapHandle,
   type RealCraftMapProps,
 } from './leafletMapHtml';
@@ -48,6 +49,10 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         const fallback = REGION_BOUNDS[region] ?? REGION_BOUNDS['Tất cả'];
         postCommand({
           type: 'RESET_VIEW',
+          regionBounds:
+            region !== 'Tất cả' && !selectedProvince
+              ? REGION_GEO_BOUNDS[region]
+              : null,
           fallbackCenter: fallback.center,
           fallbackZoom: fallback.zoom,
         });
@@ -63,15 +68,15 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
 
     useEffect(() => {
       if (!mapReady) return;
-      postCommand({ type: 'SET_LOCK', lockBounds });
-    }, [mapReady, lockBounds]);
-
-    useEffect(() => {
-      if (!mapReady) return;
       const scopeKey = `${region}__${selectedProvince ?? ''}__${villages.length}`;
       const shouldFit = prevScopeKeyRef.current !== scopeKey;
       prevScopeKeyRef.current = scopeKey;
       const fallback = REGION_BOUNDS[region] ?? REGION_BOUNDS['Tất cả'];
+
+      const regionBounds =
+        region !== 'Tất cả' && !selectedProvince
+          ? REGION_GEO_BOUNDS[region]
+          : null;
 
       postCommand({
         type: 'SET_STATE',
@@ -81,6 +86,7 @@ export const RealCraftMap = forwardRef<RealCraftMapHandle, RealCraftMapProps>(
         fitBounds: shouldFit,
         focusCenter,
         focusPoints,
+        regionBounds,
         lockBounds,
         fallbackCenter: fallback.center,
         fallbackZoom: fallback.zoom,

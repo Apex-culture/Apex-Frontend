@@ -78,6 +78,7 @@ export interface PostCommentsSectionProps {
   mode?: 'inline' | 'sheet';
   onCountChange?: (nextCount: number) => void;
   onBeforeAuthPrompt?: () => void;
+  onComposerFocus?: () => void;
 }
 
 interface ReplyTarget {
@@ -163,6 +164,7 @@ export function PostCommentsSection({
   mode = 'inline',
   onCountChange,
   onBeforeAuthPrompt,
+  onComposerFocus,
 }: PostCommentsSectionProps) {
   const queryClient = useQueryClient();
   const { isAuthenticated, activeRole, user, requireAuth } = useMobileStore();
@@ -174,7 +176,14 @@ export function PostCommentsSection({
 
   const [sort, setSort] = useState<CommentSortOrder>('newest');
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
-  const commentsQuery = usePostCommentsQuery(postId, !disabled, sort);
+  const [isComposerFocused, setIsComposerFocused] = useState(false);
+  const [isInlineReplyFocused, setIsInlineReplyFocused] = useState(false);
+  const commentsQuery = usePostCommentsQuery(
+    postId,
+    !disabled,
+    sort,
+    isComposerFocused || isInlineReplyFocused
+  );
   const createMutation = useCreateCommentMutation(postId);
   const updateMutation = useUpdateCommentMutation(postId);
   const deleteMutation = useDeleteCommentMutation(postId);
@@ -182,11 +191,7 @@ export function PostCommentsSection({
   const reportMutation = useReportCommentMutation(postId);
 
   const [draft, setDraft] = useState('');
-  const [composerHeight, setComposerHeight] = useState(34);
-  const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [replyDraft, setReplyDraft] = useState('');
-  const [inlineReplyHeight, setInlineReplyHeight] = useState(30);
-  const [isInlineReplyFocused, setIsInlineReplyFocused] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -370,7 +375,6 @@ export function PostCommentsSection({
       }, 60);
     } else {
       setReplyDraft('');
-      setInlineReplyHeight(30);
       setTimeout(() => {
         inlineReplyInputRef.current?.focus();
       }, 80);
@@ -415,6 +419,13 @@ export function PostCommentsSection({
 
   const handleSubmitComment = async () => {
     if (!canSubmitDraft) return;
+    if (!isAuthenticated) {
+      handleGuestLogin(
+        'Đăng nhập để bình luận và tương tác cùng cộng đồng làng nghề.',
+        'Đăng nhập để bình luận'
+      );
+      return;
+    }
     const targetParentId = isSheet ? replyTarget?.parentId : undefined;
     const contentToSend = isSheet ? effectiveSheetContent : trimmedDraft;
     try {
@@ -423,7 +434,6 @@ export function PostCommentsSection({
         parentId: targetParentId,
       });
       setDraft('');
-      setComposerHeight(34);
       if (isSheet && targetParentId) {
         setReplyTarget(null);
         setExpandedThreads((prev) => ({ ...prev, [targetParentId]: true }));
@@ -449,7 +459,6 @@ export function PostCommentsSection({
         parentId: targetParentId,
       });
       setReplyDraft('');
-      setInlineReplyHeight(30);
       setReplyTarget(null);
       setExpandedThreads((prev) => ({ ...prev, [targetParentId]: true }));
       onCountChange?.(result.commentsCount);
@@ -650,27 +659,22 @@ export function PostCommentsSection({
         key={comment.id}
         delayLongPress={260}
         onLongPress={() => setMenuTarget(comment)}
-        style={({ pressed }) => [
-          styles.fbRow,
-          isReply && styles.fbReplyRow,
-          isReplyingToThis && {
-            backgroundColor: theme.isDark
-              ? 'rgba(23, 99, 75, 0.22)'
-              : 'rgba(23, 99, 75, 0.06)',
-            borderRadius: 14,
-            paddingHorizontal: 6,
-            paddingVertical: 6,
-            marginHorizontal: -6,
-          },
-          pressed &&
-            !isEditingThis && {
-              backgroundColor: theme.isDark
-                ? 'rgba(255, 255, 255, 0.05)'
-                : 'rgba(24, 63, 50, 0.04)',
-              borderRadius: 12,
-            },
-        ]}
       >
+        <View
+          style={[
+            styles.fbRow,
+            isReply && styles.fbReplyRow,
+            isReplyingToThis && {
+              backgroundColor: theme.isDark
+                ? 'rgba(23, 99, 75, 0.22)'
+                : 'rgba(23, 99, 75, 0.06)',
+              borderRadius: 14,
+              paddingHorizontal: 6,
+              paddingVertical: 6,
+              marginHorizontal: -6,
+            },
+          ]}
+        >
         {comment.author.avatarUrl ? (
           <Image
             source={{ uri: comment.author.avatarUrl }}
@@ -812,9 +816,9 @@ export function PostCommentsSection({
                     accessibilityLabel="Nghệ nhân xác thực"
                   >
                     <Ionicons
-                      name="checkmark-circle"
+                      name="star"
                       size={13.5}
-                      color={colors.brand.jadeGreen}
+                      color={colors.brand.gold}
                     />
                   </View>
                 ) : null}
@@ -825,6 +829,11 @@ export function PostCommentsSection({
                 ) : null}
                 {isPostAuthor ? (
                   <View style={styles.postAuthorBadge}>
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={11}
+                      color={colors.brand.jadeGreen}
+                    />
                     <Text style={styles.postAuthorBadgeText}>Tác giả</Text>
                   </View>
                 ) : null}
@@ -922,6 +931,7 @@ export function PostCommentsSection({
               </View>
             </>
           )}
+        </View>
         </View>
       </Pressable>
     );
@@ -1054,23 +1064,27 @@ export function PostCommentsSection({
                   setDraft(prompt);
                   composerInputRef.current?.focus();
                 }}
-                style={({ pressed }) => [
-                  styles.quickPromptChip,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                  },
-                  pressed && { opacity: 0.75 },
-                ]}
               >
-                <Text
+                <View
                   style={[
-                    styles.quickPromptText,
-                    { color: theme.textSecondary },
+                    styles.quickPromptChip,
+                    {
+                      backgroundColor: theme.isDark
+                        ? theme.surface
+                        : colors.surface.cream,
+                      borderColor: theme.isDark ? theme.border : '#DFD6BE',
+                    },
                   ]}
                 >
-                  {prompt}
-                </Text>
+                  <Text
+                    style={[
+                      styles.quickPromptText,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    {prompt}
+                  </Text>
+                </View>
               </Pressable>
             ))}
           </ScrollView>
@@ -1111,12 +1125,6 @@ export function PostCommentsSection({
                   ? colors.brand.jadeGreen
                   : theme.border,
               },
-              isComposerFocused &&
-                !draftOverLimit &&
-                styles.fbInputPillFocused,
-              isComposerFocused &&
-                draftOverLimit &&
-                styles.fbInputPillErrorFocused,
             ]}
           >
             <TextInput
@@ -1133,24 +1141,17 @@ export function PostCommentsSection({
               value={draft}
               onChangeText={(text) => {
                 setDraft(text);
-                if (text.trim().length === 0) {
-                  setComposerHeight(34);
-                }
               }}
-              onContentSizeChange={(e) => {
-                const nextHeight = e.nativeEvent.contentSize.height;
-                if (nextHeight > 0) {
-                  setComposerHeight(Math.min(168, Math.max(34, nextHeight)));
-                }
+              onFocus={() => {
+                setIsComposerFocused(true);
+                onComposerFocus?.();
               }}
-              onFocus={() => setIsComposerFocused(true)}
               onBlur={() => setIsComposerFocused(false)}
               editable={!createMutation.isPending}
               style={[
                 styles.fbInput,
                 {
                   color: bodyTextColor,
-                  height: composerHeight,
                 },
                 Platform.OS === 'web' && styles.webInputNoOutline,
               ]}
@@ -1159,19 +1160,22 @@ export function PostCommentsSection({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Gửi bình luận"
+              hitSlop={8}
               disabled={!canSubmitDraft}
               onPress={() => void handleSubmitComment()}
-              style={({ pressed }) => [
-                styles.fbSendCircle,
-                !canSubmitDraft && styles.fbSendCircleDisabled,
-                pressed && canSubmitDraft && { opacity: 0.85 },
-              ]}
             >
-              {createMutation.isPending ? (
-                <ActivityIndicator size="small" color={colors.surface.white} />
-              ) : (
-                <Ionicons name="send" size={13} color={colors.surface.white} />
-              )}
+              <View
+                style={[
+                  styles.fbSendCircle,
+                  !canSubmitDraft && styles.fbSendCircleDisabled,
+                ]}
+              >
+                {createMutation.isPending ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="send" size={13} color="#FFFFFF" />
+                )}
+              </View>
             </Pressable>
           </View>
         </View>
@@ -1230,7 +1234,6 @@ export function PostCommentsSection({
             onPress={() => {
               setReplyTarget(null);
               setReplyDraft('');
-              setInlineReplyHeight(30);
             }}
             hitSlop={8}
           >
@@ -1279,12 +1282,6 @@ export function PostCommentsSection({
                   ? colors.brand.jadeGreen
                   : theme.border,
               },
-              isInlineReplyFocused &&
-                !replyDraftOverLimit &&
-                styles.fbInputPillFocused,
-              isInlineReplyFocused &&
-                replyDraftOverLimit &&
-                styles.fbInputPillErrorFocused,
             ]}
           >
             <TextInput
@@ -1300,44 +1297,41 @@ export function PostCommentsSection({
               value={replyDraft}
               onChangeText={(text) => {
                 setReplyDraft(text);
-                if (text.trim().length === 0) {
-                  setInlineReplyHeight(30);
-                }
               }}
-              onContentSizeChange={(e) => {
-                const nextHeight = e.nativeEvent.contentSize.height;
-                if (nextHeight > 0) {
-                  setInlineReplyHeight(Math.min(144, Math.max(30, nextHeight)));
-                }
+              onFocus={() => {
+                setIsInlineReplyFocused(true);
+                onComposerFocus?.();
               }}
-              onFocus={() => setIsInlineReplyFocused(true)}
               onBlur={() => setIsInlineReplyFocused(false)}
               editable={!createMutation.isPending}
               style={[
                 styles.inlineReplyInput,
                 {
                   color: bodyTextColor,
-                  height: inlineReplyHeight,
                 },
                 Platform.OS === 'web' && styles.webInputNoOutline,
               ]}
             />
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Gửi phản hồi"
+              hitSlop={8}
               disabled={!canSubmitInlineReply}
               onPress={() => void handleSubmitInlineReply()}
-              style={({ pressed }) => [
-                styles.inlineSendCircle,
-                !canSubmitInlineReply && styles.fbSendCircleDisabled,
-                pressed && canSubmitInlineReply && { opacity: 0.85 },
-              ]}
             >
-              {createMutation.isPending ? (
-                <ActivityIndicator size="small" color={colors.surface.white} />
-              ) : (
-                <Ionicons name="send" size={12} color={colors.surface.white} />
-              )}
+              <View
+                style={[
+                  styles.inlineSendCircle,
+                  !canSubmitInlineReply && styles.fbSendCircleDisabled,
+                ]}
+              >
+                {createMutation.isPending ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="send" size={12} color="#FFFFFF" />
+                )}
+              </View>
             </Pressable>
           </View>
         </View>
@@ -1598,8 +1592,8 @@ export function PostCommentsSection({
           <ScrollView
             style={styles.sheetScroll}
             contentContainerStyle={styles.sheetScrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="always"
+            showsVerticalScrollIndicator
           >
             {renderCommentsListContent()}
           </ScrollView>
@@ -1608,8 +1602,8 @@ export function PostCommentsSection({
       ) : (
         <>
           {renderHeaderRow()}
-          {renderCommentsListContent()}
           {renderComposer()}
+          {renderCommentsListContent()}
         </>
       )}
 
@@ -1850,9 +1844,9 @@ export function PostCommentsSection({
                       {liker.isVerifiedArtisan ? (
                         <View style={styles.verifiedTickWrap}>
                           <Ionicons
-                            name="checkmark-circle"
+                            name="star"
                             size={14}
-                            color={colors.brand.jadeGreen}
+                            color={colors.brand.gold}
                           />
                         </View>
                       ) : null}
@@ -1906,9 +1900,9 @@ export function PostCommentsSection({
                   {menuTarget.author.isVerifiedArtisan ? (
                     <View style={styles.verifiedTickWrap}>
                       <Ionicons
-                        name="checkmark-circle"
+                        name="star"
                         size={13.5}
-                        color={colors.brand.jadeGreen}
+                        color={colors.brand.gold}
                       />
                     </View>
                   ) : null}
@@ -2370,17 +2364,17 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingHorizontal: 14,
     paddingTop: 8,
-    paddingBottom: 14,
+    paddingBottom: 20,
   },
   quickPromptsRow: {
-    gap: 7,
+    gap: 8,
     paddingVertical: 2,
   },
   quickPromptChip: {
     borderWidth: 1,
     borderRadius: radii.pill,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   quickPromptText: {
     fontSize: 12,
@@ -2491,6 +2485,7 @@ const styles = StyleSheet.create({
       : {},
   fbInput: {
     flex: 1,
+    minWidth: 0,
     minHeight: 34,
     maxHeight: 168,
     fontSize: 14.5,
@@ -2500,16 +2495,17 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   fbSendCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: colors.brand.jadeGreen,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 3,
+    flexShrink: 0,
+    marginBottom: 2,
   },
   fbSendCircleDisabled: {
-    backgroundColor: 'rgba(23, 99, 75, 0.32)',
+    backgroundColor: 'rgba(23, 99, 75, 0.35)',
   },
   composerSubMeta: {
     flexDirection: 'row',
@@ -2692,6 +2688,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   postAuthorBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
     backgroundColor: colors.surface.jadeTint,
     borderRadius: radii.pill,
     paddingHorizontal: 6,
@@ -2810,6 +2809,7 @@ const styles = StyleSheet.create({
   },
   inlineReplyInput: {
     flex: 1,
+    minWidth: 0,
     minHeight: 30,
     maxHeight: 144,
     fontSize: 13.5,
@@ -2819,12 +2819,13 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   inlineSendCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: colors.brand.jadeGreen,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
     marginBottom: 2,
   },
   inlineReplyMeta: {
@@ -2837,7 +2838,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingLeft: 18,
+    paddingLeft: 22,
     paddingVertical: 3,
   },
   repliesToggleText: {

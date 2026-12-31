@@ -29,20 +29,39 @@ export interface RealCraftMapProps {
   selectedProvince: string | null;
   focusCenter?: [number, number] | null;
   focusPoints?: Array<[number, number]>;
+  regionBounds?: [[number, number], [number, number]] | null;
   isDark: boolean;
   lockBounds?: boolean;
   showRouteLine?: boolean;
   onSelectVillage: (id: string) => void;
 }
 
+export const REGION_GEO_BOUNDS: Record<
+  Region,
+  [[number, number], [number, number]]
+> = {
+  'Miền Bắc': [
+    [20.2, 102.8],
+    [23.2, 107.9],
+  ],
+  'Miền Trung': [
+    [11.8, 106.2],
+    [19.5, 109.5],
+  ],
+  'Miền Nam': [
+    [8.6, 104.2],
+    [12.1, 107.6],
+  ],
+};
+
 export const REGION_BOUNDS: Record<
   'Tất cả' | Region,
   { center: [number, number]; zoom: number }
 > = {
   'Tất cả': { center: [15.8, 108.8], zoom: 5 },
-  'Miền Bắc': { center: [21.0285, 105.8542], zoom: 9 },
-  'Miền Trung': { center: [15.95, 108.25], zoom: 10 },
-  'Miền Nam': { center: [10.4, 105.8], zoom: 8 },
+  'Miền Bắc': { center: [21.5, 105.5], zoom: 7 },
+  'Miền Trung': { center: [15.5, 107.8], zoom: 6 },
+  'Miền Nam': { center: [10.3, 105.8], zoom: 7 },
 };
 
 export function buildLeafletHtml(): string {
@@ -237,6 +256,8 @@ export function buildLeafletHtml(): string {
         zoom: 5,
         minZoom: 5,
         maxZoom: 18,
+        zoomSnap: 0.25,
+        zoomDelta: 0.5,
         maxBounds: VIETNAM_BOUNDS,
         maxBoundsViscosity: 1.0,
         zoomControl: false,
@@ -377,6 +398,27 @@ export function buildLeafletHtml(): string {
         });
       }
 
+      function renderRouteLine(villages, showRouteLine) {
+        routeLayer.clearLayers();
+        if (!showRouteLine || !Array.isArray(villages) || villages.length < 2) {
+          return;
+        }
+        var coords = villages
+          .map(function (v) {
+            return [Number(v.lat), Number(v.lng)];
+          })
+          .filter(function (pt) {
+            return isFinite(pt[0]) && isFinite(pt[1]);
+          });
+        if (coords.length < 2) return;
+        L.polyline(coords, {
+          color: '#17634B',
+          weight: 3.5,
+          opacity: 0.85,
+          dashArray: '7, 7'
+        }).addTo(routeLayer);
+      }
+
       function applyBoundsLock(shouldLock) {
         currentLockBounds = Boolean(shouldLock);
         if (!currentLockBounds) {
@@ -390,7 +432,8 @@ export function buildLeafletHtml(): string {
         map.setMinZoom(minZ);
       }
 
-      function fitToVillages(villages, fallbackCenter, fallbackZoom) {
+      function fitToVillages(villages, fallbackCenter, fallbackZoom, animateFlag) {
+        var useAnim = animateFlag !== false;
         var valid = (villages || [])
           .map(function (v) {
             return { lat: Number(v.lat), lng: Number(v.lng) };
@@ -400,26 +443,19 @@ export function buildLeafletHtml(): string {
           });
         if (valid.length === 0) {
           activeAreaBounds = null;
-          map.setView(fallbackCenter, fallbackZoom, { animate: true });
-          if (currentLockBounds) applyBoundsLock(true);
+          map.setView(fallbackCenter, fallbackZoom, { animate: useAnim });
           return;
         }
         if (valid.length === 1) {
           var singleLatLng = L.latLng(valid[0].lat, valid[0].lng);
           activeAreaBounds = singleLatLng.toBounds(22000);
-          map.setView([valid[0].lat, valid[0].lng], 12, { animate: true });
-          if (currentLockBounds) applyBoundsLock(true);
+          map.setView([valid[0].lat, valid[0].lng], 12, { animate: useAnim });
           return;
         }
         var points = valid.map(function (v) { return [v.lat, v.lng]; });
-        if (fallbackZoom <= 5) {
-          points.push([16.53, 111.95]);
-          points.push([9.95, 114.35]);
-        }
         var bounds = L.latLngBounds(points);
         activeAreaBounds = bounds.pad(0.25);
-        map.fitBounds(bounds, { padding: [44, 44], maxZoom: 12, animate: true });
-        if (currentLockBounds) applyBoundsLock(true);
+        map.fitBounds(bounds, { padding: [44, 44], maxZoom: 12, animate: useAnim });
       }
 
       function handleCommand(raw) {
@@ -440,20 +476,30 @@ export function buildLeafletHtml(): string {
           renderMarkers(data.villages, data.selectedId);
           renderRouteLine(data.villages, Boolean(data.showRouteLine));
           if (data.fitBounds) {
+            // Always unlock bounds before panning/zooming to a new region/province
+            map.setMaxBounds(VIETNAM_BOUNDS);
+            map.setMinZoom(5);
+            var shouldAnimate = !data.lockBounds;
             if (Array.isArray(data.focusCenter) && data.focusCenter.length === 2) {
               var fc = L.latLng(data.focusCenter[0], data.focusCenter[1]);
               activeAreaBounds = fc.toBounds(45000);
-              map.setView(data.focusCenter, 10, { animate: true });
-              if (currentLockBounds) applyBoundsLock(true);
+              map.setView(data.focusCenter, 10, { animate: shouldAnimate });
+            } else if (Array.isArray(data.focusPoints) && data.focusPoints.length > 0) {
+              var fitTarget = data.focusPoints.map(function (pt) { return { lat: pt[0], lng: pt[1] }; });
+              fitToVillages(fitTarget, data.fallbackCenter || [15.8, 108.8], data.fallbackZoom || 5, shouldAnimate);
+            } else if (Array.isArray(data.regionBounds) && data.regionBounds.length === 2) {
+              var rb = L.latLngBounds(data.regionBounds);
+              activeAreaBounds = rb.pad(0.08);
+              map.fitBounds(rb, { padding: [24, 24], animate: shouldAnimate });
             } else {
-              var fitTarget = Array.isArray(data.focusPoints) && data.focusPoints.length > 0
-                ? data.focusPoints.map(function (pt) { return { lat: pt[0], lng: pt[1] }; })
-                : data.villages;
-              fitToVillages(fitTarget, data.fallbackCenter || [15.8, 108.8], data.fallbackZoom || 5);
+              fitToVillages(data.villages, data.fallbackCenter || [15.8, 108.8], data.fallbackZoom || 5, shouldAnimate);
             }
           }
           if (typeof data.lockBounds === 'boolean') {
-            applyBoundsLock(data.lockBounds);
+            var lockVal = data.lockBounds;
+            setTimeout(function () {
+              applyBoundsLock(lockVal);
+            }, 60);
           }
         } else if (data.type === 'SET_LOCK') {
           applyBoundsLock(Boolean(data.lockBounds));
@@ -467,7 +513,16 @@ export function buildLeafletHtml(): string {
         } else if (data.type === 'ZOOM_OUT') {
           map.zoomOut();
         } else if (data.type === 'RESET_VIEW') {
-          fitToVillages(currentVillages, data.fallbackCenter || [16.047, 107.2], data.fallbackZoom || 5);
+          map.setMaxBounds(VIETNAM_BOUNDS);
+          map.setMinZoom(5);
+          if (Array.isArray(data.regionBounds) && data.regionBounds.length === 2) {
+            var resetRb = L.latLngBounds(data.regionBounds);
+            activeAreaBounds = resetRb.pad(0.08);
+            map.fitBounds(resetRb, { padding: [24, 24], animate: true });
+            if (currentLockBounds) applyBoundsLock(true);
+          } else {
+            fitToVillages(currentVillages, data.fallbackCenter || [15.8, 108.8], data.fallbackZoom || 5);
+          }
         }
       }
 

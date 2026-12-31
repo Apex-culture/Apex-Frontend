@@ -1,17 +1,27 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors } from '@apex/shared';
 import { Ionicons } from '@expo/vector-icons';
-import { ApexHeader, PostActionBar } from '@/components/ui';
+import {
+  ApexHeader,
+  ImageLightbox,
+  PostActionBar,
+  PostCommentsSection,
+  type LightboxImageItem,
+} from '@/components/ui';
+import { PostCommentsSheet } from '@/components/ui/PostCommentsSheet';
 import { usePostQuery } from '@/hooks/queries/useApiQueries';
 import type { CommunityPost } from '@/services/api';
 import {
@@ -53,17 +63,32 @@ function toCommunityPost(post: PostFeedItemDto): CommunityPost {
 }
 
 export default function CommunityPostDetailScreen() {
-  const { postId } = useLocalSearchParams<{ postId: string }>();
+  const { postId, focus } = useLocalSearchParams<{
+    postId: string;
+    focus?: string;
+  }>();
   const router = useRouter();
+  const scrollRef = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [commentsY, setCommentsY] = useState(0);
+  const [commentsSheetOpen, setCommentsSheetOpen] = useState(false);
   const fallbackPost = FALLBACK_FEED_POSTS.find((item) => item.id === postId);
   const postQuery = usePostQuery(postId, !fallbackPost);
   const post = postQuery.data ?? (fallbackPost ? toCommunityPost(fallbackPost) : null);
+  const [lightbox, setLightbox] = useState<{
+    images: LightboxImageItem[];
+    index: number;
+  } | null>(null);
+  const postImages: LightboxImageItem[] = (post?.media ?? []).map((m) => ({
+    id: m.id,
+    url: m.url,
+    caption: m.caption ?? post?.title ?? null,
+  }));
   const region = fallbackPost?.village?.region
     ? REGION_LABELS[fallbackPost.village.region]
     : undefined;
 
   return (
-    <View style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
       <ApexHeader title="Bài viết cộng đồng" onBack={() => safeBack(router, '/(tabs)')} />
       {postQuery.isLoading ? (
         <View style={styles.state}>
@@ -86,7 +111,16 @@ export default function CommunityPostDetailScreen() {
           <Text style={styles.stateText}>Bài viết không còn khả dụng.</Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 28}
+        >
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[styles.scroll, { paddingBottom: 48 }]}
+          keyboardShouldPersistTaps="always"
+        >
           <View style={styles.post}>
             <View style={styles.authorRow}>
               {post.author.avatarUrl ? (
@@ -142,31 +176,75 @@ export default function CommunityPostDetailScreen() {
               </View>
             )}
             <Text style={styles.title}>{post.title}</Text>
-            {post.media.map((media) => (
-              <Image
+            {post.media.map((media, idx) => (
+              <Pressable
                 key={media.id}
-                source={{ uri: media.url }}
-                accessibilityLabel={media.caption ?? post.title}
-                style={styles.image}
-              />
+                accessibilityRole="button"
+                accessibilityLabel={`Xem ảnh ${idx + 1} phóng to`}
+                onPress={() => setLightbox({ images: postImages, index: idx })}
+              >
+                <Image
+                  source={{ uri: media.url }}
+                  accessibilityLabel={media.caption ?? post.title}
+                  style={styles.image}
+                />
+              </Pressable>
             ))}
             <Text style={styles.body}>{post.content}</Text>
             <PostActionBar
               postId={post.id}
               likesCount={post.likes_count}
+              commentsCount={post.comments_count}
               isLiked={post.is_liked}
               isBookmarked={post.is_bookmarked}
+              onCommentPress={() => setCommentsSheetOpen(true)}
             />
           </View>
-          <View style={styles.comments}>
-            <Text style={styles.commentsTitle}>Bình luận ({post.comments_count})</Text>
-            <Text style={styles.meta}>
-              Khu vực bình luận cộng đồng sẽ được tích hợp trong bản phát hành tiếp theo.
-            </Text>
+          <View
+            style={styles.comments}
+            onLayout={(e) => setCommentsY(e.nativeEvent.layout.y)}
+          >
+            <PostCommentsSection
+              postId={post.id}
+              postAuthorId={post.author.id}
+              initialCount={post.comments_count}
+              disabled={Boolean(fallbackPost)}
+              autoFocusComposer={focus === 'comments'}
+              onComposerFocus={() =>
+                setTimeout(() => {
+                  scrollRef.current?.scrollTo({
+                    y: Math.max(0, commentsY - 12),
+                    animated: true,
+                  });
+                }, 120)
+              }
+            />
           </View>
         </ScrollView>
+        </KeyboardAvoidingView>
       )}
-    </View>
+      <ImageLightbox
+        visible={lightbox !== null}
+        images={lightbox?.images ?? []}
+        initialIndex={lightbox?.index ?? 0}
+        onClose={() => setLightbox(null)}
+      />
+      <PostCommentsSheet
+        post={
+          commentsSheetOpen && post
+            ? {
+                id: post.id,
+                title: post.title,
+                authorId: post.author.id,
+                likesCount: post.likes_count,
+                commentsCount: post.comments_count,
+                disabled: Boolean(fallbackPost),
+              }
+            : null
+        }
+        onClose={() => setCommentsSheetOpen(false)}
+      />
+    </SafeAreaView>
   );
 }
 

@@ -387,7 +387,8 @@ function mapCommentTree(
 export function usePostCommentsQuery(
   postId: string,
   enabled = true,
-  sort: CommentSortOrder = 'newest'
+  sort: CommentSortOrder = 'newest',
+  pausePolling = false
 ) {
   const isEnabled = Boolean(postId) && enabled;
   return useInfiniteQuery({
@@ -398,7 +399,7 @@ export function usePostCommentsQuery(
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined,
     enabled: isEnabled,
-    refetchInterval: isEnabled ? 5000 : false,
+    refetchInterval: isEnabled && !pausePolling ? 5000 : false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });

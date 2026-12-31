@@ -212,6 +212,45 @@ export default function VillageDetailScreen() {
     : 'Đang cập nhật';
 
   const apiExperiences = apiVillage?.experiences;
+  const overviewText =
+    apiVillage?.description?.trim() ||
+    apiVillage?.shortDescription?.trim() ||
+    mockVillage.overview ||
+    'Thông tin chi tiết đang được cập nhật.';
+  const culturalMeaningText =
+    apiVillage?.shortDescription?.trim() || mockVillage.cultural_meaning || '';
+  const historyItems = useMemo(() => {
+    if (mockVillage.history_timeline.length > 0) {
+      return mockVillage.history_timeline;
+    }
+    const raw = apiVillage?.history?.trim();
+    if (!raw) return [];
+    return raw
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line, idx) => ({
+        id: `api-hist-${idx}`,
+        era: `Giai đoạn ${idx + 1}`,
+        title: villageName,
+        description: line,
+      }));
+  }, [apiVillage?.history, mockVillage.history_timeline, villageName]);
+  const craftSteps = useMemo(() => {
+    if (apiExperiences && apiExperiences.length > 0) {
+      return apiExperiences.map((exp, idx) => ({
+        id: exp.id,
+        short_label: exp.title,
+        title: `Bước ${idx + 1}: ${exp.title}`,
+        description:
+          exp.description?.trim() ||
+          `Trải nghiệm thực tế công đoạn ${exp.title} tại ${villageName}.`,
+        media_url: exp.imageUrl || coverImage,
+        attribution_name: 'Tư liệu di sản Apex Culture',
+      }));
+    }
+    return mockVillage.craft_steps;
+  }, [apiExperiences, coverImage, mockVillage.craft_steps, villageName]);
   const experienceChips = useMemo(() => {
     if (apiExperiences && apiExperiences.length > 0) {
       return apiExperiences.map((exp) => ({
@@ -733,7 +772,7 @@ export default function VillageDetailScreen() {
             </View>
 
             {/* Preserved existing Heritage UX/UI Sections */}
-            {mockVillage.craft_steps.length > 0 && (
+            {craftSteps.length > 0 && (
               <View style={styles.miniProcessBlock}>
                 <Text style={styles.secHeading}>Quy trình chế tác</Text>
                 <ScrollView
@@ -741,7 +780,7 @@ export default function VillageDetailScreen() {
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.arrowFlowRow}
                 >
-                  {mockVillage.craft_steps.map((st, idx) => (
+                  {craftSteps.map((st, idx) => (
                     <React.Fragment key={st.id}>
                       <Pressable
                         onPress={() => setActiveTab('process')}
@@ -751,9 +790,11 @@ export default function VillageDetailScreen() {
                           source={{ uri: st.media_url }}
                           style={styles.miniStepImg}
                         />
-                        <Text style={styles.miniStepLabel}>{st.short_label}</Text>
+                        <Text style={styles.miniStepLabel} numberOfLines={2}>
+                          {st.short_label}
+                        </Text>
                       </Pressable>
-                      {idx < mockVillage.craft_steps.length - 1 && (
+                      {idx < craftSteps.length - 1 && (
                         <Ionicons
                           name="chevron-forward"
                           size={18}
@@ -849,10 +890,12 @@ export default function VillageDetailScreen() {
 
             {activeTab === 'overview' && (
               <View style={styles.section}>
-                <Text style={styles.bodyText}>{mockVillage.overview}</Text>
-                <View style={styles.quoteBox}>
-                  <Text style={styles.quoteText}>{mockVillage.cultural_meaning}</Text>
-                </View>
+                <Text style={styles.bodyText}>{overviewText}</Text>
+                {culturalMeaningText ? (
+                  <View style={styles.quoteBox}>
+                    <Text style={styles.quoteText}>{culturalMeaningText}</Text>
+                  </View>
+                ) : null}
                 {villageArtisans.length > 0 && (
                   <View style={{ gap: 8 }}>
                     <Text style={styles.secHeading}>Chủ thể di sản tiêu biểu</Text>
@@ -886,34 +929,46 @@ export default function VillageDetailScreen() {
 
             {activeTab === 'history' && (
               <View style={styles.section}>
-                {mockVillage.history_timeline.map((m) => (
-                  <View key={m.id} style={styles.timelineItem}>
-                    <View style={styles.timelineDot} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.eraLabel}>
-                        {m.era}: {m.title}
-                      </Text>
-                      <Text style={styles.bodyText}>{m.description}</Text>
+                {historyItems.length > 0 ? (
+                  historyItems.map((m) => (
+                    <View key={m.id} style={styles.timelineItem}>
+                      <View style={styles.timelineDot} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.eraLabel}>
+                          {m.era}: {m.title}
+                        </Text>
+                        <Text style={styles.bodyText}>{m.description}</Text>
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  ))
+                ) : (
+                  <Text style={styles.mutedText}>
+                    Thông tin lịch sử làng nghề đang được cập nhật.
+                  </Text>
+                )}
               </View>
             )}
 
             {activeTab === 'process' && (
               <View style={styles.section}>
-                {mockVillage.craft_steps.map((step) => (
-                  <View key={step.id} style={styles.stepCard}>
-                    <Image source={{ uri: step.media_url }} style={styles.stepImg} />
-                    <View style={styles.stepBody}>
-                      <Text style={styles.stepTitle}>{step.title}</Text>
-                      <Text style={styles.bodyText}>{step.description}</Text>
-                      <Text style={styles.attribution}>
-                        Tư liệu: {step.attribution_name}
-                      </Text>
+                {craftSteps.length > 0 ? (
+                  craftSteps.map((step) => (
+                    <View key={step.id} style={styles.stepCard}>
+                      <Image source={{ uri: step.media_url }} style={styles.stepImg} />
+                      <View style={styles.stepBody}>
+                        <Text style={styles.stepTitle}>{step.title}</Text>
+                        <Text style={styles.bodyText}>{step.description}</Text>
+                        <Text style={styles.attribution}>
+                          Tư liệu: {step.attribution_name}
+                        </Text>
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  ))
+                ) : (
+                  <Text style={styles.mutedText}>
+                    Quy trình chế tác đang được cập nhật.
+                  </Text>
+                )}
               </View>
             )}
 

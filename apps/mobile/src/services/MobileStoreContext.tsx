@@ -38,6 +38,7 @@ import {
 } from '@apex/shared';
 import { AuthService } from './api/auth.service';
 import { SearchService } from './api/search.service';
+import { VillageService } from './api/village.service';
 import { clearAuthTokens } from './tokenStorage';
 
 export function mapApiRoleToUserRole(role?: string): UserRole {
@@ -183,7 +184,24 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
     };
   }, []);
 
+  const [villages, setVillages] = useState<Village[]>(PUBLISHED_VILLAGES);
   const publicArtisans = PUBLIC_ARTISANS;
+
+  useEffect(() => {
+    let active = true;
+    VillageService.getApprovedMapVillages()
+      .then((rows) => {
+        if (active && Array.isArray(rows) && rows.length > 0) {
+          setVillages(rows);
+        }
+      })
+      .catch(() => {
+        // Keep fallback villages if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const dismissAuthPrompt = useCallback(
     () => setAuthPrompt({ visible: false, title: undefined, reason: '' }),
@@ -542,7 +560,7 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
 
   const contextValue = useMemo<MobileStoreValue>(
     () => ({
-      villages: PUBLISHED_VILLAGES,
+      villages,
       publicArtisans,
       glossary: GLOSSARY_TERMS_MOCK,
       libraryMedia: LIBRARY_MEDIA_MOCK,
@@ -590,6 +608,7 @@ export function MobileStoreProvider({ children }: { children: React.ReactNode })
       showToast,
     }),
     [
+      villages,
       publicArtisans,
       contributions,
       isAuthenticated,

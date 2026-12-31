@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -40,6 +41,21 @@ export function PostCommentsSheet({
   const theme = useAppTheme();
   const { width, isTablet } = useResponsive();
   const sheetMaxWidth = isTablet ? 560 : Math.min(width, 520);
+  const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setAndroidKeyboardHeight(e.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setAndroidKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   return (
     <Modal
@@ -48,7 +64,14 @@ export function PostCommentsSheet({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
+      <View
+        style={[
+          styles.overlay,
+          Platform.OS === 'android' && androidKeyboardHeight > 0
+            ? { paddingBottom: androidKeyboardHeight }
+            : null,
+        ]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Đóng hộp thoại bình luận"
@@ -57,8 +80,15 @@ export function PostCommentsSheet({
         />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={[styles.sheetContainer, { maxWidth: sheetMaxWidth }]}
+          style={styles.kavWrap}
+          pointerEvents="box-none"
         >
+          <View
+            style={[
+              styles.sheetContainer,
+              { maxWidth: sheetMaxWidth },
+            ]}
+          >
           <View
             style={[
               styles.sheetCard,
@@ -162,6 +192,7 @@ export function PostCommentsSheet({
               />
             ) : null}
           </View>
+          </View>
         </KeyboardAvoidingView>
       </View>
     </Modal>
@@ -182,10 +213,17 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
   },
+  kavWrap: {
+    flex: 1,
+    width: '100%',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
   sheetContainer: {
     width: '100%',
     height: '86%',
     maxHeight: 760,
+    flexShrink: 1,
   },
   sheetCard: {
     flex: 1,

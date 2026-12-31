@@ -20,6 +20,10 @@ import {
 } from '@/components/ui';
 import { PostActionBar } from '@/components/ui/PostActionBar';
 import {
+  PostCommentsSheet,
+  type CommentsSheetPostInfo,
+} from '@/components/ui/PostCommentsSheet';
+import {
   FALLBACK_FEED_POSTS,
   PostService,
   REGION_LABELS,
@@ -73,6 +77,8 @@ export function SocialFeedSection() {
     images: LightboxImageItem[];
     index: number;
   } | null>(null);
+  const [commentsSheetPost, setCommentsSheetPost] =
+    useState<CommentsSheetPostInfo | null>(null);
 
 
   const fetchFeed = useCallback(
@@ -451,9 +457,13 @@ export function SocialFeedSection() {
                   isLiked={post.isLiked ?? post.is_liked ?? false}
                   isBookmarked={post.isBookmarked ?? post.is_bookmarked ?? false}
                   onCommentPress={() =>
-                    router.push({
-                      pathname: '/posts/[postId]',
-                      params: { postId: post.id, focus: 'comments' },
+                    setCommentsSheetPost({
+                      id: post.id,
+                      title: post.title,
+                      authorId: post.author.id,
+                      likesCount: post.likesCount ?? post.likes_count ?? 0,
+                      commentsCount:
+                        post.commentsCount ?? post.comments_count ?? 0,
                     })
                   }
                   onLikeChanged={({ isLiked: nextLiked, likesCount: nextCount }) => {
@@ -521,6 +531,23 @@ export function SocialFeedSection() {
         images={lightbox?.images ?? []}
         initialIndex={lightbox?.index ?? 0}
         onClose={() => setLightbox(null)}
+      />
+      <PostCommentsSheet
+        post={commentsSheetPost}
+        onClose={() => setCommentsSheetPost(null)}
+        onCommentsCountChanged={(pid, nextCount) => {
+          setPosts((prev) =>
+            prev.map((item) =>
+              item.id === pid
+                ? {
+                    ...item,
+                    commentsCount: nextCount,
+                    comments_count: nextCount,
+                  }
+                : item
+            )
+          );
+        }}
       />
     </View>
   );
