@@ -106,7 +106,6 @@ export default function UsersManagementPage() {
         >
           <option value="ALL">Tất cả vai trò</option>
           <option value="MEMBER">MEMBER</option>
-          <option value="ARTISAN">ARTISAN</option>
           <option value="ADMIN">ADMIN</option>
         </select>
 
