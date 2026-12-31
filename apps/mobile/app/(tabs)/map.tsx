@@ -26,7 +26,6 @@ import {
   ApexIcon,
   BookmarkPopButton,
   HeritageMobileCanvas,
-  HybridFilterBar,
   SERIF_FONT,
   SOFT_SHADOW,
   SearchBar,
@@ -341,23 +340,37 @@ export default function HeritageMapScreen() {
       ? region
       : 'Việt Nam';
 
+  const effectiveLockBounds =
+    (region !== 'Tất cả' && selectedProvince === null) ||
+    (lockBounds && (selectedProvince !== null || region !== 'Tất cả'));
+
   const mapDisplayVillages = useMemo(() => {
-    if (lockBounds) return visibleVillages;
-    return allVillages.filter((v) => {
-      const matchCraft =
-        craftCategory === 'Tất cả' || v.category === craftCategory;
-      if (!matchCraft) return false;
-      if (!searchQuery.trim()) return true;
-      return matchesVietnameseQuery(
+    if (lockBounds && selectedProvince !== null) return visibleVillages;
+    if (region !== 'Tất cả') {
+      if (!searchQuery.trim()) return regionVillages;
+      return regionVillages.filter((v) =>
+        matchesVietnameseQuery(
+          searchQuery,
+          v.name,
+          v.province,
+          v.district,
+          v.category,
+          v.short_description
+        )
+      );
+    }
+    if (!searchQuery.trim()) return regionVillages;
+    return regionVillages.filter((v) =>
+      matchesVietnameseQuery(
         searchQuery,
         v.name,
         v.province,
         v.district,
         v.category,
         v.short_description
-      );
-    });
-  }, [lockBounds, visibleVillages, allVillages, craftCategory, searchQuery]);
+      )
+    );
+  }, [lockBounds, selectedProvince, visibleVillages, region, regionVillages, searchQuery]);
 
   const provinceFocusCenter = useMemo<[number, number] | null>(() => {
     if (!selectedProvince) return null;
@@ -611,54 +624,51 @@ export default function HeritageMapScreen() {
           <SearchBar
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Tìm làng nghề, thôn, xã, huyện, tỉnh..."
+            placeholder="Tìm làng nghề..."
           />
 
-          <HybridFilterBar
-            options={REGIONS.map((r) => ({ key: r, label: r }))}
-            selectedKey={region}
-            onSelect={(key) => handleSelectRegion(key as 'Tất cả' | Region)}
-            dropdownTitle="Vùng miền"
-            secondaryFilter={{
-              title: 'Lọc theo làng nghề',
-              options: CRAFT_CATEGORIES.map((c) => ({ key: c, label: c })),
-              selectedKey: craftCategory,
-              onSelect: (key) =>
-                setCraftCategory(key as 'Tất cả' | CraftCategory),
-            }}
-            tertiaryFilter={
-              region !== 'Tất cả' && availableProvinces.length > 0
-                ? {
-                    title: 'Tỉnh / Thành phố',
-                    options: [
-                      { key: 'ALL', label: `Toàn ${region}` },
-                      ...availableProvinces.map((p) => ({ key: p, label: p })),
-                    ],
-                    selectedKey: selectedProvince ?? 'ALL',
-                    onSelect: (key) =>
-                      handleSelectProvince(key === 'ALL' ? null : key),
-                  }
-                : undefined
-            }
-            getTertiaryFilter={(draftRegion) => {
-              const provs = getFixedProvincesForRegion(draftRegion);
-              if (draftRegion === 'Tất cả' || provs.length === 0) {
-                return undefined;
-              }
-              return {
-                title: 'Tỉnh / Thành phố',
-                options: [
-                  { key: 'ALL', label: `Toàn ${draftRegion}` },
-                  ...provs.map((p) => ({ key: p, label: p })),
-                ],
-                selectedKey:
-                  draftRegion === region ? selectedProvince ?? 'ALL' : 'ALL',
-                onSelect: (key) =>
-                  handleSelectProvince(key === 'ALL' ? null : key),
-              };
-            }}
-            onResetAll={handleResetAllFilters}
-          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.regionChipRow}
+            style={styles.regionChipScroll}
+          >
+            {REGIONS.map((item) => {
+              const active = region === item;
+              return (
+                <Pressable
+                  key={item}
+                  onPress={() => handleSelectRegion(item)}
+                  style={[
+                    styles.regionChip,
+                    SOFT_SHADOW,
+                    {
+                      backgroundColor: active
+                        ? colors.brand.jadeGreen
+                        : theme.surfaceCard,
+                      borderColor: active
+                        ? colors.brand.jadeGreen
+                        : theme.border,
+                    },
+                  ]}
+                >
+                  {active && <View style={styles.regionChipDot} />}
+                  <Text
+                    style={[
+                      styles.regionChipText,
+                      {
+                        color: active
+                          ? colors.surface.white
+                          : theme.textPrimary,
+                      },
+                    ]}
+                  >
+                    {item}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
 
           <View style={styles.mapBody}>
             <StateContainer
@@ -684,7 +694,7 @@ export default function HeritageMapScreen() {
                 focusCenter={provinceFocusCenter}
                 focusPoints={focusPoints}
                 isDark={theme.isDark}
-                lockBounds={lockBounds && (selectedProvince !== null || region !== 'Tất cả')}
+                lockBounds={effectiveLockBounds}
                 onSelectVillage={(id) => {
                   setSelectedId(id);
                   realMapRef.current?.focusVillage(id);
@@ -708,33 +718,35 @@ export default function HeritageMapScreen() {
                 </View>
                 {(selectedProvince !== null || region !== 'Tất cả') && (
                   <>
-                    <Pressable
-                      onPress={() => setLockBounds((v) => !v)}
-                      style={[
-                        styles.lockScopeBtn,
-                        SOFT_SHADOW,
-                        lockBounds && styles.lockScopeBtnActive,
-                      ]}
-                      accessibilityLabel={
-                        lockBounds ? 'Mở khóa vùng bản đồ' : 'Khóa vùng bản đồ'
-                      }
-                    >
-                      <Ionicons
-                        name={lockBounds ? 'lock-closed' : 'lock-open-outline'}
-                        size={12}
-                        color={
-                          lockBounds ? colors.surface.white : colors.brand.deepGreen
-                        }
-                      />
-                      <Text
+                    {selectedProvince !== null && (
+                      <Pressable
+                        onPress={() => setLockBounds((v) => !v)}
                         style={[
-                          styles.lockScopeText,
-                          lockBounds && { color: colors.surface.white },
+                          styles.lockScopeBtn,
+                          SOFT_SHADOW,
+                          lockBounds && styles.lockScopeBtnActive,
                         ]}
+                        accessibilityLabel={
+                          lockBounds ? 'Mở khóa vùng bản đồ' : 'Khóa vùng bản đồ'
+                        }
                       >
-                        {lockBounds ? 'Đã khóa vùng' : 'Khóa vùng'}
-                      </Text>
-                    </Pressable>
+                        <Ionicons
+                          name={lockBounds ? 'lock-closed' : 'lock-open-outline'}
+                          size={12}
+                          color={
+                            lockBounds ? colors.surface.white : colors.brand.deepGreen
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.lockScopeText,
+                            lockBounds && { color: colors.surface.white },
+                          ]}
+                        >
+                          {lockBounds ? 'Đã khóa tỉnh' : 'Khóa tỉnh'}
+                        </Text>
+                      </Pressable>
+                    )}
                     <Pressable
                       onPress={() =>
                         selectedProvince
@@ -1053,6 +1065,34 @@ const styles = StyleSheet.create({
   provinceMenuItemText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  regionChipScroll: {
+    flexGrow: 0,
+  },
+  regionChipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  regionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
+  regionChipDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.brand.gold,
+  },
+  regionChipText: {
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   mapScopeOverlay: {
     position: 'absolute',
