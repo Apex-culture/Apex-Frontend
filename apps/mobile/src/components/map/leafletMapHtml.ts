@@ -377,6 +377,27 @@ export function buildLeafletHtml(): string {
         });
       }
 
+      function renderRouteLine(villages, showRouteLine) {
+        routeLayer.clearLayers();
+        if (!showRouteLine || !Array.isArray(villages) || villages.length < 2) {
+          return;
+        }
+        var coords = villages
+          .map(function (v) {
+            return [Number(v.lat), Number(v.lng)];
+          })
+          .filter(function (pt) {
+            return isFinite(pt[0]) && isFinite(pt[1]);
+          });
+        if (coords.length < 2) return;
+        L.polyline(coords, {
+          color: '#17634B',
+          weight: 3.5,
+          opacity: 0.85,
+          dashArray: '7, 7'
+        }).addTo(routeLayer);
+      }
+
       function applyBoundsLock(shouldLock) {
         currentLockBounds = Boolean(shouldLock);
         if (!currentLockBounds) {
